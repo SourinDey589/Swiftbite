@@ -1,0 +1,194 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import * as z from "zod";
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { useCart } from "@/hooks/use-cart";
+import { useAuth } from "@/hooks/use-auth";
+import { useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+import { Loader2, ShieldCheck, Lock } from "lucide-react";
+import { createOrder, getRestaurantById } from "@/data/mock-data"; // Mock API
+import type { OrderItem } from "@/types";
+import { useToast } from "@/hooks/use-toast";
+
+const checkoutSchema = z.object({
+  name: z.string().min(2, "Name is too short"),
+  address: z.string().min(5, "Address is too short"),
+  city: z.string().min(2, "City is too short"),
+  postalCode: z.string().regex(/^\d{5}(-\d{4})?$/, "Invalid postal code"),
+  phone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number"),
+  cardNumber: z.string().regex(/^\d{16}$/, "Invalid card number (must be 16 digits)"),
+  expiryDate: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Invalid expiry date (MM/YY)"),
+  cvc: z.string().regex(/^\d{3,4}$/, "Invalid CVC (must be 3 or 4 digits)"),
+  specialInstructions: z.string().optional(),
+});
+
+type CheckoutFormValues = z.infer<typeof checkoutSchema>;
+
+export default function CheckoutPage() {
+  const { cartItems, totalPrice, totalItems, clearCart } = useCart();
+  const { user, isLoggedIn } = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      toast({ title: "Please log in", description: "You need to be logged in to checkout.", variant: "destructive" });
+      router.push("/login?redirect=/checkout");
+    } else if (totalItems === 0) {
+      toast({ title: "Your cart is empty", description: "Add some items to your cart before checking out.", variant: "destructive" });
+      router.push("/restaurants");
+    }
+  }, [isLoggedIn, totalItems, router, toast]);
+
+
+  const form = useForm<CheckoutFormValues>({
+    resolver: zodResolver(checkoutSchema),
+    defaultValues: {
+      name: "",
+      address: "",
+      city: "",
+      postalCode: "",
+      phone: "",
+      cardNumber: "",
+      expiryDate: "",
+      cvc: "",
+      specialInstructions: "",
+    },
+  });
+
+  const onSubmit = async (values: CheckoutFormValues) => {
+    if (!user || cartItems.length === 0) return;
+    setLoading(true);
+
+    // For simplicity, assume all items are from the same restaurant
+    const restaurantId = cartItems[0]?.restaurantId;
+    const restaurant = restaurantId ? await getRestaurantById(restaurantId) : undefined;
+
+    const orderItems: OrderItem[] = cartItems.map(item => ({
+      menuItemId: item.id,
+      name: item.name,
+      quantity: item.quantity,
+      price: item.price,
+    }));
+
+    // Mock order creation
+    try {
+      const newOrder = await createOrder({
+        userId: user.uid,
+        restaurantId: restaurantId || "unknown-restaurant",
+        restaurantName: restaurant?.name || "Unknown Restaurant",
+        items: orderItems,
+        totalAmount: totalPrice + 2.99 + totalPrice * 0.08, // Match cart total
+        deliveryAddress: `${values.address}, ${values.city}, ${values.postalCode}`,
+        // specialInstructions: values.specialInstructions // Add if needed
+      });
+      
+      toast({
+        title: "Order Placed Successfully!",
+        description: `Your order #${newOrder.id} is confirmed.`,
+        variant: "default",
+      });
+      clearCart();
+      router.push(`/orders/${newOrder.id}`);
+    } catch (error) {
+      console.error("Order placement error:", error);
+      toast({
+        title: "Order Failed",
+        description: "There was an issue placing your order. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  if (!isLoggedIn || totalItems === 0) {
+     return (
+      <div className="container py-12 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)]">
+        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+        <p className="text-muted-foreground">Loading checkout...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container py-8">
+      <header className="mb-8 text-center">
+        <h1 className="text-4xl font-bold font-headline text-primary">Checkout</h1>
+        <p className="text-lg text-muted-foreground mt-2">Almost there! Just a few more details.</p>
+      </header>
+
+      <div className="grid md:grid-cols-3 gap-8">
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 md:col-span-2">
+            <Card className="shadow-lg">
+              <CardHeader>
+                <CardTitle className="text-xl font-headline">Delivery Information</CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <FormField control={form.control} name="name" render={({ field }) => ( <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={form.control} name="phone" render={({ field }) => ( <FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={form.control} name="address" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Street Address</FormLabel><FormControl><Input placeholder="123 Foodie Lane" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={form.control} name="city" render={({ field }) => ( <FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="Flavor Town" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={form.control} name="postalCode" render={({ field }) => ( <FormItem><FormLabel>Postal Code</FormLabel><FormControl><Input placeholder="12345" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={form.control} name="specialInstructions" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Special Instructions (Optional)</FormLabel><FormControl><Textarea placeholder="e.g., no onions, call upon arrival" {...field} /></FormControl><FormMessage /></FormItem> )} />
+              </CardContent>
+            </Card>
+
+            <Card className="shadow-lg">
+              <CardHeader>
+                <CardTitle className="text-xl font-headline flex items-center gap-2"><Lock className="h-5 w-5 text-primary" /> Secure Payment</CardTitle>
+                <CardDescription>Your payment information is encrypted and secure.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <FormField control={form.control} name="cardNumber" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Card Number</FormLabel><FormControl><Input placeholder="•••• •••• •••• ••••" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={form.control} name="expiryDate" render={({ field }) => ( <FormItem><FormLabel>Expiry Date</FormLabel><FormControl><Input placeholder="MM/YY" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                <FormField control={form.control} name="cvc" render={({ field }) => ( <FormItem><FormLabel>CVC</FormLabel><FormControl><Input placeholder="123" {...field} /></FormControl><FormMessage /></FormItem> )} />
+              </CardContent>
+            </Card>
+            
+            <Button type="submit" size="lg" className="w-full" disabled={loading}>
+              {loading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ShieldCheck className="mr-2 h-5 w-5" />}
+              Place Secure Order
+            </Button>
+          </form>
+        </Form>
+
+        <div className="md:col-span-1">
+           <Card className="shadow-lg sticky top-24">
+            <CardHeader><CardTitle className="text-xl font-headline">Order Summary</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+                {cartItems.map(item => (
+                    <div key={item.id} className="flex justify-between items-center text-sm">
+                        <span>{item.name} x {item.quantity}</span>
+                        <span>${(item.price * item.quantity).toFixed(2)}</span>
+                    </div>
+                ))}
+                <Separator />
+                <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>${totalPrice.toFixed(2)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Delivery Fee</span><span>$2.99</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Taxes</span><span>${(totalPrice * 0.08).toFixed(2)}</span></div>
+                <Separator />
+                <div className="flex justify-between font-bold text-lg"><span>Total</span><span>${(totalPrice + 2.99 + totalPrice * 0.08).toFixed(2)}</span></div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

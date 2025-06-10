@@ -1,0 +1,103 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { signOut } from "firebase/auth";
+import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useAuth } from "@/hooks/use-auth";
+import { auth } from "@/lib/firebase-config";
+import { useCart } from "@/hooks/use-cart";
+import { Badge } from "@/components/ui/badge";
+
+export function SiteHeader() {
+  const { user, isLoggedIn, loading } = useAuth();
+  const { totalItems } = useCart();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      router.push("/"); // Redirect to home page after logout
+    } catch (error) {
+      console.error("Logout failed:", error);
+      // Handle logout error (e.g., show a toast message)
+    }
+  };
+
+  return (
+    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="container flex h-16 items-center justify-between">
+        <Link href="/" className="flex items-center gap-2">
+          <Utensils className="h-6 w-6 text-primary" />
+          <span className="font-bold text-xl font-headline text-primary">SwiftBites</span>
+        </Link>
+        <nav className="flex items-center gap-4 md:gap-6">
+          <Link href="/restaurants" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground">
+            Restaurants
+          </Link>
+          <Link href="/recommendations" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
+             <Brain className="h-4 w-4" /> AI Picks
+          </Link>
+          {isLoggedIn && (
+             <Link href="/my-orders" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
+                <History className="h-4 w-4" /> My Orders
+            </Link>
+          )}
+          <Link href="/cart" className="relative">
+            <Button variant="ghost" size="icon">
+              <ShoppingBasket className="h-5 w-5" />
+              <span className="sr-only">Shopping Cart</span>
+            </Button>
+            {totalItems > 0 && (
+              <Badge variant="destructive" className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center rounded-full p-0">
+                {totalItems}
+              </Badge>
+            )}
+          </Link>
+          {loading ? (
+            <div className="h-8 w-20 animate-pulse rounded-md bg-muted" />
+          ) : isLoggedIn && user ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="rounded-full">
+                  <UserIcon className="h-5 w-5" />
+                  <span className="sr-only">User menu</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>{user.email}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => router.push('/my-orders')}>
+                  <History className="mr-2 h-4 w-4" />
+                  <span>My Orders</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleLogout}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Log out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/login">Log In</Link>
+              </Button>
+              <Button size="sm" asChild>
+                <Link href="/signup">Sign Up</Link>
+              </Button>
+            </div>
+          )}
+        </nav>
+      </div>
+    </header>
+  );
+}
