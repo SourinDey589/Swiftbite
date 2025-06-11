@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link"; // Added Link
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { getAllUsers } from "@/data/db";
@@ -142,8 +143,10 @@ export default function UserManagementPage() {
                       </TableCell>
                       <TableCell>{user.createdAt ? format(new Date(user.createdAt), "PPpp") : "N/A"}</TableCell>
                       <TableCell className="text-right space-x-2">
-                        <Button variant="outline" size="sm" className="hover:border-primary">
-                          <Edit className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Edit</span>
+                        <Button variant="outline" size="sm" className="hover:border-primary" asChild>
+                          <Link href={`/admin/users/${user.uid}/edit`}>
+                            <Edit className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Edit</span>
+                          </Link>
                         </Button>
                         <Button variant="destructive" size="sm" className="hover:bg-destructive/80">
                           <Trash2 className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Delete</span>

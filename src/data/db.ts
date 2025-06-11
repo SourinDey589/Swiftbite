@@ -8,6 +8,7 @@ import {
   getDocs,
   addDoc,
   setDoc,
+  updateDoc, // Added updateDoc
   query,
   where,
   orderBy,
@@ -111,7 +112,7 @@ export const getRestaurants = async (): Promise<Restaurant[]> => {
   }
   try {
     const restaurantsCol = collection(firestore, 'restaurants');
-    // console.log(`Fetching documents from 'restaurants' collection in project ${firestore.app.options.projectId}...`);
+    console.log(`Fetching documents from 'restaurants' collection in project ${firestore.app.options.projectId}...`);
     
     const q = query(restaurantsCol, limit(1));
     const snapshotForSeedingCheck = await getDocs(q);
@@ -121,7 +122,7 @@ export const getRestaurants = async (): Promise<Restaurant[]> => {
     }
     
     const restaurantSnapshot = await getDocs(restaurantsCol);
-    // console.log(`Fetched ${restaurantSnapshot.docs.length} documents from 'restaurants' collection.`);
+    console.log(`Fetched ${restaurantSnapshot.docs.length} documents from 'restaurants' collection.`);
     
     if (restaurantSnapshot.docs.length === 0) {
         console.log("The 'restaurants' collection is still empty after attempting to seed or was not empty initially but query returned no documents. Please check your Firestore data and security rules.");
@@ -187,10 +188,11 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     throw new Error("User UID is required to create user document.");
   }
   const userDocRef = doc(firestore, 'users', userData.uid);
+  // Ensure all fields are present, even if empty or default, to maintain consistent document structure.
   const dataToSave = {
     uid: userData.uid,
     email: userData.email || null,
-    displayName: userData.displayName || null,
+    displayName: userData.displayName || userData.fullName || "", // Fallback displayName to fullName
     fullName: userData.fullName || "", 
     phone: userData.phone || "",     
     createdAt: userData.createdAt ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
@@ -198,13 +200,14 @@ export const createUserDocument = async (userData: User): Promise<void> => {
   };
   console.log(`Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
   try {
-    await setDoc(userDocRef, dataToSave);
+    await setDoc(userDocRef, dataToSave, { merge: true }); // Use merge:true to be safe if creating or updating
     console.log(`Successfully created/updated user document for UID: ${userData.uid}`);
   } catch (error: any) {
     console.error(`CreateUserDocument Error: Failed to set document for UID ${userData.uid}. Path: users/${userData.uid}. Error:`, error.message, error.stack, error);
     throw error;
   }
 };
+
 
 export const getUserDocument = async (uid: string): Promise<User | null> => {
   if (!uid) {
@@ -233,7 +236,35 @@ export const getAllUsers = async (): Promise<User[]> => {
     return transformDocuments<User>(usersSnapshot.docs);
   } catch (error) {
     console.error("Error fetching all users:", error);
-    // Potentially throw the error or return an empty array based on how you want to handle this
     return []; 
+  }
+};
+
+export const updateUser = async (userId: string, data: Partial<User>): Promise<void> => {
+  if (!firestore) {
+    console.error('Firestore instance is not available for updateUser.');
+    throw new Error('Firestore not initialized');
+  }
+  if (!userId) {
+    console.error('UpdateUser Error: userId is missing.');
+    throw new Error('User ID is required to update user document.');
+  }
+  const userDocRef = doc(firestore, 'users', userId);
+  console.log(`Attempting to update user document at path: users/${userId} with data:`, JSON.stringify(data));
+  try {
+    // Ensure createdAt is not accidentally overwritten with a client-side undefined or null
+    const updateData = { ...data };
+    if (updateData.createdAt === undefined || updateData.createdAt === null) {
+        delete updateData.createdAt;
+    } else if (updateData.createdAt instanceof Date) {
+        // Convert Date to Timestamp if it's being updated
+        updateData.createdAt = Timestamp.fromDate(updateData.createdAt);
+    }
+
+    await updateDoc(userDocRef, updateData);
+    console.log(`Successfully updated user document for UID: ${userId}`);
+  } catch (error: any) {
+    console.error(`UpdateUser Error: Failed to update document for UID ${userId}. Error:`, error.message, error.stack, error);
+    throw error;
   }
 };
