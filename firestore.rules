@@ -1,12 +1,41 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // This rule allows anyone to read and write to any document in your database.
-    // This is insecure and ONLY for development.
-    // Ensure you secure your rules before deploying to production!
-    match /{document=**} {
+
+    // Rules for the 'users' collection
+    // Allow an authenticated user to:
+    // - Create their own user document (doc ID must match their UID).
+    // - Read their own user document.
+    // - Update their own user document.
+    match /users/{userId} {
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow read, update: if request.auth != null && request.auth.uid == userId;
+      // Deleting user documents is typically a more sensitive operation.
+      allow delete: if false; // Or specify admin-only deletion.
+    }
+
+    // Rules for 'restaurants' collection and its subcollections (e.g., menu items)
+    // For development, keeping these open to allow easy data population.
+    // IMPORTANT: Secure this for production (e.g., only allow admin writes).
+    match /restaurants/{document=**} {
       allow read, write: if true;
     }
+
+    // Rules for 'orders' collection
+    match /orders/{orderId} {
+      // Allow a user to create an order if they are authenticated and
+      // the 'userId' field in the new order document matches their UID.
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      // Allow a user to read or update an order if they are authenticated and
+      // the 'userId' field in the existing order document matches their UID.
+      allow read, update: if request.auth != null && resource.data.userId == request.auth.uid;
+      // Deleting orders is typically restricted.
+      allow delete: if false; // Or implement specific cancellation logic.
+    }
+
+    // Add rules for other collections as your application grows.
+    // By default, if no rule matches a path, access is denied.
   }
 }
