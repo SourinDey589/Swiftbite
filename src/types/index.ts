@@ -31,6 +31,8 @@ export interface Restaurant {
   menu?: MenuItem[]; // Optional, as a new restaurant might not have a menu immediately
   address?: string; // Optional: for displaying restaurant location
  'data-ai-hint'?: string;
+  latitude?: number; // For Google Maps
+  longitude?: number; // For Google Maps
 }
 
 export interface CartItem extends MenuItem {

@@ -2,12 +2,15 @@
 import Image from "next/image";
 import { getRestaurantById } from "@/data/db"; // Updated import
 import { MenuItemCard } from "@/components/restaurants/menu-item";
-import { Star, Clock, Utensils, MapPin } from "lucide-react";
+import { Star, Clock, Utensils, MapPin, Map } from "lucide-react"; // Added Map icon
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { RestaurantMap } from "@/components/map/restaurant-map"; // Import the map component
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
 
 interface RestaurantPageParams {
   params: {
@@ -86,30 +89,55 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
         </div>
       </header>
 
-      <Separator className="my-8" />
-
-      {Object.keys(menuByCategory).length > 0 ? Object.entries(menuByCategory).map(([category, items]) => (
-        <section key={category} className="mb-10">
-          <h2 className="text-3xl font-semibold font-headline mb-6 border-b-2 border-primary pb-2">{category}</h2>
-          {items.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {items.map((item) => (
-                <MenuItemCard key={item.id} item={item} />
-              ))}
-            </div>
-          ) : (
-            <p className="text-muted-foreground">No items in this category.</p>
+      <div className="grid md:grid-cols-3 gap-8">
+        <div className="md:col-span-2 space-y-10">
+           {Object.keys(menuByCategory).length > 0 ? Object.entries(menuByCategory).map(([category, items]) => (
+            <section key={category} className="mb-0"> {/* Removed mb-10 for spacing within grid */}
+              <h2 className="text-3xl font-semibold font-headline mb-6 border-b-2 border-primary pb-2">{category}</h2>
+              {items.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-6"> {/* Adjusted lg/xl for better fit */}
+                  {items.map((item) => (
+                    <MenuItemCard key={item.id} item={item} />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-muted-foreground">No items in this category.</p>
+              )}
+            </section>
+          )) : (
+            <Alert className="max-w-lg">
+              <Utensils className="h-4 w-4" />
+              <AlertTitle>Menu Coming Soon!</AlertTitle>
+              <AlertDescription>
+                The menu for {restaurant.name} is currently being updated or is not available in the database. Please check back shortly for delicious options!
+              </AlertDescription>
+            </Alert>
           )}
-        </section>
-      )) : (
-         <Alert className="max-w-lg mx-auto">
-          <Utensils className="h-4 w-4" />
-          <AlertTitle>Menu Coming Soon!</AlertTitle>
-          <AlertDescription>
-            The menu for {restaurant.name} is currently being updated or is not available in the database. Please check back shortly for delicious options!
-          </AlertDescription>
-        </Alert>
-      )}
+        </div>
+        <div className="md:col-span-1">
+          <Card className="sticky top-24 shadow-lg">
+            <CardHeader>
+              <CardTitle className="text-xl font-headline flex items-center gap-2"><Map className="h-5 w-5 text-primary" /> Location</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {(restaurant.latitude && restaurant.longitude) ? (
+                 <RestaurantMap 
+                    latitude={restaurant.latitude} 
+                    longitude={restaurant.longitude}
+                    restaurantName={restaurant.name} 
+                  />
+              ) : (
+                <p className="text-muted-foreground text-sm">Location data not available for this restaurant.</p>
+              )}
+               {restaurant.address && (
+                <p className="text-sm text-muted-foreground mt-3 flex items-start gap-1.5">
+                    <MapPin className="h-4 w-4 mt-0.5 shrink-0" /> {restaurant.address}
+                </p>
+            )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

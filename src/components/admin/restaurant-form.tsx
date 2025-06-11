@@ -25,6 +25,8 @@ const restaurantFormSchema = z.object({
   address: z.string().min(5, "Address must be at least 5 characters.").max(200),
   imageUrl: z.string().url({ message: "Please enter a valid URL for the image." }).or(z.literal("")),
   'data-ai-hint': z.string().max(50, "AI hint is too long.").optional(),
+  latitude: z.coerce.number().min(-90, "Invalid latitude.").max(90, "Invalid latitude.").optional().or(z.literal("")),
+  longitude: z.coerce.number().min(-180, "Invalid longitude.").max(180, "Invalid longitude.").optional().or(z.literal("")),
 });
 
 type RestaurantFormValues = z.infer<typeof restaurantFormSchema>;
@@ -45,6 +47,8 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues }: Restau
       address: defaultValues?.address || "",
       imageUrl: defaultValues?.imageUrl || "",
       'data-ai-hint': defaultValues?.['data-ai-hint'] || "",
+      latitude: defaultValues?.latitude || undefined,
+      longitude: defaultValues?.longitude || undefined,
     },
   });
 
@@ -53,8 +57,10 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues }: Restau
       ...values,
       imageUrl: values.imageUrl || `https://placehold.co/600x400.png`, // Default placeholder
       'data-ai-hint': values['data-ai-hint'] || `${values.cuisine.toLowerCase().split(' ')[0] || 'restaurant'} food`, // Default AI hint
+      latitude: values.latitude === "" ? undefined : Number(values.latitude),
+      longitude: values.longitude === "" ? undefined : Number(values.longitude),
     };
-    await onSubmit(dataToSubmit);
+    await onSubmit(dataToSubmit as RestaurantFormValues);
   };
 
   return (
@@ -112,6 +118,34 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues }: Restau
             </FormItem>
           )}
         />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <FormField
+            control={form.control}
+            name="latitude"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Latitude (Optional)</FormLabel>
+                <FormControl>
+                  <Input type="number" step="any" placeholder="e.g., 40.7128" {...field} onChange={e => field.onChange(e.target.value === "" ? "" : parseFloat(e.target.value))} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="longitude"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Longitude (Optional)</FormLabel>
+                <FormControl>
+                  <Input type="number" step="any" placeholder="e.g., -74.0060" {...field} onChange={e => field.onChange(e.target.value === "" ? "" : parseFloat(e.target.value))} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
         <FormField
           control={form.control}
           name="imageUrl"
@@ -144,7 +178,7 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues }: Restau
           ) : (
             <Save className="mr-2 h-4 w-4" />
           )}
-          {defaultValues ? "Save Changes" : "Add Restaurant"}
+          {defaultValues?.id ? "Save Changes" : "Add Restaurant"}
         </Button>
       </form>
     </Form>

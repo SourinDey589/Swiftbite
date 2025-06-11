@@ -47,6 +47,8 @@ const sampleRestaurants: Restaurant[] = [
     imageUrl: 'https://placehold.co/600x400.png',
     'data-ai-hint': 'italian pizza',
     address: '123 Pizza Lane, Flavor Town',
+    latitude: 40.712776, // Example: New York City
+    longitude: -74.005974,
     menu: [
       { id: 'lp-margherita', name: 'Margherita Pizza', description: 'Classic delight with fresh mozzarella and basil.', price: 12.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'margherita pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria' },
       { id: 'lp-pepperoni', name: 'Pepperoni Pizza', description: 'Generously topped with spicy pepperoni.', price: 14.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pepperoni pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria' },
@@ -59,9 +61,11 @@ const sampleRestaurants: Restaurant[] = [
     cuisine: 'Thai',
     rating: 4.7,
     deliveryTime: '30-40 min',
-    imageUrl: 'https://placehold.co/600x400.png',
+    imageUrl: 'https://img.freepik.com/free-photo/delicious-asian-food-market-stall-thailand_23-2151291543.jpg?w=740',
     'data-ai-hint': 'thai food',
     address: '456 Spice Alley, Noodle City',
+    latitude: 13.756331, // Example: Bangkok
+    longitude: 100.501762,
     menu: [
       { id: 'bsf-padthai', name: 'Pad Thai', description: 'Stir-fried rice noodles with shrimp, tofu, and peanuts.', price: 13.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pad thai', category: 'Noodles', restaurantId: 'bangkok-street-food' },
       { id: 'bsf-greencurry', name: 'Green Curry', description: 'Spicy coconut green curry with chicken or tofu.', price: 12.75, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'green curry', category: 'Curries', restaurantId: 'bangkok-street-food' },
@@ -74,13 +78,31 @@ const sampleRestaurants: Restaurant[] = [
     cuisine: 'American',
     rating: 4.3,
     deliveryTime: '20-30 min',
-    imageUrl: 'https://placehold.co/600x400.png',
+    imageUrl: 'https://img.freepik.com/premium-vector/burger-joint-vector-logo-design-icon-design_857171-1129.jpg?w=360',
     'data-ai-hint': 'burger fries',
     address: '789 Grill Road, Pattyville',
+    latitude: 34.052235, // Example: Los Angeles
+    longitude: -118.243683,
     menu: [
       { id: 'tbj-classic', name: 'Classic Burger', description: 'Juicy beef patty with all the fixings.', price: 10.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'classic burger', category: 'Burgers', restaurantId: 'the-burger-joint' },
       { id: 'tbj-fries', name: 'Crispy Fries', description: 'Golden and crispy shoestring fries.', price: 4.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'french fries', category: 'Sides', restaurantId: 'the-burger-joint' },
       { id: 'tbj-milkshake', name: 'Vanilla Milkshake', description: 'Thick and creamy vanilla milkshake.', price: 6.00, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'vanilla milkshake', category: 'Drinks', restaurantId: 'the-burger-joint' },
+    ],
+  },
+   {
+    id: 'sushi-heaven',
+    name: 'Sushi Heaven',
+    cuisine: 'Japanese',
+    rating: 4.9,
+    deliveryTime: '35-45 min',
+    imageUrl: 'https://retaildesignblog.net/wp-content/uploads/2016/02/Baa-Ga-Din-Thai-street-food-restaurant-by-party-space-design-Bangkok-Thailand-08.jpg',
+    'data-ai-hint': 'sushi rolls',
+    address: '101 Sakura Street, Tokyoville',
+    latitude: 35.689487, // Example: Tokyo
+    longitude: 139.691711,
+    menu: [
+      { id: 'sh-tunaroll', name: 'Spicy Tuna Roll', description: 'Fresh tuna with spicy mayo.', price: 9.75, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'sushi tuna', category: 'Sushi', restaurantId: 'sushi-heaven' },
+      { id: 'sh-salmon', name: 'Salmon Nigiri', description: 'Sliced salmon over pressed vinegar rice.', price: 6.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'salmon nigiri', category: 'Sushi', restaurantId: 'sushi-heaven' },
     ],
   },
 ];
@@ -167,7 +189,7 @@ export const addRestaurant = async (data: Omit<Restaurant, 'id' | 'menu' | 'rati
   try {
     const restaurantsCol = collection(firestore, 'restaurants');
     // Default menu to empty array and rating to 0 for new restaurants
-    const newRestaurantData = { ...data, menu: [], rating: 0, createdAt: Timestamp.now(), updatedAt: Timestamp.now() };
+    const newRestaurantData = { ...data, menu: [], rating: data.rating || 0, createdAt: Timestamp.now(), updatedAt: Timestamp.now() };
     const docRef = await addDoc(restaurantsCol, newRestaurantData);
     console.log("[DB] Restaurant added with ID:", docRef.id);
     const newRestaurantSnap = await getDoc(docRef);
