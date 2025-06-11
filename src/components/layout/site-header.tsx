@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History } from "lucide-react";
+import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield } from "lucide-react"; // Added Shield
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -52,6 +52,11 @@ export function SiteHeader() {
                 <History className="h-4 w-4" /> My Orders
             </Link>
           )}
+          {isLoggedIn && user?.isAdmin && (
+            <Link href="/admin/dashboard" className="text-sm font-medium text-accent hover:text-accent/80 flex items-center gap-1">
+              <Shield className="h-4 w-4" /> Admin
+            </Link>
+          )}
           <Link href="/cart" className="relative">
             <Button variant="ghost" size="icon">
               <ShoppingBasket className="h-5 w-5" />
@@ -74,12 +79,18 @@ export function SiteHeader() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{user.email}</DropdownMenuLabel>
+                <DropdownMenuLabel>{user.fullName || user.email}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => router.push('/my-orders')}>
                   <History className="mr-2 h-4 w-4" />
                   <span>My Orders</span>
                 </DropdownMenuItem>
+                {user.isAdmin && (
+                   <DropdownMenuItem onClick={() => router.push('/admin/dashboard')}>
+                    <Shield className="mr-2 h-4 w-4" />
+                    <span>Admin Dashboard</span>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={handleLogout}>
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Log out</span>
