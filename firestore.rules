@@ -1,54 +1,38 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Rules for the 'users' collection
-    match /users/{userId} {
-      // Allow an authenticated user to create their own user document (doc ID must match their UID).
-      allow create: if request.auth != null && request.auth.uid == userId;
-
-      // Allow an authenticated user to read/update their own user document.
-      allow read, update: if request.auth != null && request.auth.uid == userId && request.resource.data.uid == userId;
-
-      // Admin rules:
-      // Allow an admin (a user with isAdmin == true in their own document) to:
-      // - List/get (read) all user documents.
-      // - Update any user document.
-      // - Delete any user document.
-      function isAdmin() {
-        return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
-      }
-
-      allow list, get: if isAdmin();
-      allow update: if isAdmin(); // Consider restricting which fields admins can update for safety.
-      allow delete: if isAdmin();
-
-      // Disallow non-admin deletion of own account through general rules for now.
-      // Specific account deletion flow might be handled differently.
-      allow delete: if false;
+    // Helper function to check if the requesting user is an admin
+    function isAdmin() {
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
-    // Rules for 'restaurants' collection and its subcollections (e.g., menu items)
-    // For development, keeping these open to allow easy data population.
-    // IMPORTANT: Secure this for production (e.g., only allow admin writes).
-    match /restaurants/{document=**} {
-      allow read, write: if true; // Consider changing write to: if isAdmin(); for production
+    // Rules for the 'users' collection
+    match /users/{userId} {
+      allow create: if request.auth != null && request.auth.uid == userId; // User can create their own doc
+      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin()); // User can read own, admin can read any
+      allow update: if request.auth != null && (request.auth.uid == userId || isAdmin()); // User can update own, admin can update any
+      allow delete: if isAdmin(); // Only admin can delete user documents
+      allow list: if isAdmin(); // Only admin can list all users
+    }
+
+    // Rules for 'restaurants' collection and its subcollections
+    // Menu items are currently part of the restaurant document itself.
+    match /restaurants/{restaurantId} {
+      allow read: if true; // Public can read restaurants and menus
+      allow list: if true; // Public can list restaurants (e.g., for the main restaurants page)
+      allow create, update, delete: if isAdmin(); // Only admins can manage restaurants
     }
 
     // Rules for 'orders' collection
     match /orders/{orderId} {
-      function isAdmin() { // Duplicated for clarity, could be global
-        return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
-      }
-      // Allow a user to create an order if they are authenticated and
-      // the 'userId' field in the new order document matches their UID.
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      // Allow a user to read or update an order if they are authenticated and
-      // the 'userId' field in the existing order document matches their UID OR if user is admin.
-      allow read, update: if (request.auth != null && resource.data.userId == request.auth.uid) || isAdmin();
-      // Deleting orders is typically restricted.
-      allow delete: if isAdmin(); // Only admin can delete orders
+      allow read: if request.auth != null && (resource.data.userId == request.auth.uid || isAdmin()); // User can read own, admin can read any
+      allow update: if request.auth != null && (resource.data.userId == request.auth.uid || isAdmin());// User can update own (e.g. cancel), admin can update any
+      allow list: if isAdmin(); // Only admins can list all orders (e.g., for an admin overview)
+      allow delete: if false; // Generally, orders are not hard deleted. Status might be set to 'cancelled'.
     }
   }
 }

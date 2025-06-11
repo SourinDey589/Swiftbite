@@ -82,7 +82,9 @@ export default function AdminDashboardPage() {
               Add, edit, or remove restaurants and their menus.
             </CardDescription>
             <p className="text-sm">Placeholder for restaurant list, add new restaurant form, and menu editing tools.</p>
-            <Button variant="outline" size="sm" className="mt-4">Manage Restaurants</Button>
+            <Button variant="outline" size="sm" className="mt-4" asChild>
+              <Link href="/admin/restaurants">Manage Restaurants</Link>
+            </Button>
           </CardContent>
         </Card>
 
