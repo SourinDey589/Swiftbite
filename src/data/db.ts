@@ -25,9 +25,6 @@ const transformDocument = <T extends { id: string }>(docSnap: DocumentSnapshot<D
     if (data[key] instanceof Timestamp) {
       data[key] = (data[key] as Timestamp).toDate();
     }
-    // Check for nested Timestamps in arrays (e.g., order items if they had dates)
-    // For current structure, primarily orderDate needs conversion.
-    // If menu items or other nested objects could have Timestamps, expand this.
   });
 
   return { ...data, id: docSnap.id } as T;
@@ -38,9 +35,21 @@ const transformDocuments = <T extends { id: string }>(docSnaps: DocumentSnapshot
 };
 
 export const getRestaurants = async (): Promise<Restaurant[]> => {
-  const restaurantsCol = collection(firestore, 'restaurants');
-  const restaurantSnapshot = await getDocs(restaurantsCol);
-  return transformDocuments<Restaurant>(restaurantSnapshot.docs);
+  if (firestore && firestore.app && firestore.app.options) {
+    console.log('Firestore initialized with projectId:', firestore.app.options.projectId);
+  } else {
+    console.error('Firestore instance or its options are not available. Check Firebase initialization.');
+    return [];
+  }
+  try {
+    const restaurantsCol = collection(firestore, 'restaurants');
+    const restaurantSnapshot = await getDocs(restaurantsCol);
+    return transformDocuments<Restaurant>(restaurantSnapshot.docs);
+  } catch (error) {
+    console.error("Error fetching restaurants:", error);
+    // Potentially re-throw or return an empty array depending on how you want to handle this
+    throw error; // Re-throwing will cause the Next.js error page if not caught upstream
+  }
 };
 
 export const getRestaurantById = async (id: string): Promise<Restaurant | undefined> => {
@@ -51,7 +60,7 @@ export const getRestaurantById = async (id: string): Promise<Restaurant | undefi
   const restaurantDocRef = doc(firestore, 'restaurants', id);
   const restaurantSnap = await getDoc(restaurantDocRef);
   const restaurant = transformDocument<Restaurant>(restaurantSnap);
-  return restaurant || undefined; // Ensure undefined is returned if null
+  return restaurant || undefined;
 };
 
 export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
@@ -70,19 +79,18 @@ export const getOrderById = async (orderId: string): Promise<Order | undefined> 
   const orderDocRef = doc(firestore, 'orders', orderId);
   const orderSnap = await getDoc(orderDocRef);
   const order = transformDocument<Order>(orderSnap);
-  return order || undefined; // Ensure undefined is returned if null
+  return order || undefined;
 };
 
 export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 'status'>): Promise<Order> => {
   const ordersCol = collection(firestore, 'orders');
   const newOrderData = {
     ...orderData,
-    orderDate: Timestamp.fromDate(new Date()), // Use Firestore Timestamp for writing
-    status: 'pending' as const, // Ensure status is of type OrderStatus
+    orderDate: Timestamp.fromDate(new Date()),
+    status: 'pending' as const,
   };
   const docRef = await addDoc(ordersCol, newOrderData);
   
-  // Fetch the newly created document to return it with the ID and converted dates
   const newOrderSnap = await getDoc(docRef);
   const createdOrder = transformDocument<Order>(newOrderSnap);
   if (!createdOrder) {
@@ -90,7 +98,3 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
   }
   return createdOrder;
 };
-
-// MenuItems are typically embedded within Restaurant documents in this structure.
-// If MenuItems were a separate collection, you would add functions like:
-// export const getMenuItemsByRestaurantId = async (restaurantId: string): Promise<MenuItem[]> => { ... }
