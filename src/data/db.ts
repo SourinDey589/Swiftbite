@@ -7,12 +7,14 @@ import {
   getDoc,
   getDocs,
   addDoc,
-  setDoc, // Added for creating user document
+  setDoc,
   query,
   where,
   orderBy,
   DocumentSnapshot,
   DocumentData,
+  writeBatch,
+  limit, // Import limit
 } from 'firebase/firestore';
 
 // Helper to transform Firestore document, converting Timestamp to Date.
@@ -21,7 +23,6 @@ const transformDocument = <T extends { id: string }>(docSnap: DocumentSnapshot<D
   const data = docSnap.data();
   if (!data) return null;
 
-  // Convert Firestore Timestamps to JS Dates
   Object.keys(data).forEach(key => {
     if (data[key] instanceof Timestamp) {
       data[key] = (data[key] as Timestamp).toDate();
@@ -35,6 +36,73 @@ const transformDocuments = <T extends { id: string }>(docSnaps: DocumentSnapshot
   return docSnaps.map(docSnap => transformDocument<T>(docSnap)).filter(doc => doc !== null) as T[];
 };
 
+const sampleRestaurants: Restaurant[] = [
+  {
+    id: 'luigis-pizzeria',
+    name: "Luigi's Pizzeria",
+    cuisine: 'Italian',
+    rating: 4.5,
+    deliveryTime: '25-35 min',
+    imageUrl: 'https://placehold.co/600x400.png',
+    'data-ai-hint': 'italian pizza',
+    address: '123 Pizza Lane, Flavor Town',
+    menu: [
+      { id: 'lp-margherita', name: 'Margherita Pizza', description: 'Classic delight with fresh mozzarella and basil.', price: 12.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'margherita pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria' },
+      { id: 'lp-pepperoni', name: 'Pepperoni Pizza', description: 'Generously topped with spicy pepperoni.', price: 14.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pepperoni pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria' },
+      { id: 'lp-salad', name: 'Caesar Salad', description: 'Crisp romaine, parmesan, and croutons.', price: 8.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'caesar salad', category: 'Salads', restaurantId: 'luigis-pizzeria' },
+    ],
+  },
+  {
+    id: 'bangkok-street-food',
+    name: 'Bangkok Street Food',
+    cuisine: 'Thai',
+    rating: 4.7,
+    deliveryTime: '30-40 min',
+    imageUrl: 'https://placehold.co/600x400.png',
+    'data-ai-hint': 'thai food',
+    address: '456 Spice Alley, Noodle City',
+    menu: [
+      { id: 'bsf-padthai', name: 'Pad Thai', description: 'Stir-fried rice noodles with shrimp, tofu, and peanuts.', price: 13.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pad thai', category: 'Noodles', restaurantId: 'bangkok-street-food' },
+      { id: 'bsf-greencurry', name: 'Green Curry', description: 'Spicy coconut green curry with chicken or tofu.', price: 12.75, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'green curry', category: 'Curries', restaurantId: 'bangkok-street-food' },
+      { id: 'bsf-tomyum', name: 'Tom Yum Soup', description: 'Hot and sour soup with lemongrass and shrimp.', price: 7.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'tom yum', category: 'Soups', restaurantId: 'bangkok-street-food' },
+    ],
+  },
+  {
+    id: 'the-burger-joint',
+    name: 'The Burger Joint',
+    cuisine: 'American',
+    rating: 4.3,
+    deliveryTime: '20-30 min',
+    imageUrl: 'https://placehold.co/600x400.png',
+    'data-ai-hint': 'burger fries',
+    address: '789 Grill Road, Pattyville',
+    menu: [
+      { id: 'tbj-classic', name: 'Classic Burger', description: 'Juicy beef patty with all the fixings.', price: 10.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'classic burger', category: 'Burgers', restaurantId: 'the-burger-joint' },
+      { id: 'tbj-fries', name: 'Crispy Fries', description: 'Golden and crispy shoestring fries.', price: 4.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'french fries', category: 'Sides', restaurantId: 'the-burger-joint' },
+      { id: 'tbj-milkshake', name: 'Vanilla Milkshake', description: 'Thick and creamy vanilla milkshake.', price: 6.00, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'vanilla milkshake', category: 'Drinks', restaurantId: 'the-burger-joint' },
+    ],
+  },
+];
+
+export const seedInitialRestaurants = async (): Promise<void> => {
+  if (!firestore) {
+    console.error("Firestore instance is not available for seeding.");
+    return;
+  }
+  const batch = writeBatch(firestore);
+  sampleRestaurants.forEach(restaurant => {
+    const restaurantRef = doc(firestore, 'restaurants', restaurant.id);
+    batch.set(restaurantRef, restaurant);
+  });
+  try {
+    await batch.commit();
+    console.log("Successfully seeded initial restaurant data.");
+  } catch (error) {
+    console.error("Error seeding initial restaurant data:", error);
+  }
+};
+
+
 export const getRestaurants = async (): Promise<Restaurant[]> => {
   if (firestore && firestore.app && firestore.app.options && firestore.app.options.projectId) {
     console.log('Firestore initialized with projectId:', firestore.app.options.projectId);
@@ -44,17 +112,32 @@ export const getRestaurants = async (): Promise<Restaurant[]> => {
   }
   try {
     const restaurantsCol = collection(firestore, 'restaurants');
+    
+    // Check if seeding is needed
+    const q = query(restaurantsCol, limit(1));
+    const snapshotForSeedingCheck = await getDocs(q);
+    if (snapshotForSeedingCheck.empty) {
+      console.log("Restaurants collection is empty. Attempting to seed initial data...");
+      await seedInitialRestaurants();
+    }
+    
     console.log(`Fetching documents from 'restaurants' collection in project ${firestore.app.options.projectId}...`);
     const restaurantSnapshot = await getDocs(restaurantsCol);
     console.log(`Fetched ${restaurantSnapshot.docs.length} documents from 'restaurants' collection.`);
-    if (restaurantSnapshot.docs.length === 0) {
-      console.log("The 'restaurants' collection is empty or the query returned no documents. Please check your Firestore data (collection name must be 'restaurants') and security rules for this collection in the Firebase Console.");
+    
+    if (restaurantSnapshot.docs.length === 0 && !snapshotForSeedingCheck.empty) {
+        // This case means seeding might have run but still no docs, or seeding failed and didn't throw.
+        // Or, if seeding check found docs, but main query didn't (shouldn't happen).
+        console.log("The 'restaurants' collection is still empty after attempting to seed or was not empty initially but query returned no documents. Please check your Firestore data and security rules.");
+    } else if (restaurantSnapshot.docs.length === 0 && snapshotForSeedingCheck.empty) {
+        // This means seeding was attempted because it was empty, but still resulted in zero docs.
+        console.log("The 'restaurants' collection is empty even after seeding attempt. Please check Firestore data, seeding logic, and security rules.");
     }
+
     return transformDocuments<Restaurant>(restaurantSnapshot.docs);
   } catch (error) {
     console.error("Error fetching restaurants:", error);
-    // Potentially re-throw or return an empty array depending on how you want to handle this
-    throw error; // Re-throwing will cause the Next.js error page if not caught upstream
+    throw error; 
   }
 };
 
@@ -72,8 +155,8 @@ export const getRestaurantById = async (id: string): Promise<Restaurant | undefi
 export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
   if (!userId) return [];
   const ordersCol = collection(firestore, 'orders');
-  const q = query(ordersCol, where('userId', '==', userId), orderBy('orderDate', 'desc'));
-  const orderSnapshot = await getDocs(q);
+  const qOrders = query(ordersCol, where('userId', '==', userId), orderBy('orderDate', 'desc'));
+  const orderSnapshot = await getDocs(qOrders);
   return transformDocuments<Order>(orderSnapshot.docs);
 };
 
@@ -105,26 +188,24 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
   return createdOrder;
 };
 
-// Updated function to create a user document in Firestore
 export const createUserDocument = async (userData: User): Promise<void> => {
   if (!userData.uid) {
     console.error("CreateUserDocument Error: User UID is missing in userData.");
     throw new Error("User UID is required to create user document.");
   }
   const userDocRef = doc(firestore, 'users', userData.uid);
-  console.log(`Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(userData));
+  const dataToSave = {
+    uid: userData.uid,
+    email: userData.email || null,
+    displayName: userData.displayName || null,
+    createdAt: userData.createdAt ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
+  };
+  console.log(`Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
   try {
-    await setDoc(userDocRef, {
-      uid: userData.uid,
-      email: userData.email || null,
-      displayName: userData.displayName || null,
-      createdAt: userData.createdAt ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
-    });
+    await setDoc(userDocRef, dataToSave);
     console.log(`Successfully created/updated user document for UID: ${userData.uid}`);
   } catch (error: any) {
-    console.error(`CreateUserDocument Error: Failed to set document for UID ${userData.uid}. Path: users/${userData.uid}. Error:`, error.message, error.stack);
-    // It's important to re-throw the error so the calling function (handleSignup) can catch it and inform the user.
+    console.error(`CreateUserDocument Error: Failed to set document for UID ${userData.uid}. Path: users/${userData.uid}. Error:`, error.message, error.stack, error);
     throw error;
   }
 };
-
