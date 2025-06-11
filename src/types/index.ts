@@ -25,10 +25,10 @@ export interface Restaurant {
   id: string; // Should be unique string id, not MongoDB ObjectId
   name: string;
   cuisine: string;
-  rating: number;
+  rating: number; // Kept as number, but can be defaulted to 0 or made optional if creation doesn't require it
   deliveryTime: string; // e.g., "25-35 min"
   imageUrl: string;
-  menu: MenuItem[];
+  menu?: MenuItem[]; // Optional, as a new restaurant might not have a menu immediately
   address?: string; // Optional: for displaying restaurant location
  'data-ai-hint'?: string;
 }
@@ -59,3 +59,32 @@ export interface Order {
   estimatedDeliveryTime?: string; // e.g., "4:30 PM - 4:45 PM"
 }
 
+export const foodCategories: string[] = [
+  "Appetizers",
+  "Soups",
+  "Salads",
+  "Burgers",
+  "Sandwiches",
+  "Pizza",
+  "Pasta",
+  "Seafood",
+  "Steak & Chops",
+  "Chicken",
+  "Vegetarian",
+  "Vegan",
+  "Mexican",
+  "Italian",
+  "Chinese",
+  "Japanese",
+  "Indian",
+  "Thai",
+  "Mediterranean",
+  "BBQ",
+  "Desserts",
+  "Drinks (Non-alcoholic)",
+  "Breakfast",
+  "Brunch",
+  "Sides",
+  "Kids Menu",
+  "Specials",
+];

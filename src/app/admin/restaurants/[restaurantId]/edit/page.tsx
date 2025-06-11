@@ -33,6 +33,16 @@ import {
   DialogFooter,
   DialogClose
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 
 export default function EditRestaurantPage() {
@@ -45,8 +55,15 @@ export default function EditRestaurantPage() {
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [loadingRestaurant, setLoadingRestaurant] = useState(true);
   const [isSubmittingRestaurant, setIsSubmittingRestaurant] = useState(false);
+  
+  // Menu Item States
   const [isSubmittingMenuItem, setIsSubmittingMenuItem] = useState(false);
   const [isAddMenuItemDialogOpen, setIsAddMenuItemDialogOpen] = useState(false);
+  const [editingMenuItem, setEditingMenuItem] = useState<MenuItemType | null>(null);
+  const [isEditMenuItemDialogOpen, setIsEditMenuItemDialogOpen] = useState(false);
+  const [menuItemToDelete, setMenuItemToDelete] = useState<MenuItemType | null>(null);
+  const [isDeleteMenuItemDialogOpen, setIsDeleteMenuItemDialogOpen] = useState(false);
+
 
   useEffect(() => {
     if (!authLoading) {
@@ -115,23 +132,21 @@ export default function EditRestaurantPage() {
 
     const newMenuItem: MenuItemType = {
       ...menuItemData,
-      id: `menu-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`, // Generate unique ID
+      id: `menu-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`, 
       restaurantId: restaurant.id,
     };
 
     const updatedMenu = [...(restaurant.menu || []), newMenuItem];
-    const updatedRestaurantData = { ...restaurant, menu: updatedMenu };
-
+    
     try {
-      // We only pass the menu to updateRestaurant as other fields are not changing here
       await updateRestaurant(restaurant.id, { menu: updatedMenu });
-      setRestaurant(updatedRestaurantData); // Update local state
+      setRestaurant(prev => prev ? {...prev, menu: updatedMenu} : null);
       toast({
         title: "Menu Item Added!",
         description: `${newMenuItem.name} has been added to ${restaurant.name}'s menu.`,
         variant: "default",
       });
-      setIsAddMenuItemDialogOpen(false); // Close dialog
+      setIsAddMenuItemDialogOpen(false); 
     } catch (error: any) {
       console.error("[EditRestaurantPage] Failed to add menu item:", error.message, error.stack, error);
       toast({
@@ -141,6 +156,75 @@ export default function EditRestaurantPage() {
       });
     } finally {
       setIsSubmittingMenuItem(false);
+    }
+  };
+
+  const handleOpenEditMenuItemDialog = (item: MenuItemType) => {
+    setEditingMenuItem(item);
+    setIsEditMenuItemDialogOpen(true);
+  };
+
+  const handleUpdateMenuItem = async (updatedItemData: MenuItemFormValues) => {
+    if (!restaurant || !editingMenuItem) return;
+    setIsSubmittingMenuItem(true);
+    console.log("[EditRestaurantPage] Attempting to update menu item:", editingMenuItem.id, "with data:", updatedItemData);
+
+    const updatedMenu = (restaurant.menu || []).map(item => 
+      item.id === editingMenuItem.id 
+        ? { ...item, ...updatedItemData } // Spread existing item to keep restaurantId, then spread updated form data
+        : item
+    );
+
+    try {
+      await updateRestaurant(restaurant.id, { menu: updatedMenu });
+      setRestaurant(prev => prev ? {...prev, menu: updatedMenu} : null);
+      toast({
+        title: "Menu Item Updated!",
+        description: `${updatedItemData.name} has been successfully updated.`,
+        variant: "default",
+      });
+      setIsEditMenuItemDialogOpen(false);
+      setEditingMenuItem(null);
+    } catch (error: any) {
+      console.error("[EditRestaurantPage] Failed to update menu item:", error.message, error.stack, error);
+      toast({
+        title: "Failed to Update Menu Item",
+        description: error.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmittingMenuItem(false);
+    }
+  };
+  
+  const handleOpenDeleteMenuItemDialog = (item: MenuItemType) => {
+    setMenuItemToDelete(item);
+    setIsDeleteMenuItemDialogOpen(true);
+  };
+
+  const confirmDeleteMenuItem = async () => {
+    if (!restaurant || !menuItemToDelete) return;
+    console.log("[EditRestaurantPage] Attempting to delete menu item:", menuItemToDelete.id);
+
+    const updatedMenu = (restaurant.menu || []).filter(item => item.id !== menuItemToDelete.id);
+
+    try {
+      await updateRestaurant(restaurant.id, { menu: updatedMenu });
+      setRestaurant(prev => prev ? {...prev, menu: updatedMenu} : null);
+      toast({
+        title: "Menu Item Deleted!",
+        description: `${menuItemToDelete.name} has been removed from the menu.`,
+        variant: "default",
+      });
+      setIsDeleteMenuItemDialogOpen(false);
+      setMenuItemToDelete(null);
+    } catch (error: any) {
+      console.error("[EditRestaurantPage] Failed to delete menu item:", error.message, error.stack, error);
+      toast({
+        title: "Failed to Delete Menu Item",
+        description: error.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -202,6 +286,7 @@ export default function EditRestaurantPage() {
 
       <Separator className="my-10" />
 
+      {/* Manage Menu Items Card */}
       <Card className="max-w-4xl mx-auto shadow-xl">
         <CardHeader className="flex flex-row justify-between items-center">
             <div>
@@ -212,7 +297,7 @@ export default function EditRestaurantPage() {
             </div>
             <Dialog open={isAddMenuItemDialogOpen} onOpenChange={setIsAddMenuItemDialogOpen}>
               <DialogTrigger asChild>
-                <Button variant="default" size="sm" onClick={() => setIsAddMenuItemDialogOpen(true)}>
+                <Button variant="default" size="sm">
                     <PlusCircle className="mr-2 h-4 w-4" /> Add New Menu Item
                 </Button>
               </DialogTrigger>
@@ -227,6 +312,7 @@ export default function EditRestaurantPage() {
                   onSubmit={handleAddNewMenuItem} 
                   isSubmitting={isSubmittingMenuItem}
                   onClose={() => setIsAddMenuItemDialogOpen(false)}
+                  mode="add"
                 />
               </DialogContent>
             </Dialog>
@@ -263,10 +349,10 @@ export default function EditRestaurantPage() {
                       <TableCell>${item.price.toFixed(2)}</TableCell>
                       <TableCell className="text-xs text-muted-foreground truncate max-w-xs">{item.description}</TableCell>
                       <TableCell className="text-right space-x-1">
-                        <Button variant="outline" size="sm" className="hover:border-primary" disabled>
+                        <Button variant="outline" size="sm" className="hover:border-primary" onClick={() => handleOpenEditMenuItemDialog(item)}>
                             <Edit2 className="h-3 w-3 mr-1 md:mr-1.5" /> <span className="hidden md:inline">Edit</span>
                         </Button>
-                        <Button variant="destructive" size="sm" className="hover:bg-destructive/80" disabled>
+                        <Button variant="destructive" size="sm" className="hover:bg-destructive/80" onClick={() => handleOpenDeleteMenuItemDialog(item)}>
                           <Trash2 className="h-3 w-3 mr-1 md:mr-1.5" /> <span className="hidden md:inline">Delete</span>
                         </Button>
                       </TableCell>
@@ -284,6 +370,47 @@ export default function EditRestaurantPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Edit Menu Item Dialog */}
+      <Dialog open={isEditMenuItemDialogOpen} onOpenChange={(open) => { setIsEditMenuItemDialogOpen(open); if (!open) setEditingMenuItem(null); }}>
+        <DialogContent className="sm:max-w-[525px]">
+          <DialogHeader>
+            <DialogTitle className="font-headline text-xl">Edit Menu Item</DialogTitle>
+            <DialogDescription>
+              Modify the details for {editingMenuItem?.name} on {restaurant?.name}'s menu.
+            </DialogDescription>
+          </DialogHeader>
+          {editingMenuItem && (
+            <MenuItemForm 
+              onSubmit={handleUpdateMenuItem} 
+              isSubmitting={isSubmittingMenuItem}
+              defaultValues={editingMenuItem}
+              onClose={() => { setIsEditMenuItemDialogOpen(false); setEditingMenuItem(null);}}
+              mode="edit"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Menu Item Alert Dialog */}
+      <AlertDialog open={isDeleteMenuItemDialogOpen} onOpenChange={setIsDeleteMenuItemDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the menu item
+              "{menuItemToDelete?.name}".
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setMenuItemToDelete(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDeleteMenuItem}>
+              Yes, delete item
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </div>
   );
 }

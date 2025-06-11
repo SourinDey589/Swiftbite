@@ -16,15 +16,22 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Save } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { foodCategories } from "@/types"; // Import predefined categories
 import type { MenuItem } from "@/types";
 
-// Schema for adding/editing a menu item, restaurantId is not part of the form
-// as it's contextually known. ID is also generated or known.
+
 export const menuItemFormSchema = z.object({
   name: z.string().min(2, "Item name must be at least 2 characters.").max(100),
   description: z.string().min(5, "Description must be at least 5 characters.").max(500),
   price: z.coerce.number().positive("Price must be a positive number."),
-  category: z.string().min(2, "Category must be at least 2 characters.").max(50),
+  category: z.string().min(1, "Please select a category."), // Ensure category is selected
   imageUrl: z.string().url({ message: "Please enter a valid URL for the image." }).or(z.literal("")),
   'data-ai-hint': z.string().max(50, "AI hint is too long.").optional(),
 });
@@ -35,21 +42,36 @@ interface MenuItemFormProps {
   onSubmit: (values: MenuItemFormValues) => Promise<void>;
   isSubmitting: boolean;
   defaultValues?: Partial<MenuItemFormValues>; // For editing
-  onClose?: () => void; // To close dialog
+  onClose: () => void; // To close dialog
+  mode?: "add" | "edit";
 }
 
-export function MenuItemForm({ onSubmit, isSubmitting, defaultValues, onClose }: MenuItemFormProps) {
+export function MenuItemForm({ onSubmit, isSubmitting, defaultValues, onClose, mode = "add" }: MenuItemFormProps) {
   const form = useForm<MenuItemFormValues>({
     resolver: zodResolver(menuItemFormSchema),
     defaultValues: {
       name: defaultValues?.name || "",
       description: defaultValues?.description || "",
-      price: defaultValues?.price || 0,
+      price: defaultValues?.price || undefined, // Use undefined for number to avoid 0 prefill issue
       category: defaultValues?.category || "",
       imageUrl: defaultValues?.imageUrl || "",
       'data-ai-hint': defaultValues?.['data-ai-hint'] || "",
     },
   });
+
+  // Reset form if defaultValues change (e.g., when opening edit dialog for different items)
+  React.useEffect(() => {
+    if (defaultValues) {
+      form.reset({
+        name: defaultValues.name || "",
+        description: defaultValues.description || "",
+        price: defaultValues.price || undefined,
+        category: defaultValues.category || "",
+        imageUrl: defaultValues.imageUrl || "",
+        'data-ai-hint': defaultValues['data-ai-hint'] || "",
+      });
+    }
+  }, [defaultValues, form]);
 
   const handleSubmit = async (values: MenuItemFormValues) => {
     const dataToSubmit = {
@@ -104,17 +126,28 @@ export function MenuItemForm({ onSubmit, isSubmitting, defaultValues, onClose }:
             )}
             />
             <FormField
-            control={form.control}
-            name="category"
-            render={({ field }) => (
+              control={form.control}
+              name="category"
+              render={({ field }) => (
                 <FormItem>
-                <FormLabel>Category</FormLabel>
-                <FormControl>
-                    <Input placeholder="Pizza" {...field} />
-                </FormControl>
-                <FormMessage />
+                  <FormLabel>Category</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a category" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {foodCategories.map((category) => (
+                        <SelectItem key={category} value={category}>
+                          {category}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
                 </FormItem>
-            )}
+              )}
             />
         </div>
         <FormField
@@ -135,7 +168,7 @@ export function MenuItemForm({ onSubmit, isSubmitting, defaultValues, onClose }:
           name="data-ai-hint"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>AI Image Hint (Optional)</FormLabel>
+              <FormLabel>AI Image Hint (Optional, max 2 words)</FormLabel>
               <FormControl>
                 <Input placeholder="e.g., margherita pizza" {...field} />
               </FormControl>
@@ -153,7 +186,7 @@ export function MenuItemForm({ onSubmit, isSubmitting, defaultValues, onClose }:
             ) : (
                 <Save className="mr-2 h-4 w-4" />
             )}
-            {defaultValues ? "Save Changes" : "Add Menu Item"}
+            {mode === "edit" ? "Save Changes" : "Add Menu Item"}
             </Button>
         </div>
       </form>
