@@ -1,9 +1,10 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow read and write access to all documents
-    // for development purposes.
-    // WARNING: Secure these rules before deploying to production!
+    // This rule allows anyone to read and write to any document in your database.
+    // This is insecure and ONLY for development.
+    // Ensure you secure your rules before deploying to production!
     match /{document=**} {
       allow read, write: if true;
     }
