@@ -1,11 +1,11 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react"; // Added useCallback
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { getRestaurants } from "@/data/db";
+import { getRestaurants, deleteRestaurant } from "@/data/db";
 import type { Restaurant } from "@/types";
 import { Loader2, ShieldAlert, Store, Edit, Trash2, PlusCircle, ListFilter } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,13 +21,43 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import Image from "next/image";
+import { useToast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 export default function RestaurantManagementPage() {
   const { user: adminUser, isLoggedIn, loading: authLoading } = useAuth();
   const router = useRouter();
+  const { toast } = useToast();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loadingRestaurants, setLoadingRestaurants] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [restaurantToDelete, setRestaurantToDelete] = useState<Restaurant | null>(null);
+
+  const fetchRestaurants = useCallback(async () => {
+    setLoadingRestaurants(true);
+    console.log("[RestaurantManagementPage] Fetching restaurants...");
+    try {
+      const allRestaurants = await getRestaurants();
+      setRestaurants(allRestaurants.sort((a, b) => a.name.localeCompare(b.name)));
+      console.log("[RestaurantManagementPage] Restaurants fetched:", allRestaurants.length);
+    } catch (error: any) {
+      console.error("[RestaurantManagementPage] Failed to fetch restaurants:", error.message, error.stack, error);
+      toast({ title: "Failed to load restaurants", description: String(error), variant: "destructive" });
+    } finally {
+      setLoadingRestaurants(false);
+    }
+  }, [toast]);
+
 
   useEffect(() => {
     if (!authLoading) {
@@ -41,21 +71,33 @@ export default function RestaurantManagementPage() {
 
   useEffect(() => {
     if (adminUser?.isAdmin) {
-      const fetchRestaurants = async () => {
-        setLoadingRestaurants(true);
-        try {
-          const allRestaurants = await getRestaurants();
-          setRestaurants(allRestaurants.sort((a, b) => a.name.localeCompare(b.name)));
-        } catch (error) {
-          console.error("Failed to fetch restaurants:", error);
-          // Add toast notification for error
-        } finally {
-          setLoadingRestaurants(false);
-        }
-      };
       fetchRestaurants();
     }
-  }, [adminUser]);
+  }, [adminUser, fetchRestaurants]);
+
+  const handleDeleteRestaurant = async () => {
+    if (!restaurantToDelete) return;
+    console.log(`[RestaurantManagementPage] Attempting to delete restaurant: ${restaurantToDelete.id} - ${restaurantToDelete.name}`);
+    try {
+      await deleteRestaurant(restaurantToDelete.id);
+      toast({
+        title: "Restaurant Deleted",
+        description: `${restaurantToDelete.name} has been successfully deleted.`,
+        variant: "default",
+      });
+      setRestaurantToDelete(null); // Close dialog
+      fetchRestaurants(); // Refresh the list
+    } catch (error: any) {
+      console.error(`[RestaurantManagementPage] Failed to delete restaurant ${restaurantToDelete.id}:`, error.message, error.stack, error);
+      toast({
+        title: "Failed to Delete Restaurant",
+        description: error.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
+      setRestaurantToDelete(null); // Close dialog even on error
+    }
+  };
+
 
   if (authLoading || (isLoggedIn && !adminUser?.isAdmin && loadingRestaurants)) {
     return (
@@ -91,8 +133,10 @@ export default function RestaurantManagementPage() {
           </h1>
           <p className="text-muted-foreground mt-1">View, search, and manage all restaurants.</p>
         </div>
-        <Button variant="default"> 
-          <PlusCircle className="mr-2 h-4 w-4" /> Add New Restaurant (Placeholder)
+        <Button asChild variant="default"> 
+          <Link href="/admin/restaurants/new">
+            <PlusCircle className="mr-2 h-4 w-4" /> Add New Restaurant
+          </Link>
         </Button>
       </header>
 
@@ -108,8 +152,7 @@ export default function RestaurantManagementPage() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
             />
-            {/* Placeholder for advanced filters */}
-            <Button variant="outline" className="ml-auto">
+            <Button variant="outline" className="ml-auto" disabled> {/* Placeholder */}
                 <ListFilter className="mr-2 h-4 w-4" /> Filters
             </Button>
            </div>
@@ -150,20 +193,22 @@ export default function RestaurantManagementPage() {
                       <TableCell className="font-medium">{restaurant.name}</TableCell>
                       <TableCell>{restaurant.cuisine}</TableCell>
                       <TableCell>
-                        <Badge variant={restaurant.rating >= 4.5 ? "default" : restaurant.rating >= 4 ? "secondary" : "outline"}>
-                          {restaurant.rating.toFixed(1)}
+                        <Badge variant={restaurant.rating && restaurant.rating >= 4.5 ? "default" : restaurant.rating && restaurant.rating >= 4 ? "secondary" : "outline"}>
+                          {restaurant.rating?.toFixed(1) || 'N/A'}
                         </Badge>
                       </TableCell>
                        <TableCell>{restaurant.menu?.length || 0} items</TableCell>
                       <TableCell className="text-right space-x-2">
-                        <Button variant="outline" size="sm" className="hover:border-primary">
-                            {/* <Link href={`/admin/restaurants/${restaurant.id}/edit`}> */}
+                        <Button variant="outline" size="sm" className="hover:border-primary" asChild>
+                            <Link href={`/admin/restaurants/${restaurant.id}/edit`}>
                                 <Edit className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Edit</span>
-                            {/* </Link> */}
+                            </Link>
                         </Button>
-                        <Button variant="destructive" size="sm" className="hover:bg-destructive/80">
-                          <Trash2 className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Delete</span>
-                        </Button>
+                        <AlertDialogTrigger asChild>
+                           <Button variant="destructive" size="sm" className="hover:bg-destructive/80" onClick={() => setRestaurantToDelete(restaurant)}>
+                             <Trash2 className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Delete</span>
+                           </Button>
+                        </AlertDialogTrigger>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -173,6 +218,25 @@ export default function RestaurantManagementPage() {
           )}
         </CardContent>
       </Card>
+      
+      {/* Alert Dialog for Delete Confirmation */}
+      <AlertDialog open={!!restaurantToDelete} onOpenChange={(open) => !open && setRestaurantToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the restaurant
+              "{restaurantToDelete?.name}" and all its associated data.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setRestaurantToDelete(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteRestaurant}>
+              Yes, delete restaurant
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

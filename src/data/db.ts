@@ -8,7 +8,8 @@ import {
   getDocs,
   addDoc,
   setDoc,
-  updateDoc, // Added updateDoc
+  updateDoc,
+  deleteDoc, // Added deleteDoc
   query,
   where,
   orderBy,
@@ -89,10 +90,14 @@ export const seedInitialRestaurants = async (): Promise<void> => {
     console.error("Firestore instance is not available for seeding.");
     return;
   }
+  console.log("Attempting to seed initial restaurant data...");
   const batch = writeBatch(firestore);
   sampleRestaurants.forEach(restaurant => {
+    // Ensure menu items have the correct restaurantId if it's part of their type/structure
+    const menuWithRestaurantId = restaurant.menu?.map(item => ({ ...item, restaurantId: restaurant.id })) || [];
+    const restaurantData = { ...restaurant, menu: menuWithRestaurantId };
     const restaurantRef = doc(firestore, 'restaurants', restaurant.id);
-    batch.set(restaurantRef, restaurant);
+    batch.set(restaurantRef, restaurantData);
   });
   try {
     await batch.commit();
@@ -140,11 +145,86 @@ export const getRestaurantById = async (id: string): Promise<Restaurant | undefi
     console.error("getRestaurantById: id is undefined or empty");
     return undefined;
   }
+  console.log(`[DB] Attempting to fetch restaurant with ID: ${id}`);
   const restaurantDocRef = doc(firestore, 'restaurants', id);
   const restaurantSnap = await getDoc(restaurantDocRef);
+  if (!restaurantSnap.exists()) {
+    console.warn(`[DB] No restaurant found with ID: ${id}`);
+    return undefined;
+  }
   const restaurant = transformDocument<Restaurant>(restaurantSnap);
+  console.log(`[DB] Successfully fetched restaurant:`, restaurant);
   return restaurant || undefined;
 };
+
+
+export const addRestaurant = async (data: Omit<Restaurant, 'id' | 'menu' | 'rating'>): Promise<Restaurant> => {
+  console.log("[DB] Attempting to add restaurant with data:", data);
+  if (!firestore) {
+    console.error('[DB] Firestore instance is not available for addRestaurant.');
+    throw new Error('Firestore not initialized');
+  }
+  try {
+    const restaurantsCol = collection(firestore, 'restaurants');
+    // Default menu to empty array and rating to 0 for new restaurants
+    const newRestaurantData = { ...data, menu: [], rating: 0, createdAt: Timestamp.now(), updatedAt: Timestamp.now() };
+    const docRef = await addDoc(restaurantsCol, newRestaurantData);
+    console.log("[DB] Restaurant added with ID:", docRef.id);
+    const newRestaurantSnap = await getDoc(docRef);
+    const createdRestaurant = transformDocument<Restaurant>(newRestaurantSnap);
+    if (!createdRestaurant) {
+      console.error('[DB] Failed to retrieve restaurant after adding to Firestore.');
+      throw new Error('Failed to create or retrieve restaurant after adding.');
+    }
+    console.log("[DB] Successfully created restaurant:", createdRestaurant);
+    return createdRestaurant;
+  } catch (error: any) {
+    console.error("[DB] Error adding restaurant:", error.message, error.stack, error);
+    throw error;
+  }
+};
+
+export const updateRestaurant = async (restaurantId: string, data: Partial<Omit<Restaurant, 'id'>>): Promise<void> => {
+  console.log(`[DB] Attempting to update restaurant ${restaurantId} with data:`, data);
+  if (!firestore) {
+    console.error('[DB] Firestore instance is not available for updateRestaurant.');
+    throw new Error('Firestore not initialized');
+  }
+  if (!restaurantId) {
+    console.error('[DB] UpdateRestaurant Error: restaurantId is missing.');
+    throw new Error('Restaurant ID is required to update.');
+  }
+  try {
+    const restaurantDocRef = doc(firestore, 'restaurants', restaurantId);
+    const updateData = { ...data, updatedAt: Timestamp.now() };
+    await updateDoc(restaurantDocRef, updateData);
+    console.log(`[DB] Successfully updated restaurant: ${restaurantId}`);
+  } catch (error: any) {
+    console.error(`[DB] Error updating restaurant ${restaurantId}:`, error.message, error.stack, error);
+    throw error;
+  }
+};
+
+export const deleteRestaurant = async (restaurantId: string): Promise<void> => {
+  console.log(`[DB] Attempting to delete restaurant with ID: ${restaurantId}`);
+  if (!firestore) {
+    console.error('[DB] Firestore instance is not available for deleteRestaurant.');
+    throw new Error('Firestore not initialized');
+  }
+  if (!restaurantId) {
+    console.error('[DB] DeleteRestaurant Error: restaurantId is missing.');
+    throw new Error('Restaurant ID is required to delete.');
+  }
+  try {
+    const restaurantDocRef = doc(firestore, 'restaurants', restaurantId);
+    await deleteDoc(restaurantDocRef);
+    console.log(`[DB] Successfully deleted restaurant: ${restaurantId}`);
+  } catch (error: any) {
+    console.error(`[DB] Error deleting restaurant ${restaurantId}:`, error.message, error.stack, error);
+    throw error;
+  }
+};
+
 
 export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
   if (!userId) return [];
@@ -188,22 +268,21 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     throw new Error("User UID is required to create user document.");
   }
   const userDocRef = doc(firestore, 'users', userData.uid);
-  // Ensure all fields are present, even if empty or default, to maintain consistent document structure.
-  const dataToSave = {
+  const dataToSave: User = {
     uid: userData.uid,
     email: userData.email || null,
-    displayName: userData.displayName || userData.fullName || "", // Fallback displayName to fullName
+    displayName: userData.displayName || userData.fullName || "", 
     fullName: userData.fullName || "", 
     phone: userData.phone || "",     
-    createdAt: userData.createdAt ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
+    createdAt: userData.createdAt instanceof Date ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
     isAdmin: userData.isAdmin || false, 
   };
-  console.log(`Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
+  console.log(`[DB] Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
   try {
-    await setDoc(userDocRef, dataToSave, { merge: true }); // Use merge:true to be safe if creating or updating
-    console.log(`Successfully created/updated user document for UID: ${userData.uid}`);
+    await setDoc(userDocRef, dataToSave, { merge: true }); 
+    console.log(`[DB] Successfully created/updated user document for UID: ${userData.uid}`);
   } catch (error: any) {
-    console.error(`CreateUserDocument Error: Failed to set document for UID ${userData.uid}. Path: users/${userData.uid}. Error:`, error.message, error.stack, error);
+    console.error(`[DB] CreateUserDocument Error: Failed to set document for UID ${userData.uid}. Path: users/${userData.uid}. Error:`, error.message, error.stack, error);
     throw error;
   }
 };
@@ -211,60 +290,74 @@ export const createUserDocument = async (userData: User): Promise<void> => {
 
 export const getUserDocument = async (uid: string): Promise<User | null> => {
   if (!uid) {
-    console.error("getUserDocument: UID is missing.");
+    console.error("[DB] getUserDocument: UID is missing.");
     return null;
   }
+  console.log(`[DB] Attempting to fetch user document for UID: ${uid}`);
   try {
     const userDocRef = doc(firestore, 'users', uid);
     const userSnap = await getDoc(userDocRef);
-    return transformDocument<User>(userSnap);
+    if (!userSnap.exists()) {
+      console.warn(`[DB] No user document found for UID: ${uid}`);
+      return null;
+    }
+    const user = transformDocument<User>(userSnap);
+    console.log(`[DB] Successfully fetched user document for UID ${uid}:`, user);
+    return user;
   } catch (error) {
-    console.error(`Error fetching user document for UID ${uid}:`, error);
+    console.error(`[DB] Error fetching user document for UID ${uid}:`, error);
     return null;
   }
 };
 
 export const getAllUsers = async (): Promise<User[]> => {
   if (!firestore) {
-    console.error('Firestore instance is not available for getAllUsers.');
+    console.error('[DB] Firestore instance is not available for getAllUsers.');
     return [];
   }
+  console.log("[DB] Attempting to fetch all users.");
   try {
     const usersCol = collection(firestore, 'users');
     const usersSnapshot = await getDocs(usersCol);
-    console.log(`Fetched ${usersSnapshot.docs.length} documents from 'users' collection.`);
+    console.log(`[DB] Fetched ${usersSnapshot.docs.length} documents from 'users' collection.`);
     return transformDocuments<User>(usersSnapshot.docs);
   } catch (error) {
-    console.error("Error fetching all users:", error);
+    console.error("[DB] Error fetching all users:", error);
     return []; 
   }
 };
 
 export const updateUser = async (userId: string, data: Partial<User>): Promise<void> => {
   if (!firestore) {
-    console.error('Firestore instance is not available for updateUser.');
+    console.error('[DB] Firestore instance is not available for updateUser.');
     throw new Error('Firestore not initialized');
   }
   if (!userId) {
-    console.error('UpdateUser Error: userId is missing.');
+    console.error('[DB] UpdateUser Error: userId is missing.');
     throw new Error('User ID is required to update user document.');
   }
   const userDocRef = doc(firestore, 'users', userId);
-  console.log(`Attempting to update user document at path: users/${userId} with data:`, JSON.stringify(data));
+  console.log(`[DB] Attempting to update user document at path: users/${userId} with data:`, JSON.stringify(data));
   try {
-    // Ensure createdAt is not accidentally overwritten with a client-side undefined or null
-    const updateData = { ...data };
-    if (updateData.createdAt === undefined || updateData.createdAt === null) {
-        delete updateData.createdAt;
-    } else if (updateData.createdAt instanceof Date) {
-        // Convert Date to Timestamp if it's being updated
+    const updateData: Partial<User> = { ...data };
+    // Firestore does not allow undefined values in updates.
+    Object.keys(updateData).forEach(key => {
+        if (updateData[key as keyof User] === undefined) {
+            delete updateData[key as keyof User];
+        }
+    });
+     if (updateData.createdAt && updateData.createdAt instanceof Date) {
         updateData.createdAt = Timestamp.fromDate(updateData.createdAt);
-    }
+     } else if (updateData.createdAt === undefined || updateData.createdAt === null) {
+        // Don't update createdAt if it's not explicitly provided or is nullish
+        delete updateData.createdAt;
+     }
+
 
     await updateDoc(userDocRef, updateData);
-    console.log(`Successfully updated user document for UID: ${userId}`);
+    console.log(`[DB] Successfully updated user document for UID: ${userId}`);
   } catch (error: any) {
-    console.error(`UpdateUser Error: Failed to update document for UID ${userId}. Error:`, error.message, error.stack, error);
+    console.error(`[DB] UpdateUser Error: Failed to update document for UID ${userId}. Error:`, error.message, error.stack, error);
     throw error;
   }
 };
