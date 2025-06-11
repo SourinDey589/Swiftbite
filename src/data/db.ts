@@ -44,7 +44,12 @@ export const getRestaurants = async (): Promise<Restaurant[]> => {
   }
   try {
     const restaurantsCol = collection(firestore, 'restaurants');
+    console.log(`Fetching documents from 'restaurants' collection in project ${firestore.app.options.projectId}...`);
     const restaurantSnapshot = await getDocs(restaurantsCol);
+    console.log(`Fetched ${restaurantSnapshot.docs.length} documents from 'restaurants' collection.`);
+    if (restaurantSnapshot.docs.length === 0) {
+      console.log("The 'restaurants' collection is empty or the query returned no documents. Please check your Firestore data (collection name must be 'restaurants') and security rules for this collection in the Firebase Console.");
+    }
     return transformDocuments<Restaurant>(restaurantSnapshot.docs);
   } catch (error) {
     console.error("Error fetching restaurants:", error);
@@ -107,7 +112,7 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     throw new Error("User UID is required to create user document.");
   }
   const userDocRef = doc(firestore, 'users', userData.uid);
-  console.log(`Attempting to create/update user document at path: users/${userData.uid} with data:`, userData);
+  console.log(`Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(userData));
   try {
     await setDoc(userDocRef, {
       uid: userData.uid,
@@ -116,8 +121,8 @@ export const createUserDocument = async (userData: User): Promise<void> => {
       createdAt: userData.createdAt ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
     });
     console.log(`Successfully created/updated user document for UID: ${userData.uid}`);
-  } catch (error) {
-    console.error(`CreateUserDocument Error: Failed to set document for UID ${userData.uid}. Path: users/${userData.uid}`, error);
+  } catch (error: any) {
+    console.error(`CreateUserDocument Error: Failed to set document for UID ${userData.uid}. Path: users/${userData.uid}. Error:`, error.message, error.stack);
     // It's important to re-throw the error so the calling function (handleSignup) can catch it and inform the user.
     throw error;
   }
