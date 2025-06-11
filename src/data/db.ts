@@ -104,14 +104,14 @@ export const seedInitialRestaurants = async (): Promise<void> => {
 
 export const getRestaurants = async (): Promise<Restaurant[]> => {
   if (firestore && firestore.app && firestore.app.options && firestore.app.options.projectId) {
-    // console.log('Firestore initialized with projectId:', firestore.app.options.projectId); // Already logged
+    // console.log('Firestore initialized with projectId:', firestore.app.options.projectId);
   } else {
     console.error('Firestore instance or its options are not available. Check Firebase initialization in src/lib/firebase-config.ts.');
     return [];
   }
   try {
     const restaurantsCol = collection(firestore, 'restaurants');
-    console.log(`Fetching documents from 'restaurants' collection in project ${firestore.app.options.projectId}...`);
+    // console.log(`Fetching documents from 'restaurants' collection in project ${firestore.app.options.projectId}...`);
     
     const q = query(restaurantsCol, limit(1));
     const snapshotForSeedingCheck = await getDocs(q);
@@ -121,7 +121,7 @@ export const getRestaurants = async (): Promise<Restaurant[]> => {
     }
     
     const restaurantSnapshot = await getDocs(restaurantsCol);
-    console.log(`Fetched ${restaurantSnapshot.docs.length} documents from 'restaurants' collection.`);
+    // console.log(`Fetched ${restaurantSnapshot.docs.length} documents from 'restaurants' collection.`);
     
     if (restaurantSnapshot.docs.length === 0) {
         console.log("The 'restaurants' collection is still empty after attempting to seed or was not empty initially but query returned no documents. Please check your Firestore data and security rules.");
@@ -187,15 +187,14 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     throw new Error("User UID is required to create user document.");
   }
   const userDocRef = doc(firestore, 'users', userData.uid);
-  // Ensure all fields from User type are handled, defaulting if necessary
   const dataToSave = {
     uid: userData.uid,
     email: userData.email || null,
     displayName: userData.displayName || null,
-    fullName: userData.fullName || "", // Save fullName
-    phone: userData.phone || "",       // Save phone
+    fullName: userData.fullName || "", 
+    phone: userData.phone || "",     
     createdAt: userData.createdAt ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
-    isAdmin: userData.isAdmin || false, // Default to false if not provided
+    isAdmin: userData.isAdmin || false, 
   };
   console.log(`Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
   try {
@@ -207,7 +206,6 @@ export const createUserDocument = async (userData: User): Promise<void> => {
   }
 };
 
-// Function to get a user document from Firestore
 export const getUserDocument = async (uid: string): Promise<User | null> => {
   if (!uid) {
     console.error("getUserDocument: UID is missing.");
@@ -220,5 +218,22 @@ export const getUserDocument = async (uid: string): Promise<User | null> => {
   } catch (error) {
     console.error(`Error fetching user document for UID ${uid}:`, error);
     return null;
+  }
+};
+
+export const getAllUsers = async (): Promise<User[]> => {
+  if (!firestore) {
+    console.error('Firestore instance is not available for getAllUsers.');
+    return [];
+  }
+  try {
+    const usersCol = collection(firestore, 'users');
+    const usersSnapshot = await getDocs(usersCol);
+    console.log(`Fetched ${usersSnapshot.docs.length} documents from 'users' collection.`);
+    return transformDocuments<User>(usersSnapshot.docs);
+  } catch (error) {
+    console.error("Error fetching all users:", error);
+    // Potentially throw the error or return an empty array based on how you want to handle this
+    return []; 
   }
 };

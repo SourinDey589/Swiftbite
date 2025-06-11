@@ -8,6 +8,7 @@ import { Loader2, ShieldAlert, LayoutDashboard, Users, Store, ClipboardList, Use
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import Link from "next/link";
 
 export default function AdminDashboardPage() {
   const { user, isLoggedIn, loading } = useAuth();
@@ -63,8 +64,10 @@ export default function AdminDashboardPage() {
             <CardDescription className="text-xs text-muted-foreground mb-3">
               View, edit, and manage user accounts.
             </CardDescription>
-            <p className="text-sm">Placeholder for user list, search, and actions like promote to admin or suspend user.</p>
-            <Button variant="outline" size="sm" className="mt-4">Manage Users</Button>
+            <p className="text-sm">Browse user list, search, and perform actions like promote to admin or suspend user.</p>
+            <Button variant="outline" size="sm" className="mt-4" asChild>
+              <Link href="/admin/users">Manage Users</Link>
+            </Button>
           </CardContent>
         </Card>
 
