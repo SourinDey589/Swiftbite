@@ -1,5 +1,5 @@
 
-import type { Restaurant, Order, MenuItem } from '@/types';
+import type { Restaurant, Order, MenuItem, User } from '@/types';
 import { firestore, Timestamp } from '@/lib/firebase-config';
 import {
   collection,
@@ -7,6 +7,7 @@ import {
   getDoc,
   getDocs,
   addDoc,
+  setDoc, // Added for creating user document
   query,
   where,
   orderBy,
@@ -97,4 +98,17 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
     throw new Error('Failed to create or retrieve order after adding to Firestore.');
   }
   return createdOrder;
+};
+
+// New function to create a user document in Firestore
+export const createUserDocument = async (userData: User): Promise<void> => {
+  if (!userData.uid) throw new Error("User UID is required to create user document.");
+  const userDocRef = doc(firestore, 'users', userData.uid);
+  // Ensure all fields defined in User type are present or explicitly null/defaulted
+  await setDoc(userDocRef, {
+    uid: userData.uid,
+    email: userData.email || null,
+    displayName: userData.displayName || null,
+    createdAt: userData.createdAt ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
+  });
 };

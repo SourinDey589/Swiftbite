@@ -1,7 +1,9 @@
+
 export interface User {
   uid: string;
   email: string | null;
   displayName?: string | null;
+  createdAt?: Date; // Added for storing user creation time
   // Add other user properties as needed
 }
 
