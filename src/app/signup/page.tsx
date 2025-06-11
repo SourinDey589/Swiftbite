@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -21,8 +22,12 @@ export default function SignupPage() {
       await createUserWithEmailAndPassword(auth, values.email, values.password);
       router.push("/"); // Redirect to home or dashboard after signup
     } catch (e: any) {
-      setError(e.message || "Failed to sign up. Please try again.");
-      console.error("Signup error:", e);
+      console.error("Detailed Signup Error Object:", e); // Log the whole error object
+      const errorCode = e.code || "UNKNOWN_CODE";
+      const errorMessage = e.message || "An unexpected error occurred during sign up.";
+      console.error("Signup Error Code:", errorCode); 
+      console.error("Signup Error Message:", errorMessage); 
+      setError(`Signup Failed: ${errorCode} - ${errorMessage}`);
     } finally {
       setLoading(false);
     }
