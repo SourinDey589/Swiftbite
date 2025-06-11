@@ -19,7 +19,7 @@ const ptSans = PT_Sans({
 export const metadata: Metadata = {
   title: "SwiftBites - Fast & Delicious Food Delivery",
   description: "Order your favorite meals from local restaurants with SwiftBites.",
-  icons: null, // Explicitly set to null to prevent Next.js from inferring icons
+  icons: null, // Explicitly set to null to prevent Next.js from inferring icons from this layout
 };
 
 export default function RootLayout({

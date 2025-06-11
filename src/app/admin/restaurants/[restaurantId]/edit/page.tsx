@@ -7,9 +7,10 @@ import { useRouter, useParams } from "next/navigation";
 import { getRestaurantById, updateRestaurant } from "@/data/db";
 import type { Restaurant, MenuItem as MenuItemType } from "@/types";
 import { RestaurantForm } from "@/components/admin/restaurant-form";
+import { MenuItemForm, type MenuItemFormValues } from "@/components/admin/menu-item-form";
 import { Loader2, ShieldAlert, ArrowLeft, Store, Utensils, PlusCircle, Edit2, Trash2, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import Image from "next/image";
@@ -22,6 +23,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+  DialogClose
+} from "@/components/ui/dialog";
+
 
 export default function EditRestaurantPage() {
   const { user: adminUser, isLoggedIn, loading: authLoading } = useAuth();
@@ -32,7 +44,9 @@ export default function EditRestaurantPage() {
 
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [loadingRestaurant, setLoadingRestaurant] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSubmittingRestaurant, setIsSubmittingRestaurant] = useState(false);
+  const [isSubmittingMenuItem, setIsSubmittingMenuItem] = useState(false);
+  const [isAddMenuItemDialogOpen, setIsAddMenuItemDialogOpen] = useState(false);
 
   useEffect(() => {
     if (!authLoading) {
@@ -61,7 +75,7 @@ export default function EditRestaurantPage() {
           }
         } catch (error: any) {
           console.error("[EditRestaurantPage] Failed to fetch restaurant:", error.message, error.stack, error);
-          toast({ title: "Failed to load restaurant data", description: String(error), variant: "destructive" });
+          toast({ title: "Failed to load restaurant data", description: String(error.message), variant: "destructive" });
         } finally {
           setLoadingRestaurant(false);
         }
@@ -72,7 +86,7 @@ export default function EditRestaurantPage() {
 
   const handleRestaurantSubmit = async (data: Omit<Restaurant, 'id' | 'menu' | 'rating'>) => {
     if (!restaurant) return;
-    setIsSubmitting(true);
+    setIsSubmittingRestaurant(true);
     console.log(`[EditRestaurantPage] Attempting to update restaurant ${restaurantId} with data:`, data);
     try {
       await updateRestaurant(restaurantId, data);
@@ -81,8 +95,6 @@ export default function EditRestaurantPage() {
         description: `${data.name} has been successfully updated.`,
         variant: "default",
       });
-      // Optionally re-fetch or update local state if needed, though usually redirecting is fine.
-      // For now, we assume details like menu are not changed by this form.
       setRestaurant(prev => prev ? {...prev, ...data} : null);
     } catch (error: any) {
       console.error(`[EditRestaurantPage] Failed to update restaurant ${restaurantId}:`, error.message, error.stack, error);
@@ -92,9 +104,46 @@ export default function EditRestaurantPage() {
         variant: "destructive",
       });
     } finally {
-      setIsSubmitting(false);
+      setIsSubmittingRestaurant(false);
     }
   };
+
+  const handleAddNewMenuItem = async (menuItemData: MenuItemFormValues) => {
+    if (!restaurant) return;
+    setIsSubmittingMenuItem(true);
+    console.log("[EditRestaurantPage] Attempting to add new menu item:", menuItemData);
+
+    const newMenuItem: MenuItemType = {
+      ...menuItemData,
+      id: `menu-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`, // Generate unique ID
+      restaurantId: restaurant.id,
+    };
+
+    const updatedMenu = [...(restaurant.menu || []), newMenuItem];
+    const updatedRestaurantData = { ...restaurant, menu: updatedMenu };
+
+    try {
+      // We only pass the menu to updateRestaurant as other fields are not changing here
+      await updateRestaurant(restaurant.id, { menu: updatedMenu });
+      setRestaurant(updatedRestaurantData); // Update local state
+      toast({
+        title: "Menu Item Added!",
+        description: `${newMenuItem.name} has been added to ${restaurant.name}'s menu.`,
+        variant: "default",
+      });
+      setIsAddMenuItemDialogOpen(false); // Close dialog
+    } catch (error: any) {
+      console.error("[EditRestaurantPage] Failed to add menu item:", error.message, error.stack, error);
+      toast({
+        title: "Failed to Add Menu Item",
+        description: error.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmittingMenuItem(false);
+    }
+  };
+
 
   if (authLoading || loadingRestaurant) {
     return (
@@ -144,7 +193,7 @@ export default function EditRestaurantPage() {
           {restaurant && (
             <RestaurantForm 
               onSubmit={handleRestaurantSubmit} 
-              isSubmitting={isSubmitting} 
+              isSubmitting={isSubmittingRestaurant} 
               defaultValues={restaurant}
             />
           )}
@@ -161,9 +210,26 @@ export default function EditRestaurantPage() {
                 </CardTitle>
                 <CardDescription>Add, edit, or remove menu items for {restaurant?.name}.</CardDescription>
             </div>
-            <Button variant="default" size="sm" disabled>
-                <PlusCircle className="mr-2 h-4 w-4" /> Add New Menu Item
-            </Button>
+            <Dialog open={isAddMenuItemDialogOpen} onOpenChange={setIsAddMenuItemDialogOpen}>
+              <DialogTrigger asChild>
+                <Button variant="default" size="sm" onClick={() => setIsAddMenuItemDialogOpen(true)}>
+                    <PlusCircle className="mr-2 h-4 w-4" /> Add New Menu Item
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[525px]">
+                <DialogHeader>
+                  <DialogTitle className="font-headline text-xl">Add New Menu Item</DialogTitle>
+                  <DialogDescription>
+                    Fill in the details for the new item on {restaurant?.name}'s menu.
+                  </DialogDescription>
+                </DialogHeader>
+                <MenuItemForm 
+                  onSubmit={handleAddNewMenuItem} 
+                  isSubmitting={isSubmittingMenuItem}
+                  onClose={() => setIsAddMenuItemDialogOpen(false)}
+                />
+              </DialogContent>
+            </Dialog>
         </CardHeader>
         <CardContent>
           {(restaurant?.menu && restaurant.menu.length > 0) ? (
@@ -221,4 +287,3 @@ export default function EditRestaurantPage() {
     </div>
   );
 }
-
