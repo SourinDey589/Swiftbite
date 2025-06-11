@@ -1,11 +1,13 @@
+
 "use client";
 
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Loader2, ShieldAlert, LayoutDashboard } from "lucide-react";
+import { Loader2, ShieldAlert, LayoutDashboard, Users, Store, ClipboardList, UserCog } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 
 export default function AdminDashboardPage() {
   const { user, isLoggedIn, loading } = useAuth();
@@ -15,7 +17,7 @@ export default function AdminDashboardPage() {
     if (!loading) {
       if (!isLoggedIn) {
         router.replace("/login?redirect=/admin/dashboard");
-      } else if (user && !user.isAdmin) { // Check user explicitly
+      } else if (user && !user.isAdmin) {
         router.replace("/"); 
       }
     }
@@ -43,33 +45,78 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="container py-8">
-      <header className="mb-8 text-center">
+      <header className="mb-10 text-center">
         <h1 className="text-4xl font-bold font-headline text-primary flex items-center justify-center gap-3">
             <LayoutDashboard className="h-10 w-10" /> Admin Dashboard
         </h1>
         <p className="text-lg text-muted-foreground mt-2">Welcome, {user.fullName || user.email}!</p>
       </header>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+        {/* User Management Card */}
+        <Card className="shadow-lg hover:shadow-xl transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-lg font-medium font-headline">User Management</CardTitle>
+            <Users className="h-6 w-6 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <CardDescription className="text-xs text-muted-foreground mb-3">
+              View, edit, and manage user accounts.
+            </CardDescription>
+            <p className="text-sm">Placeholder for user list, search, and actions like promote to admin or suspend user.</p>
+            <Button variant="outline" size="sm" className="mt-4">Manage Users</Button>
+          </CardContent>
+        </Card>
+
+        {/* Restaurant Management Card */}
+        <Card className="shadow-lg hover:shadow-xl transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-lg font-medium font-headline">Restaurant Management</CardTitle>
+            <Store className="h-6 w-6 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <CardDescription className="text-xs text-muted-foreground mb-3">
+              Add, edit, or remove restaurants and their menus.
+            </CardDescription>
+            <p className="text-sm">Placeholder for restaurant list, add new restaurant form, and menu editing tools.</p>
+            <Button variant="outline" size="sm" className="mt-4">Manage Restaurants</Button>
+          </CardContent>
+        </Card>
+
+        {/* Order Overview Card */}
+        <Card className="shadow-lg hover:shadow-xl transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-lg font-medium font-headline">Order Overview</CardTitle>
+            <ClipboardList className="h-6 w-6 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <CardDescription className="text-xs text-muted-foreground mb-3">
+              Monitor and manage incoming and past orders.
+            </CardDescription>
+            <p className="text-sm">Placeholder for a list of recent orders, search/filter functionality, and order status updates.</p>
+            <Button variant="outline" size="sm" className="mt-4">View Orders</Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Separator className="my-8" />
+      
       <Card className="shadow-lg">
-        <CardHeader>
-          <CardTitle className="text-xl font-headline">Overview</CardTitle>
-          <CardDescription>Manage your application from here.</CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle className="text-lg font-medium font-headline">Admin Account Details</CardTitle>
+           <UserCog className="h-6 w-6 text-primary" />
         </CardHeader>
-        <CardContent>
-          <p>This is the main content area for the admin dashboard.</p>
-          <p className="mt-4">You can add sections for user management, restaurant management, order overview, etc.</p>
-          
-          <div className="mt-6 p-4 border rounded-md bg-secondary/30">
-            <h3 className="font-semibold text-lg mb-2">Admin Details:</h3>
+        <CardContent className="pt-4">
+          <div className="space-y-1 text-sm">
             <p><strong>User ID:</strong> {user.uid}</p>
             <p><strong>Email:</strong> {user.email}</p>
             <p><strong>Full Name:</strong> {user.fullName || 'Not set'}</p>
             <p><strong>Phone:</strong> {user.phone || 'Not set'}</p>
-            <p><strong>Admin Status:</strong> {user.isAdmin ? 'Administrator' : 'User (Error - should be admin)'}</p>
+            <p><strong>Admin Status:</strong> <span className="font-semibold text-green-600">Administrator</span></p>
             <p><strong>Profile Created:</strong> {user.createdAt ? new Date(user.createdAt).toLocaleString() : 'Not set'}</p>
           </div>
         </CardContent>
       </Card>
-      {/* Add more cards or components for different admin functionalities */}
     </div>
   );
 }
