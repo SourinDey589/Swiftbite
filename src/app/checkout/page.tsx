@@ -20,9 +20,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Loader2, ShieldCheck, Lock } from "lucide-react";
-import { createOrder, getRestaurantById } from "@/data/mock-data"; // Mock API
+import { createOrder, getRestaurantById } from "@/data/db"; // Updated import
 import type { OrderItem } from "@/types";
 import { useToast } from "@/hooks/use-toast";
+import { Separator } from "@/components/ui/separator";
+
 
 const checkoutSchema = z.object({
   name: z.string().min(2, "Name is too short"),
@@ -86,11 +88,10 @@ export default function CheckoutPage() {
       price: item.price,
     }));
 
-    // Mock order creation
     try {
       const newOrder = await createOrder({
         userId: user.uid,
-        restaurantId: restaurantId || "unknown-restaurant",
+        restaurantId: restaurantId || "unknown-restaurant", // Ensure restaurantId is a string
         restaurantName: restaurant?.name || "Unknown Restaurant",
         items: orderItems,
         totalAmount: totalPrice + 2.99 + totalPrice * 0.08, // Match cart total

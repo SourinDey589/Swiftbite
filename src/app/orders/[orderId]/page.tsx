@@ -1,4 +1,4 @@
-import { getOrderById } from "@/data/mock-data";
+import { getOrderById } from "@/data/db"; // Updated import
 import { OrderDetailsDisplay } from "@/components/orders/order-details";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { PackageSearch } from "lucide-react";

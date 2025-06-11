@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { getRestaurantById } from "@/data/mock-data";
+import { getRestaurantById } from "@/data/db"; // Updated import
 import { MenuItemCard } from "@/components/restaurants/menu-item";
 import { Star, Clock, Utensils, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +25,7 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
           <Utensils className="h-4 w-4" />
           <AlertTitle>Restaurant Not Found</AlertTitle>
           <AlertDescription>
-            Sorry, we couldn't find the restaurant you're looking for. It might have moved or no longer be available.
+            Sorry, we couldn't find the restaurant you're looking for. It might have moved, no longer be available, or the ID is incorrect. Ensure your database has a restaurant with ID: {params.restaurantId}.
           </AlertDescription>
         </Alert>
         <Button asChild className="mt-6">
@@ -37,19 +37,22 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
 
   // Group menu items by category
   const menuByCategory: { [category: string]: typeof restaurant.menu } = {};
-  restaurant.menu.forEach(item => {
-    if (!menuByCategory[item.category]) {
-      menuByCategory[item.category] = [];
-    }
-    menuByCategory[item.category].push(item);
-  });
+  if (restaurant.menu) {
+    restaurant.menu.forEach(item => {
+      if (!menuByCategory[item.category]) {
+        menuByCategory[item.category] = [];
+      }
+      menuByCategory[item.category].push(item);
+    });
+  }
+
 
   return (
     <div className="container py-8">
       <header className="mb-8">
         <div className="relative w-full h-64 md:h-80 rounded-lg overflow-hidden shadow-lg mb-6">
           <Image
-            src={restaurant.imageUrl}
+            src={restaurant.imageUrl || "https://placehold.co/800x400.png"}
             alt={`Banner for ${restaurant.name}`}
             layout="fill"
             objectFit="cover"
@@ -68,7 +71,7 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 bg-card rounded-lg shadow">
             <div className="flex items-center gap-4 text-sm text-muted-foreground">
                  <Badge variant="secondary" className="flex items-center gap-1 p-2 text-base">
-                    <Star className="h-5 w-5 text-yellow-400 fill-yellow-400" /> {restaurant.rating.toFixed(1)}
+                    <Star className="h-5 w-5 text-yellow-400 fill-yellow-400" /> {restaurant.rating?.toFixed(1) || 'N/A'}
                 </Badge>
                 <span className="flex items-center gap-1 text-base">
                     <Clock className="h-5 w-5" /> {restaurant.deliveryTime}
@@ -84,7 +87,7 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
 
       <Separator className="my-8" />
 
-      {Object.entries(menuByCategory).map(([category, items]) => (
+      {Object.keys(menuByCategory).length > 0 ? Object.entries(menuByCategory).map(([category, items]) => (
         <section key={category} className="mb-10">
           <h2 className="text-3xl font-semibold font-headline mb-6 border-b-2 border-primary pb-2">{category}</h2>
           {items.length > 0 ? (
@@ -97,26 +100,15 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
             <p className="text-muted-foreground">No items in this category.</p>
           )}
         </section>
-      ))}
-
-      {restaurant.menu.length === 0 && (
+      )) : (
          <Alert className="max-w-lg mx-auto">
           <Utensils className="h-4 w-4" />
           <AlertTitle>Menu Coming Soon!</AlertTitle>
           <AlertDescription>
-            The menu for {restaurant.name} is currently being updated. Please check back shortly for delicious options!
+            The menu for {restaurant.name} is currently being updated or is not available in the database. Please check back shortly for delicious options!
           </AlertDescription>
         </Alert>
       )}
     </div>
   );
 }
-
-// Optional: Generate static paths if you have a fixed list of restaurants
-// export async function generateStaticParams() {
-//   const restaurants = await getRestaurants(); // Assuming getRestaurants can be called at build time
-//   return restaurants.map((restaurant) => ({
-//     restaurantId: restaurant.id,
-//   }));
-// }
-

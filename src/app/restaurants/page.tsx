@@ -1,4 +1,4 @@
-import { getRestaurants } from "@/data/mock-data";
+import { getRestaurants } from "@/data/db"; // Updated import
 import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-preview-card";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
@@ -42,7 +42,7 @@ export default async function RestaurantsPage() {
           ))}
         </div>
       ) : (
-        <p className="text-center text-muted-foreground">No restaurants available at the moment. Please check back later!</p>
+        <p className="text-center text-muted-foreground">No restaurants available at the moment. Please ensure your MongoDB 'restaurants' collection is populated.</p>
       )}
     </div>
   );

@@ -6,17 +6,18 @@ export interface User {
 }
 
 export interface MenuItem {
-  id: string;
+  id: string; // Should be unique string id, not MongoDB ObjectId
   name: string;
   description: string;
   price: number;
   imageUrl: string;
   category: string;
-  restaurantId: string;
+  restaurantId: string; // Refers to the parent Restaurant's string id
+ 'data-ai-hint'?: string;
 }
 
 export interface Restaurant {
-  id: string;
+  id: string; // Should be unique string id, not MongoDB ObjectId
   name: string;
   cuisine: string;
   rating: number;
@@ -24,6 +25,7 @@ export interface Restaurant {
   imageUrl: string;
   menu: MenuItem[];
   address?: string; // Optional: for displaying restaurant location
+ 'data-ai-hint'?: string;
 }
 
 export interface CartItem extends MenuItem {
@@ -33,16 +35,16 @@ export interface CartItem extends MenuItem {
 export type OrderStatus = "pending" | "confirmed" | "preparing" | "out_for_delivery" | "delivered" | "cancelled";
 
 export interface OrderItem {
-  menuItemId: string;
+  menuItemId: string; // Refers to MenuItem's string id
   name: string;
   quantity: number;
   price: number; // Price at the time of order
 }
 
 export interface Order {
-  id: string;
+  id: string; // Should be unique string id, not MongoDB ObjectId
   userId: string;
-  restaurantId: string;
+  restaurantId: string; // Refers to Restaurant's string id
   restaurantName: string;
   items: OrderItem[];
   totalAmount: number;

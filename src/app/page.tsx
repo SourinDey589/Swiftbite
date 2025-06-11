@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-preview-card";
-import { getRestaurants } from "@/data/mock-data";
+import { getRestaurants } from "@/data/db"; // Updated import
 import { Utensils, Search, ChefHat, Bike, Leaf } from "lucide-react";
 
 // This page is a Server Component
@@ -84,7 +84,7 @@ export default async function HomePage() {
               ))}
             </div>
           ) : (
-            <p className="text-center text-muted-foreground">No featured restaurants at the moment.</p>
+            <p className="text-center text-muted-foreground">No featured restaurants at the moment. Please populate your database.</p>
           )}
         </div>
       </section>
