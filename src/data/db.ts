@@ -36,10 +36,10 @@ const transformDocuments = <T extends { id: string }>(docSnaps: DocumentSnapshot
 };
 
 export const getRestaurants = async (): Promise<Restaurant[]> => {
-  if (firestore && firestore.app && firestore.app.options) {
+  if (firestore && firestore.app && firestore.app.options && firestore.app.options.projectId) {
     console.log('Firestore initialized with projectId:', firestore.app.options.projectId);
   } else {
-    console.error('Firestore instance or its options are not available. Check Firebase initialization.');
+    console.error('Firestore instance or its options are not available. Check Firebase initialization in src/lib/firebase-config.ts.');
     return [];
   }
   try {
@@ -100,15 +100,26 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
   return createdOrder;
 };
 
-// New function to create a user document in Firestore
+// Updated function to create a user document in Firestore
 export const createUserDocument = async (userData: User): Promise<void> => {
-  if (!userData.uid) throw new Error("User UID is required to create user document.");
+  if (!userData.uid) {
+    console.error("CreateUserDocument Error: User UID is missing in userData.");
+    throw new Error("User UID is required to create user document.");
+  }
   const userDocRef = doc(firestore, 'users', userData.uid);
-  // Ensure all fields defined in User type are present or explicitly null/defaulted
-  await setDoc(userDocRef, {
-    uid: userData.uid,
-    email: userData.email || null,
-    displayName: userData.displayName || null,
-    createdAt: userData.createdAt ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
-  });
+  console.log(`Attempting to create/update user document at path: users/${userData.uid} with data:`, userData);
+  try {
+    await setDoc(userDocRef, {
+      uid: userData.uid,
+      email: userData.email || null,
+      displayName: userData.displayName || null,
+      createdAt: userData.createdAt ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
+    });
+    console.log(`Successfully created/updated user document for UID: ${userData.uid}`);
+  } catch (error) {
+    console.error(`CreateUserDocument Error: Failed to set document for UID ${userData.uid}. Path: users/${userData.uid}`, error);
+    // It's important to re-throw the error so the calling function (handleSignup) can catch it and inform the user.
+    throw error;
+  }
 };
+
