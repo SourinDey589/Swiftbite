@@ -31,7 +31,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
+  // AlertDialogTrigger, // No longer needed here if controlling open state manually
 } from "@/components/ui/alert-dialog";
 
 export default function RestaurantManagementPage() {
@@ -204,11 +204,9 @@ export default function RestaurantManagementPage() {
                                 <Edit className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Edit</span>
                             </Link>
                         </Button>
-                        <AlertDialogTrigger asChild>
-                           <Button variant="destructive" size="sm" className="hover:bg-destructive/80" onClick={() => setRestaurantToDelete(restaurant)}>
-                             <Trash2 className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Delete</span>
-                           </Button>
-                        </AlertDialogTrigger>
+                        <Button variant="destructive" size="sm" className="hover:bg-destructive/80" onClick={() => setRestaurantToDelete(restaurant)}>
+                          <Trash2 className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Delete</span>
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}
