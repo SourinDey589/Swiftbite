@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
@@ -84,7 +85,7 @@ export default async function HomePage() {
               ))}
             </div>
           ) : (
-            <p className="text-center text-muted-foreground">No featured restaurants at the moment. Please populate your database.</p>
+            <p className="text-center text-muted-foreground">No featured restaurants at the moment. Please ensure your Firebase Firestore 'restaurants' collection has data.</p>
           )}
         </div>
       </section>

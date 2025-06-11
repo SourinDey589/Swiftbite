@@ -1,3 +1,4 @@
+
 import { getRestaurants } from "@/data/db"; // Updated import
 import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-preview-card";
 import { Input } from "@/components/ui/input";
@@ -42,7 +43,7 @@ export default async function RestaurantsPage() {
           ))}
         </div>
       ) : (
-        <p className="text-center text-muted-foreground">No restaurants available at the moment. Please ensure your MongoDB 'restaurants' collection is populated.</p>
+        <p className="text-center text-muted-foreground">No restaurants available at the moment. Please ensure your Firebase Firestore 'restaurants' collection has data.</p>
       )}
     </div>
   );

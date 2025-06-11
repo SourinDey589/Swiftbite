@@ -1,3 +1,4 @@
+
 import Image from "next/image";
 import { getRestaurantById } from "@/data/db"; // Updated import
 import { MenuItemCard } from "@/components/restaurants/menu-item";
@@ -25,7 +26,7 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
           <Utensils className="h-4 w-4" />
           <AlertTitle>Restaurant Not Found</AlertTitle>
           <AlertDescription>
-            Sorry, we couldn't find the restaurant you're looking for. It might have moved, no longer be available, or the ID is incorrect. Ensure your database has a restaurant with ID: {params.restaurantId}.
+            Sorry, we couldn't find the restaurant you're looking for. It might have moved, no longer be available, or the ID is incorrect. Ensure your Firebase Firestore database has a restaurant document with ID: {params.restaurantId} in the 'restaurants' collection.
           </AlertDescription>
         </Alert>
         <Button asChild className="mt-6">
