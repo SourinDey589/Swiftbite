@@ -5,12 +5,23 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter, useParams } from "next/navigation";
 import { getRestaurantById, updateRestaurant } from "@/data/db";
-import type { Restaurant } from "@/types";
+import type { Restaurant, MenuItem as MenuItemType } from "@/types";
 import { RestaurantForm } from "@/components/admin/restaurant-form";
-import { Loader2, ShieldAlert, ArrowLeft, Store, Utensils } from "lucide-react";
+import { Loader2, ShieldAlert, ArrowLeft, Store, Utensils, PlusCircle, Edit2, Trash2, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { Separator } from "@/components/ui/separator";
+import Image from "next/image";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export default function EditRestaurantPage() {
   const { user: adminUser, isLoggedIn, loading: authLoading } = useAuth();
@@ -59,7 +70,7 @@ export default function EditRestaurantPage() {
     }
   }, [adminUser, restaurantId, router, toast]);
 
-  const handleSubmit = async (data: Omit<Restaurant, 'id' | 'menu' | 'rating'>) => {
+  const handleRestaurantSubmit = async (data: Omit<Restaurant, 'id' | 'menu' | 'rating'>) => {
     if (!restaurant) return;
     setIsSubmitting(true);
     console.log(`[EditRestaurantPage] Attempting to update restaurant ${restaurantId} with data:`, data);
@@ -70,7 +81,9 @@ export default function EditRestaurantPage() {
         description: `${data.name} has been successfully updated.`,
         variant: "default",
       });
-      router.push("/admin/restaurants");
+      // Optionally re-fetch or update local state if needed, though usually redirecting is fine.
+      // For now, we assume details like menu are not changed by this form.
+      setRestaurant(prev => prev ? {...prev, ...data} : null);
     } catch (error: any) {
       console.error(`[EditRestaurantPage] Failed to update restaurant ${restaurantId}:`, error.message, error.stack, error);
       toast({
@@ -119,23 +132,93 @@ export default function EditRestaurantPage() {
       <Button variant="outline" onClick={() => router.push('/admin/restaurants')} className="mb-6">
         <ArrowLeft className="mr-2 h-4 w-4" /> Back to Restaurant List
       </Button>
-      <Card className="max-w-2xl mx-auto shadow-xl">
+      
+      <Card className="max-w-3xl mx-auto shadow-xl mb-8">
         <CardHeader>
           <CardTitle className="text-2xl font-headline flex items-center gap-2">
-            <Store className="h-7 w-7 text-primary" /> Edit Restaurant
+            <Store className="h-7 w-7 text-primary" /> Edit Restaurant Details
           </CardTitle>
-          <CardDescription>Modify the details for {restaurant?.name}.</CardDescription>
+          <CardDescription>Modify the core details for {restaurant?.name}. Menu items are managed below.</CardDescription>
         </CardHeader>
         <CardContent>
           {restaurant && (
             <RestaurantForm 
-              onSubmit={handleSubmit} 
+              onSubmit={handleRestaurantSubmit} 
               isSubmitting={isSubmitting} 
               defaultValues={restaurant}
             />
           )}
         </CardContent>
       </Card>
+
+      <Separator className="my-10" />
+
+      <Card className="max-w-4xl mx-auto shadow-xl">
+        <CardHeader className="flex flex-row justify-between items-center">
+            <div>
+                <CardTitle className="text-2xl font-headline flex items-center gap-2">
+                    <ShoppingBag className="h-7 w-7 text-primary" /> Manage Menu Items
+                </CardTitle>
+                <CardDescription>Add, edit, or remove menu items for {restaurant?.name}.</CardDescription>
+            </div>
+            <Button variant="default" size="sm" disabled>
+                <PlusCircle className="mr-2 h-4 w-4" /> Add New Menu Item
+            </Button>
+        </CardHeader>
+        <CardContent>
+          {(restaurant?.menu && restaurant.menu.length > 0) ? (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[70px]">Image</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead className="text-right w-[180px]">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {restaurant.menu.map((item: MenuItemType) => (
+                    <TableRow key={item.id}>
+                      <TableCell>
+                        <Image 
+                          src={item.imageUrl || "https://placehold.co/100x100.png"} 
+                          alt={item.name}
+                          width={50}
+                          height={50}
+                          className="rounded-md object-cover aspect-square"
+                          data-ai-hint={item['data-ai-hint'] || 'food item'}
+                        />
+                      </TableCell>
+                      <TableCell className="font-medium">{item.name}</TableCell>
+                      <TableCell><Badge variant="secondary">{item.category}</Badge></TableCell>
+                      <TableCell>${item.price.toFixed(2)}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground truncate max-w-xs">{item.description}</TableCell>
+                      <TableCell className="text-right space-x-1">
+                        <Button variant="outline" size="sm" className="hover:border-primary" disabled>
+                            <Edit2 className="h-3 w-3 mr-1 md:mr-1.5" /> <span className="hidden md:inline">Edit</span>
+                        </Button>
+                        <Button variant="destructive" size="sm" className="hover:bg-destructive/80" disabled>
+                          <Trash2 className="h-3 w-3 mr-1 md:mr-1.5" /> <span className="hidden md:inline">Delete</span>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            <div className="text-center py-8">
+              <Utensils className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+              <p className="text-muted-foreground">No menu items found for this restaurant yet.</p>
+              <p className="text-xs text-muted-foreground mt-1">Click "Add New Menu Item" to start building the menu.</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
+
