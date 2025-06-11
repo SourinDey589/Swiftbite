@@ -3,47 +3,72 @@ import { initializeApp, getApps, FirebaseApp } from "firebase/app";
 import { getAuth, Auth } from "firebase/auth";
 import { getFirestore, Firestore, Timestamp } from "firebase/firestore";
 
-const firebaseConfig = {
+const essentialClientVars = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+};
+
+let hasConfigError = false;
+const errorMessageParts: string[] = [
+  "Firebase Configuration Error: One or more essential Firebase environment variables are missing or undefined:"
+];
+const missingVarNames: string[] = [];
+
+if (!essentialClientVars.apiKey) {
+  missingVarNames.push("NEXT_PUBLIC_FIREBASE_API_KEY");
+  hasConfigError = true;
+}
+if (!essentialClientVars.authDomain) {
+  missingVarNames.push("NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN");
+  hasConfigError = true;
+}
+if (!essentialClientVars.projectId) {
+  missingVarNames.push("NEXT_PUBLIC_FIREBASE_PROJECT_ID");
+  hasConfigError = true;
+}
+
+if (hasConfigError) {
+  errorMessageParts.push(...missingVarNames.map(name => `- ${name}`));
+  errorMessageParts.push(
+    "Please ensure your .env file (located at the root of your project) is correctly set up with all required NEXT_PUBLIC_FIREBASE_ variables."
+  );
+  errorMessageParts.push(
+    "VERY IMPORTANT: You MUST restart your Next.js development server (e.g., stop and then rerun `npm run dev` or `yarn dev`) after creating or modifying the .env file for the changes to take effect."
+  );
+  console.error(errorMessageParts.join("\n"));
+}
+
+const firebaseConfig = {
+  apiKey: essentialClientVars.apiKey,
+  authDomain: essentialClientVars.authDomain,
+  projectId: essentialClientVars.projectId,
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
-// Check if essential Firebase config values are present
-if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.projectId) {
-  console.error(
-    "Firebase Configuration Error: Essential Firebase environment variables (NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN, NEXT_PUBLIC_FIREBASE_PROJECT_ID) are missing. " +
-    "Please ensure your .env file is correctly set up with all required NEXT_PUBLIC_FIREBASE_ variables and that the Next.js development server has been restarted if you recently created or modified the .env file."
-  );
-}
-
 let app: FirebaseApp;
 let auth: Auth;
 let firestore: Firestore;
 
-// Initialize Firebase App only if essential configurations are present
-// This helps prevent further errors if the config is incomplete.
-// @ts-ignore app might be used before assignment if config is missing, but the console error should be the primary focus.
-if (firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId) {
+// Initialize Firebase App only if essential configurations are present and no error was logged.
+// This helps prevent further Firebase SDK errors if the config is incomplete.
+// @ts-ignore app might be used before assignment if config is missing
+if (!hasConfigError && essentialClientVars.apiKey && essentialClientVars.authDomain && essentialClientVars.projectId) {
   if (!getApps().length) {
     app = initializeApp(firebaseConfig);
   } else {
     app = getApps()[0];
   }
-
   auth = getAuth(app);
   firestore = getFirestore(app);
-} else {
-  // If essential config is missing, app, auth, and firestore will remain undefined or uninitialized.
-  // Operations using them will fail, which aligns with "auth...not found" errors.
-  // The console error message above is the primary guidance for the user.
-  // To satisfy TypeScript and export requirements, we might need to assign them default/error values,
-  // but for now, the console error should direct the user to the root cause.
-  console.error("Firebase App, Auth, and Firestore could not be initialized due to missing configuration. Please check your .env file and restart your server.");
+} else if (!hasConfigError) {
+  // This case implies essentialClientVars were truthy but hasConfigError was somehow not set.
+  // Log a general error that Firebase couldn't initialize, but the specific missing var check failed.
+   console.error("Firebase Initialization Failed: Could not initialize Firebase App, Auth, and Firestore due to an unexpected issue with configuration variable checks, even though no specific variables were flagged as missing. Please verify all NEXT_PUBLIC_FIREBASE_ variables in your .env file and restart your server.");
 }
+
 
 export { app, auth, firestore, Timestamp };
