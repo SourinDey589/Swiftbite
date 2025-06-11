@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,14 +15,27 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
-import { useState } from "react";
 
-const formSchema = z.object({
+// Base schema for login
+const baseSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
   password: z.string().min(6, { message: "Password must be at least 6 characters." }),
 });
 
-type AuthFormValues = z.infer<typeof formSchema>;
+// Schema for signup, extending base with fullName and phone
+const signupSchema = baseSchema.extend({
+  fullName: z.string().min(2, { message: "Full name must be at least 2 characters." }),
+  phone: z.string().regex(/^\+?[1-9]\d{1,14}$/, { message: "Invalid phone number format (e.g., +1234567890)." }),
+});
+
+// Determine which schema to use based on mode
+const getFormSchema = (mode: "login" | "signup") => {
+  return mode === "signup" ? signupSchema : baseSchema;
+};
+
+// TypeScript type for form values, ensuring it covers both schemas
+type AuthFormValues = z.infer<typeof baseSchema> & Partial<z.infer<typeof signupSchema>>;
+
 
 interface AuthFormProps {
   mode: "login" | "signup";
@@ -31,11 +45,14 @@ interface AuthFormProps {
 }
 
 export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
+  const formSchemaToUse = getFormSchema(mode);
   const form = useForm<AuthFormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(formSchemaToUse),
     defaultValues: {
       email: "",
       password: "",
+      fullName: "", // Initialize, will only be validated in signup mode
+      phone: "",    // Initialize, will only be validated in signup mode
     },
   });
 
@@ -46,6 +63,36 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+        {mode === "signup" && (
+          <>
+            <FormField
+              control={form.control}
+              name="fullName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Full Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="John Doe" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="phone"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Phone Number</FormLabel>
+                  <FormControl>
+                    <Input placeholder="+1234567890" {...field} type="tel" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </>
+        )}
         <FormField
           control={form.control}
           name="email"

@@ -4,38 +4,48 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createUserWithEmailAndPassword, type User as FirebaseUserType } from "firebase/auth"; // Renamed to avoid conflict
+import { createUserWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase-config";
 import { AuthForm } from "@/components/auth/auth-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Utensils } from "lucide-react";
-import { createUserDocument } from "@/data/db"; // Import the new function
-import type { User } from "@/types"; // Import our User type
-import { useToast } from "@/hooks/use-toast"; // Import useToast
+import { createUserDocument } from "@/data/db";
+import type { User } from "@/types";
+import { useToast } from "@/hooks/use-toast";
+
+// Matches the updated AuthFormValues which includes optional fullName and phone
+interface SignupFormValues {
+  email: string;
+  password: string;
+  fullName?: string;
+  phone?: string;
+}
 
 export default function SignupPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { toast } = useToast(); // Initialize toast
+  const { toast } = useToast();
 
-  const handleSignup = async (values: { email: string; password: string }) => {
+  const handleSignup = async (values: SignupFormValues) => {
     setLoading(true);
     setError(null);
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
       const firebaseUser = userCredential.user;
 
-      // Prepare user data for Firestore
       const newUserForDb: User = {
         uid: firebaseUser.uid,
         email: firebaseUser.email,
-        displayName: firebaseUser.displayName, // This will likely be null initially
-        createdAt: new Date(), // Current date for createdAt
+        displayName: firebaseUser.displayName, // Firebase Auth displayName, might be null
+        fullName: values.fullName || "", // From form
+        phone: values.phone || "",     // From form
+        createdAt: new Date(),
+        isAdmin: false, // Default new users are not admins
       };
 
       try {
-        await createUserDocument(newUserForDb); // Save user to Firestore
+        await createUserDocument(newUserForDb);
         toast({
           title: "Signup Successful!",
           description: "Your account has been created and your user profile saved.",
@@ -43,26 +53,22 @@ export default function SignupPage() {
         });
       } catch (dbError: any) {
         console.error("Firestore User Creation Error (after auth success):", dbError);
-        // Set an error message for the form, or handle this in a way that informs the user
-        // their account is made but profile saving failed.
         setError(`Authentication successful, but failed to save user data: ${dbError.message}. Please contact support.`);
         toast({
           title: "Profile Save Failed",
           description: `Your account was created, but we couldn't save your profile. Error: ${dbError.message}`,
           variant: "destructive",
         });
-        // Optionally, you might want to not redirect or handle this differently
-        // For now, we'll let it proceed to redirect but the error will be shown.
       }
 
-      router.push("/"); // Redirect to home or dashboard after signup
-    } catch (e: any) { // This catches errors from createUserWithEmailAndPassword
+      router.push("/");
+    } catch (e: any) {
       console.error("Detailed Signup Error Object (Auth Failure):", e);
       const errorCode = e.code || "UNKNOWN_AUTH_CODE";
       const errorMessage = e.message || "An unexpected error occurred during sign up.";
       console.error("Signup Auth Error Code:", errorCode);
       console.error("Signup Auth Error Message:", errorMessage);
-      setError(`Signup Failed: ${errorMessage}`); // Display a more user-friendly message
+      setError(`Signup Failed: ${errorMessage}`);
       toast({
         title: "Signup Failed",
         description: errorMessage,

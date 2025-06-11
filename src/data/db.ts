@@ -14,10 +14,9 @@ import {
   DocumentSnapshot,
   DocumentData,
   writeBatch,
-  limit, // Import limit
+  limit,
 } from 'firebase/firestore';
 
-// Helper to transform Firestore document, converting Timestamp to Date.
 const transformDocument = <T extends { id: string }>(docSnap: DocumentSnapshot<DocumentData>): T | null => {
   if (!docSnap.exists()) return null;
   const data = docSnap.data();
@@ -105,15 +104,15 @@ export const seedInitialRestaurants = async (): Promise<void> => {
 
 export const getRestaurants = async (): Promise<Restaurant[]> => {
   if (firestore && firestore.app && firestore.app.options && firestore.app.options.projectId) {
-    console.log('Firestore initialized with projectId:', firestore.app.options.projectId);
+    // console.log('Firestore initialized with projectId:', firestore.app.options.projectId); // Already logged
   } else {
     console.error('Firestore instance or its options are not available. Check Firebase initialization in src/lib/firebase-config.ts.');
     return [];
   }
   try {
     const restaurantsCol = collection(firestore, 'restaurants');
+    console.log(`Fetching documents from 'restaurants' collection in project ${firestore.app.options.projectId}...`);
     
-    // Check if seeding is needed
     const q = query(restaurantsCol, limit(1));
     const snapshotForSeedingCheck = await getDocs(q);
     if (snapshotForSeedingCheck.empty) {
@@ -121,17 +120,11 @@ export const getRestaurants = async (): Promise<Restaurant[]> => {
       await seedInitialRestaurants();
     }
     
-    console.log(`Fetching documents from 'restaurants' collection in project ${firestore.app.options.projectId}...`);
     const restaurantSnapshot = await getDocs(restaurantsCol);
     console.log(`Fetched ${restaurantSnapshot.docs.length} documents from 'restaurants' collection.`);
     
-    if (restaurantSnapshot.docs.length === 0 && !snapshotForSeedingCheck.empty) {
-        // This case means seeding might have run but still no docs, or seeding failed and didn't throw.
-        // Or, if seeding check found docs, but main query didn't (shouldn't happen).
+    if (restaurantSnapshot.docs.length === 0) {
         console.log("The 'restaurants' collection is still empty after attempting to seed or was not empty initially but query returned no documents. Please check your Firestore data and security rules.");
-    } else if (restaurantSnapshot.docs.length === 0 && snapshotForSeedingCheck.empty) {
-        // This means seeding was attempted because it was empty, but still resulted in zero docs.
-        console.log("The 'restaurants' collection is empty even after seeding attempt. Please check Firestore data, seeding logic, and security rules.");
     }
 
     return transformDocuments<Restaurant>(restaurantSnapshot.docs);
@@ -194,11 +187,15 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     throw new Error("User UID is required to create user document.");
   }
   const userDocRef = doc(firestore, 'users', userData.uid);
+  // Ensure all fields from User type are handled, defaulting if necessary
   const dataToSave = {
     uid: userData.uid,
     email: userData.email || null,
     displayName: userData.displayName || null,
+    fullName: userData.fullName || "", // Save fullName
+    phone: userData.phone || "",       // Save phone
     createdAt: userData.createdAt ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
+    isAdmin: userData.isAdmin || false, // Default to false if not provided
   };
   console.log(`Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
   try {
@@ -207,5 +204,21 @@ export const createUserDocument = async (userData: User): Promise<void> => {
   } catch (error: any) {
     console.error(`CreateUserDocument Error: Failed to set document for UID ${userData.uid}. Path: users/${userData.uid}. Error:`, error.message, error.stack, error);
     throw error;
+  }
+};
+
+// Function to get a user document from Firestore
+export const getUserDocument = async (uid: string): Promise<User | null> => {
+  if (!uid) {
+    console.error("getUserDocument: UID is missing.");
+    return null;
+  }
+  try {
+    const userDocRef = doc(firestore, 'users', uid);
+    const userSnap = await getDoc(userDocRef);
+    return transformDocument<User>(userSnap);
+  } catch (error) {
+    console.error(`Error fetching user document for UID ${uid}:`, error);
+    return null;
   }
 };

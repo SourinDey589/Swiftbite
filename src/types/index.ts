@@ -3,7 +3,10 @@ export interface User {
   uid: string;
   email: string | null;
   displayName?: string | null;
+  fullName?: string; // New field for full name
+  phone?: string; // New field for phone number
   createdAt?: Date; // Added for storing user creation time
+  isAdmin?: boolean; // For Part 2: Admin Role
   // Add other user properties as needed
 }
 
@@ -55,3 +58,4 @@ export interface Order {
   deliveryAddress: string; // For simplicity, a string. Could be an object.
   estimatedDeliveryTime?: string; // e.g., "4:30 PM - 4:45 PM"
 }
+
