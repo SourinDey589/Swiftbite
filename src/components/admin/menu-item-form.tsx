@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { foodCategories } from "@/types"; // Import predefined categories
 import type { MenuItem } from "@/types";
+import { useEffect } from "react";
 
 
 export const menuItemFormSchema = z.object({
@@ -60,7 +61,7 @@ export function MenuItemForm({ onSubmit, isSubmitting, defaultValues, onClose, m
   });
 
   // Reset form if defaultValues change (e.g., when opening edit dialog for different items)
-  React.useEffect(() => {
+  useEffect(() => {
     if (defaultValues) {
       form.reset({
         name: defaultValues.name || "",
