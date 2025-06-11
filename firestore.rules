@@ -2,8 +2,51 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if true;
+
+    // Helper function to check if a user is an admin
+    // An admin is a user whose UID exists as a document ID in the 'admins' collection
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+
+    // Helper function to check if a user is authenticated
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    // Rules for the 'restaurants' collection
+    match /restaurants/{restaurantId} {
+      // Logged-in users and admins can read restaurant data (including embedded menu items)
+      allow read: if isSignedIn() || isAdmin();
+      // Only admins can create, update, or delete restaurants
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Rules for the 'orders' collection
+    match /orders/{orderId} {
+      // Users can read their own orders, admins can read any order
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      // Users can create orders for themselves
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      // Only admins can update or delete orders (e.g., for changing status or handling cancellations)
+      allow update, delete: if isAdmin();
+    }
+
+    // Rules for the 'admins' collection
+    // This collection stores UIDs of admin users as document IDs.
+    match /admins/{adminUserId} {
+      // Admins can read the list of admins
+      allow read: if isAdmin();
+      // Only admins can add or remove other admins.
+      // Consider further restricting write access in production (e.g., via a Cloud Function).
+      allow write: if isAdmin();
+    }
+
+    // Default deny for any other collections not explicitly matched above.
+    // While Firestore denies by default if no rule matches, this can be explicit.
+    // However, the most specific path match wins, so the rules above will take precedence.
+    // If you had a catch-all /{document=**} { allow read, write: if false; } here,
+    // it would only apply if none of the more specific paths above matched.
+    // The current structure is fine as unmatched paths are implicitly denied.
   }
 }
