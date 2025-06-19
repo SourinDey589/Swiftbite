@@ -6,8 +6,8 @@ import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { firestore } from "@/lib/firebase-config";
-import { collection, onSnapshot, query, orderBy as firestoreOrderBy } from "firebase/firestore";
-import { updateOrderStatus, getAllOrdersForAdmin } from "@/data/db";
+import { collection, onSnapshot, query, orderBy as firestoreOrderBy, Timestamp } from "firebase/firestore"; // Added Timestamp import
+import { updateOrderStatus } from "@/data/db"; // Removed getAllOrdersForAdmin as onSnapshot is used
 import type { Order, OrderStatus } from "@/types";
 import { orderStatusList } from "@/types";
 import { Loader2, ShieldAlert, ListOrdered, Search, Eye, Edit3, Filter, XCircle } from "lucide-react";
@@ -116,7 +116,7 @@ export default function AdminOrdersPage() {
         return (
           order.id.toLowerCase().includes(search) ||
           order.restaurantName.toLowerCase().includes(search) ||
-          (order.deliveryAddress && order.deliveryAddress.toLowerCase().includes(search)) || // Assuming name might be in address
+          (order.deliveryAddress && order.deliveryAddress.toLowerCase().includes(search)) ||
           order.userId.toLowerCase().includes(search)
         );
       });
