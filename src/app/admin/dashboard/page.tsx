@@ -81,7 +81,7 @@ export default function AdminDashboardPage() {
             <CardDescription className="text-xs text-muted-foreground mb-3">
               Add, edit, or remove restaurants and their menus.
             </CardDescription>
-            <p className="text-sm">Placeholder for restaurant list, add new restaurant form, and menu editing tools.</p>
+            <p className="text-sm">Manage restaurant details, menus, and operational settings.</p>
             <Button variant="outline" size="sm" className="mt-4" asChild>
               <Link href="/admin/restaurants">Manage Restaurants</Link>
             </Button>
@@ -98,8 +98,10 @@ export default function AdminDashboardPage() {
             <CardDescription className="text-xs text-muted-foreground mb-3">
               Monitor and manage incoming and past orders.
             </CardDescription>
-            <p className="text-sm">Placeholder for a list of recent orders, search/filter functionality, and order status updates.</p>
-            <Button variant="outline" size="sm" className="mt-4">View Orders</Button>
+            <p className="text-sm">View all orders, filter by status, search, and update order progress.</p>
+            <Button variant="outline" size="sm" className="mt-4" asChild>
+              <Link href="/admin/orders">View Orders</Link>
+            </Button>
           </CardContent>
         </Card>
       </div>

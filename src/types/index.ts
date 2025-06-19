@@ -41,6 +41,15 @@ export interface CartItem extends MenuItem {
 
 export type OrderStatus = "pending" | "confirmed" | "preparing" | "out_for_delivery" | "delivered" | "cancelled";
 
+export const orderStatusList: OrderStatus[] = [
+  "pending",
+  "confirmed",
+  "preparing",
+  "out_for_delivery",
+  "delivered",
+  "cancelled",
+];
+
 export interface OrderItem {
   menuItemId: string; // Refers to MenuItem's string id
   name: string;
@@ -56,7 +65,8 @@ export interface Order {
   items: OrderItem[];
   totalAmount: number;
   status: OrderStatus;
-  orderDate: Date;
+  orderDate: Date; // Should be a Date object after transformation
+  updatedAt?: Date; // To track last status update or modification
   deliveryAddress: string; // For simplicity, a string. Could be an object.
   estimatedDeliveryTime?: string; // e.g., "4:30 PM - 4:45 PM"
 }

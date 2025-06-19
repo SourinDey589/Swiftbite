@@ -1,5 +1,5 @@
 
-import type { Restaurant, Order, MenuItem, User } from '@/types';
+import type { Restaurant, Order, MenuItem, User, OrderStatus } from '@/types';
 import { firestore, Timestamp } from '@/lib/firebase-config';
 import {
   collection,
@@ -9,7 +9,7 @@ import {
   addDoc,
   setDoc,
   updateDoc,
-  deleteDoc, // Added deleteDoc
+  deleteDoc, 
   query,
   where,
   orderBy,
@@ -24,14 +24,27 @@ const transformDocument = <T extends { id: string }>(docSnap: DocumentSnapshot<D
   const data = docSnap.data();
   if (!data) return null;
 
+  // Convert Firestore Timestamps to JS Date objects
   Object.keys(data).forEach(key => {
     if (data[key] instanceof Timestamp) {
       data[key] = (data[key] as Timestamp).toDate();
+    } else if (Array.isArray(data[key])) { // Check for Timestamps in arrays (e.g., in order items if they had dates)
+      data[key] = data[key].map((item: any) => {
+        if (typeof item === 'object' && item !== null) {
+          Object.keys(item).forEach(subKey => {
+            if (item[subKey] instanceof Timestamp) {
+              item[subKey] = (item[subKey] as Timestamp).toDate();
+            }
+          });
+        }
+        return item;
+      });
     }
   });
 
   return { ...data, id: docSnap.id } as T;
 };
+
 
 const transformDocuments = <T extends { id: string }>(docSnaps: DocumentSnapshot<DocumentData>[]): T[] => {
   return docSnaps.map(docSnap => transformDocument<T>(docSnap)).filter(doc => doc !== null) as T[];
@@ -61,7 +74,7 @@ const sampleRestaurants: Restaurant[] = [
     cuisine: 'Thai',
     rating: 4.7,
     deliveryTime: '30-40 min',
-    imageUrl: 'https://img.freepik.com/free-photo/delicious-asian-food-market-stall-thailand_23-2151291543.jpg?w=740',
+    imageUrl: 'https://placehold.co/600x400.png', // Using placeholder to avoid config issues for this image
     'data-ai-hint': 'thai food',
     address: '456 Spice Alley, Noodle City',
     latitude: 13.756331, // Example: Bangkok
@@ -78,7 +91,7 @@ const sampleRestaurants: Restaurant[] = [
     cuisine: 'American',
     rating: 4.3,
     deliveryTime: '20-30 min',
-    imageUrl: 'https://img.freepik.com/premium-vector/burger-joint-vector-logo-design-icon-design_857171-1129.jpg?w=360',
+    imageUrl: 'https://placehold.co/600x400.png', // Using placeholder
     'data-ai-hint': 'burger fries',
     address: '789 Grill Road, Pattyville',
     latitude: 34.052235, // Example: Los Angeles
@@ -95,7 +108,7 @@ const sampleRestaurants: Restaurant[] = [
     cuisine: 'Japanese',
     rating: 4.9,
     deliveryTime: '35-45 min',
-    imageUrl: 'https://retaildesignblog.net/wp-content/uploads/2016/02/Baa-Ga-Din-Thai-street-food-restaurant-by-party-space-design-Bangkok-Thailand-08.jpg',
+    imageUrl: 'https://placehold.co/600x400.png', // Using placeholder
     'data-ai-hint': 'sushi rolls',
     address: '101 Sakura Street, Tokyoville',
     latitude: 35.689487, // Example: Tokyo
@@ -115,7 +128,6 @@ export const seedInitialRestaurants = async (): Promise<void> => {
   console.log("Attempting to seed initial restaurant data...");
   const batch = writeBatch(firestore);
   sampleRestaurants.forEach(restaurant => {
-    // Ensure menu items have the correct restaurantId if it's part of their type/structure
     const menuWithRestaurantId = restaurant.menu?.map(item => ({ ...item, restaurantId: restaurant.id })) || [];
     const restaurantData = { ...restaurant, menu: menuWithRestaurantId };
     const restaurantRef = doc(firestore, 'restaurants', restaurant.id);
@@ -188,7 +200,6 @@ export const addRestaurant = async (data: Omit<Restaurant, 'id' | 'menu' | 'rati
   }
   try {
     const restaurantsCol = collection(firestore, 'restaurants');
-    // Default menu to empty array and rating to 0 for new restaurants
     const newRestaurantData = { ...data, menu: [], rating: data.rating || 0, createdAt: Timestamp.now(), updatedAt: Timestamp.now() };
     const docRef = await addDoc(restaurantsCol, newRestaurantData);
     console.log("[DB] Restaurant added with ID:", docRef.id);
@@ -247,6 +258,47 @@ export const deleteRestaurant = async (restaurantId: string): Promise<void> => {
   }
 };
 
+export const getAllOrdersForAdmin = async (): Promise<Order[]> => {
+  if (!firestore) {
+    console.error('[DB] Firestore instance is not available for getAllOrdersForAdmin.');
+    return [];
+  }
+  console.log("[DB] Attempting to fetch all orders for admin.");
+  try {
+    const ordersCol = collection(firestore, 'orders');
+    const qOrders = query(ordersCol, orderBy('orderDate', 'desc')); // Get all, sorted by newest first
+    const orderSnapshot = await getDocs(qOrders);
+    console.log(`[DB] Fetched ${orderSnapshot.docs.length} documents from 'orders' collection for admin.`);
+    return transformDocuments<Order>(orderSnapshot.docs);
+  } catch (error: any) {
+    console.error("[DB] Error fetching all orders for admin:", error.message, error.stack, error);
+    return [];
+  }
+};
+
+export const updateOrderStatus = async (orderId: string, newStatus: OrderStatus): Promise<void> => {
+  if (!firestore) {
+    console.error('[DB] Firestore instance is not available for updateOrderStatus.');
+    throw new Error('Firestore not initialized');
+  }
+  if (!orderId) {
+    console.error('[DB] UpdateOrderStatus Error: orderId is missing.');
+    throw new Error('Order ID is required to update status.');
+  }
+  console.log(`[DB] Attempting to update status of order ${orderId} to ${newStatus}`);
+  try {
+    const orderDocRef = doc(firestore, 'orders', orderId);
+    await updateDoc(orderDocRef, {
+      status: newStatus,
+      updatedAt: Timestamp.now(),
+    });
+    console.log(`[DB] Successfully updated status of order ${orderId} to ${newStatus}`);
+  } catch (error: any) {
+    console.error(`[DB] Error updating status for order ${orderId}:`, error.message, error.stack, error);
+    throw error;
+  }
+};
+
 
 export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
   if (!userId) return [];
@@ -267,11 +319,13 @@ export const getOrderById = async (orderId: string): Promise<Order | undefined> 
   return order || undefined;
 };
 
-export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 'status'>): Promise<Order> => {
+export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 'status' | 'updatedAt'>): Promise<Order> => {
   const ordersCol = collection(firestore, 'orders');
+  const now = Timestamp.fromDate(new Date());
   const newOrderData = {
     ...orderData,
-    orderDate: Timestamp.fromDate(new Date()),
+    orderDate: now,
+    updatedAt: now,
     status: 'pending' as const,
   };
   const docRef = await addDoc(ordersCol, newOrderData);
@@ -362,7 +416,6 @@ export const updateUser = async (userId: string, data: Partial<User>): Promise<v
   console.log(`[DB] Attempting to update user document at path: users/${userId} with data:`, JSON.stringify(data));
   try {
     const updateData: Partial<User> = { ...data };
-    // Firestore does not allow undefined values in updates.
     Object.keys(updateData).forEach(key => {
         if (updateData[key as keyof User] === undefined) {
             delete updateData[key as keyof User];
@@ -371,11 +424,8 @@ export const updateUser = async (userId: string, data: Partial<User>): Promise<v
      if (updateData.createdAt && updateData.createdAt instanceof Date) {
         updateData.createdAt = Timestamp.fromDate(updateData.createdAt);
      } else if (updateData.createdAt === undefined || updateData.createdAt === null) {
-        // Don't update createdAt if it's not explicitly provided or is nullish
         delete updateData.createdAt;
      }
-
-
     await updateDoc(userDocRef, updateData);
     console.log(`[DB] Successfully updated user document for UID: ${userId}`);
   } catch (error: any) {
