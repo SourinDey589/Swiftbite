@@ -371,7 +371,9 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     throw new Error("User UID is required to create user document.");
   }
   const userDocRef = doc(firestore, 'users', userData.uid);
-  const dataToSave: User = {
+
+  // Base data for all users
+  const dataToSave: Partial<User> & { uid: string; email: string | null; createdAt: Timestamp; role: UserRole } = {
     uid: userData.uid,
     email: userData.email || null,
     displayName: userData.displayName || userData.fullName || "",
@@ -379,8 +381,13 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     phone: userData.phone || "",
     createdAt: userData.createdAt instanceof Date ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
     role: userData.role || 'customer',
-    availabilityStatus: userData.role === 'agent' ? (userData.availabilityStatus || 'available') : undefined,
   };
+
+  // Conditionally add availabilityStatus only for agents
+  if (dataToSave.role === 'agent') {
+    dataToSave.availabilityStatus = userData.availabilityStatus || 'available'; // Default to 'available' for new agents
+  }
+
   console.log(`[DB] Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
   try {
     await setDoc(userDocRef, dataToSave, { merge: true });
@@ -481,3 +488,4 @@ export const updateUser = async (userId: string, data: Partial<User>): Promise<v
     throw error;
   }
 };
+

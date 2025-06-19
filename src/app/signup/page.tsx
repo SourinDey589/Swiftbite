@@ -41,7 +41,8 @@ export default function SignupPage() {
         fullName: values.fullName || "", // From form
         phone: values.phone || "",     // From form
         createdAt: new Date(),
-        isAdmin: false, // Default new users are not admins
+        role: 'customer', // Default new users are customers
+        // availabilityStatus is not set here, will be handled by createUserDocument
       };
 
       try {
