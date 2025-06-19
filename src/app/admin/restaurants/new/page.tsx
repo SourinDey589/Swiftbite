@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useToast } from "@/hooks/use-toast";
 
 export default function NewRestaurantPage() {
-  const { user: adminUser, isLoggedIn, loading: authLoading } = useAuth();
+  const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth(); // Use isAdmin from context
   const router = useRouter();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -22,11 +22,11 @@ export default function NewRestaurantPage() {
     if (!authLoading) {
       if (!isLoggedIn) {
         router.replace("/login?redirect=/admin/restaurants/new");
-      } else if (adminUser && !adminUser.isAdmin) {
+      } else if (!isAdmin) { // Check derived isAdmin
         router.replace("/");
       }
     }
-  }, [adminUser, isLoggedIn, authLoading, router]);
+  }, [adminUser, isLoggedIn, authLoading, router, isAdmin]);
 
   const handleSubmit = async (data: Omit<Restaurant, 'id' | 'menu' | 'rating'>) => {
     setIsSubmitting(true);
@@ -60,7 +60,7 @@ export default function NewRestaurantPage() {
     );
   }
 
-  if (!isLoggedIn || !adminUser?.isAdmin) {
+  if (!isLoggedIn || !isAdmin) { // Check derived isAdmin
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12 text-center">
         <ShieldAlert className="h-16 w-16 text-destructive mb-4" />

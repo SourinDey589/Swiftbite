@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, useCallback } from "react"; // Added useCallback
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
@@ -31,11 +31,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  // AlertDialogTrigger, // No longer needed here if controlling open state manually
 } from "@/components/ui/alert-dialog";
 
 export default function RestaurantManagementPage() {
-  const { user: adminUser, isLoggedIn, loading: authLoading } = useAuth();
+  const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth(); // Use isAdmin from context
   const router = useRouter();
   const { toast } = useToast();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -63,17 +62,17 @@ export default function RestaurantManagementPage() {
     if (!authLoading) {
       if (!isLoggedIn) {
         router.replace("/login?redirect=/admin/restaurants");
-      } else if (adminUser && !adminUser.isAdmin) {
+      } else if (!isAdmin) { // Check derived isAdmin
         router.replace("/");
       }
     }
-  }, [adminUser, isLoggedIn, authLoading, router]);
+  }, [adminUser, isLoggedIn, authLoading, router, isAdmin]);
 
   useEffect(() => {
-    if (adminUser?.isAdmin) {
+    if (isAdmin) { // Check derived isAdmin
       fetchRestaurants();
     }
-  }, [adminUser, fetchRestaurants]);
+  }, [isAdmin, fetchRestaurants]);
 
   const handleDeleteRestaurant = async () => {
     if (!restaurantToDelete) return;
@@ -85,8 +84,8 @@ export default function RestaurantManagementPage() {
         description: `${restaurantToDelete.name} has been successfully deleted.`,
         variant: "default",
       });
-      setRestaurantToDelete(null); // Close dialog
-      fetchRestaurants(); // Refresh the list
+      setRestaurantToDelete(null); 
+      fetchRestaurants(); 
     } catch (error: any) {
       console.error(`[RestaurantManagementPage] Failed to delete restaurant ${restaurantToDelete.id}:`, error.message, error.stack, error);
       toast({
@@ -94,12 +93,12 @@ export default function RestaurantManagementPage() {
         description: error.message || "An unexpected error occurred.",
         variant: "destructive",
       });
-      setRestaurantToDelete(null); // Close dialog even on error
+      setRestaurantToDelete(null); 
     }
   };
 
 
-  if (authLoading || (isLoggedIn && !adminUser?.isAdmin && loadingRestaurants)) {
+  if (authLoading || (isLoggedIn && !isAdmin && loadingRestaurants)) {
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
@@ -108,7 +107,7 @@ export default function RestaurantManagementPage() {
     );
   }
 
-  if (!isLoggedIn || !adminUser?.isAdmin) {
+  if (!isLoggedIn || !isAdmin) { // Check derived isAdmin
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12 text-center">
         <ShieldAlert className="h-16 w-16 text-destructive mb-4" />
@@ -152,7 +151,7 @@ export default function RestaurantManagementPage() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
             />
-            <Button variant="outline" className="ml-auto" disabled> {/* Placeholder */}
+            <Button variant="outline" className="ml-auto" disabled>
                 <ListFilter className="mr-2 h-4 w-4" /> Filters
             </Button>
            </div>
@@ -217,7 +216,6 @@ export default function RestaurantManagementPage() {
         </CardContent>
       </Card>
       
-      {/* Alert Dialog for Delete Confirmation */}
       <AlertDialog open={!!restaurantToDelete} onOpenChange={(open) => !open && setRestaurantToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

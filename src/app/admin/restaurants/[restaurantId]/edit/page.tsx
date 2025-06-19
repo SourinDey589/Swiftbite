@@ -46,7 +46,7 @@ import {
 
 
 export default function EditRestaurantPage() {
-  const { user: adminUser, isLoggedIn, loading: authLoading } = useAuth();
+  const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth(); // Use isAdmin from context
   const router = useRouter();
   const params = useParams();
   const restaurantId = params.restaurantId as string;
@@ -56,7 +56,6 @@ export default function EditRestaurantPage() {
   const [loadingRestaurant, setLoadingRestaurant] = useState(true);
   const [isSubmittingRestaurant, setIsSubmittingRestaurant] = useState(false);
   
-  // Menu Item States
   const [isSubmittingMenuItem, setIsSubmittingMenuItem] = useState(false);
   const [isAddMenuItemDialogOpen, setIsAddMenuItemDialogOpen] = useState(false);
   const [editingMenuItem, setEditingMenuItem] = useState<MenuItemType | null>(null);
@@ -69,14 +68,14 @@ export default function EditRestaurantPage() {
     if (!authLoading) {
       if (!isLoggedIn) {
         router.replace(`/login?redirect=/admin/restaurants/${restaurantId}/edit`);
-      } else if (adminUser && !adminUser.isAdmin) {
+      } else if (!isAdmin) { // Check derived isAdmin
         router.replace("/");
       }
     }
-  }, [adminUser, isLoggedIn, authLoading, router, restaurantId]);
+  }, [adminUser, isLoggedIn, authLoading, router, restaurantId, isAdmin]);
 
   useEffect(() => {
-    if (adminUser?.isAdmin && restaurantId) {
+    if (isAdmin && restaurantId) { // Check derived isAdmin
       const fetchRestaurant = async () => {
         setLoadingRestaurant(true);
         console.log(`[EditRestaurantPage] Fetching restaurant with ID: ${restaurantId}`);
@@ -99,7 +98,7 @@ export default function EditRestaurantPage() {
       };
       fetchRestaurant();
     }
-  }, [adminUser, restaurantId, router, toast]);
+  }, [isAdmin, restaurantId, router, toast]);
 
   const handleRestaurantSubmit = async (data: Omit<Restaurant, 'id' | 'menu' | 'rating'>) => {
     if (!restaurant) return;
@@ -171,7 +170,7 @@ export default function EditRestaurantPage() {
 
     const updatedMenu = (restaurant.menu || []).map(item => 
       item.id === editingMenuItem.id 
-        ? { ...item, ...updatedItemData } // Spread existing item to keep restaurantId, then spread updated form data
+        ? { ...item, ...updatedItemData } 
         : item
     );
 
@@ -238,7 +237,7 @@ export default function EditRestaurantPage() {
     );
   }
 
-  if (!isLoggedIn || !adminUser?.isAdmin) {
+  if (!isLoggedIn || !isAdmin) { // Check derived isAdmin
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12 text-center">
         <ShieldAlert className="h-16 w-16 text-destructive mb-4" />
@@ -286,7 +285,6 @@ export default function EditRestaurantPage() {
 
       <Separator className="my-10" />
 
-      {/* Manage Menu Items Card */}
       <Card className="max-w-4xl mx-auto shadow-xl">
         <CardHeader className="flex flex-row justify-between items-center">
             <div>
@@ -371,7 +369,6 @@ export default function EditRestaurantPage() {
         </CardContent>
       </Card>
 
-      {/* Edit Menu Item Dialog */}
       <Dialog open={isEditMenuItemDialogOpen} onOpenChange={(open) => { setIsEditMenuItemDialogOpen(open); if (!open) setEditingMenuItem(null); }}>
         <DialogContent className="sm:max-w-[525px]">
           <DialogHeader>
@@ -392,7 +389,6 @@ export default function EditRestaurantPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Menu Item Alert Dialog */}
       <AlertDialog open={isDeleteMenuItemDialogOpen} onOpenChange={setIsDeleteMenuItemDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

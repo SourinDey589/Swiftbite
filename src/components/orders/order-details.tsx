@@ -1,3 +1,4 @@
+
 "use client";
 
 import Image from "next/image";
@@ -6,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { CheckCircle, Clock, CookingPot, Bike, Home, Package, ShoppingBasket } from "lucide-react";
+import { CheckCircle, Clock, CookingPot, Bike, Home, Package, UserCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 
@@ -25,7 +26,7 @@ const statusSteps: { status: OrderStatus; label: string; icon: React.ElementType
 const getStatusProgress = (currentStatus: OrderStatus): number => {
   const currentIndex = statusSteps.findIndex(step => step.status === currentStatus);
   if (currentStatus === "cancelled") return 0;
-  if (currentIndex === -1) return 0; // Should not happen
+  if (currentIndex === -1) return 0;
   return ((currentIndex + 1) / statusSteps.filter(s => s.status !== 'cancelled').length) * 100;
 };
 
@@ -59,7 +60,7 @@ export function OrderDetailsDisplay({ order }: OrderDetailsProps) {
               </ul>
             </div>
             <Separator className="my-6" />
-            <div className="grid grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
               <div>
                 <h4 className="font-semibold mb-1">Delivery Address</h4>
                 <p className="text-muted-foreground">{order.deliveryAddress}</p>
@@ -68,6 +69,14 @@ export function OrderDetailsDisplay({ order }: OrderDetailsProps) {
                 <h4 className="font-semibold mb-1">Total Amount</h4>
                 <p className="text-muted-foreground text-lg font-bold text-primary">${order.totalAmount.toFixed(2)}</p>
               </div>
+              {order.agentName && (
+                 <div>
+                    <h4 className="font-semibold mb-1">Delivery Agent</h4>
+                    <p className="text-muted-foreground flex items-center gap-1">
+                        <UserCheck className="h-4 w-4 text-primary" /> {order.agentName}
+                    </p>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -106,6 +115,9 @@ export function OrderDetailsDisplay({ order }: OrderDetailsProps) {
                             <p className={`font-medium ${isActive ? 'text-foreground' : ''}`}>{step.label}</p>
                             {isCurrent && order.estimatedDeliveryTime && step.status === "out_for_delivery" && (
                                 <p className="text-xs text-muted-foreground">ETA: {order.estimatedDeliveryTime}</p>
+                            )}
+                             {isCurrent && order.agentName && (step.status === "preparing" || step.status === "out_for_delivery") && (
+                                <p className="text-xs text-muted-foreground">Agent: {order.agentName}</p>
                             )}
                         </div>
                       </div>

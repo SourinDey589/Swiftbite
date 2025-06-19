@@ -1,5 +1,5 @@
 
-import type { Restaurant, Order, MenuItem, User, OrderStatus } from '@/types';
+import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus } from '@/types';
 import { firestore, Timestamp } from '@/lib/firebase-config';
 import {
   collection,
@@ -9,7 +9,7 @@ import {
   addDoc,
   setDoc,
   updateDoc,
-  deleteDoc, 
+  deleteDoc,
   query,
   where,
   orderBy,
@@ -60,7 +60,7 @@ const sampleRestaurants: Restaurant[] = [
     imageUrl: 'https://placehold.co/600x400.png',
     'data-ai-hint': 'italian pizza',
     address: '123 Pizza Lane, Flavor Town',
-    latitude: 40.712776, // Example: New York City
+    latitude: 40.712776, 
     longitude: -74.005974,
     menu: [
       { id: 'lp-margherita', name: 'Margherita Pizza', description: 'Classic delight with fresh mozzarella and basil.', price: 12.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'margherita pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria' },
@@ -74,10 +74,10 @@ const sampleRestaurants: Restaurant[] = [
     cuisine: 'Thai',
     rating: 4.7,
     deliveryTime: '30-40 min',
-    imageUrl: 'https://placehold.co/600x400.png', // Using placeholder to avoid config issues for this image
+    imageUrl: 'https://placehold.co/600x400.png',
     'data-ai-hint': 'thai food',
     address: '456 Spice Alley, Noodle City',
-    latitude: 13.756331, // Example: Bangkok
+    latitude: 13.756331, 
     longitude: 100.501762,
     menu: [
       { id: 'bsf-padthai', name: 'Pad Thai', description: 'Stir-fried rice noodles with shrimp, tofu, and peanuts.', price: 13.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pad thai', category: 'Noodles', restaurantId: 'bangkok-street-food' },
@@ -91,15 +91,16 @@ const sampleRestaurants: Restaurant[] = [
     cuisine: 'American',
     rating: 4.3,
     deliveryTime: '20-30 min',
-    imageUrl: 'https://placehold.co/600x400.png', // Using placeholder
+    imageUrl: 'https://placehold.co/600x400.png',
     'data-ai-hint': 'burger fries',
     address: '789 Grill Road, Pattyville',
-    latitude: 34.052235, // Example: Los Angeles
+    latitude: 34.052235, 
     longitude: -118.243683,
     menu: [
       { id: 'tbj-classic', name: 'Classic Burger', description: 'Juicy beef patty with all the fixings.', price: 10.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'classic burger', category: 'Burgers', restaurantId: 'the-burger-joint' },
       { id: 'tbj-fries', name: 'Crispy Fries', description: 'Golden and crispy shoestring fries.', price: 4.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'french fries', category: 'Sides', restaurantId: 'the-burger-joint' },
       { id: 'tbj-milkshake', name: 'Vanilla Milkshake', description: 'Thick and creamy vanilla milkshake.', price: 6.00, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'vanilla milkshake', category: 'Drinks', restaurantId: 'the-burger-joint' },
+      { restaurantId: 'the-burger-joint', price: 12.99, name: 'chilli chicken', category: 'Chicken', id: 'menu-1749638247655-7upnqk1', 'data-ai-hint': 'chilli chicken', imageUrl: 'https://placehold.co/300x200.png', description: 'Spicy boneless chicken'}
     ],
   },
    {
@@ -108,10 +109,10 @@ const sampleRestaurants: Restaurant[] = [
     cuisine: 'Japanese',
     rating: 4.9,
     deliveryTime: '35-45 min',
-    imageUrl: 'https://placehold.co/600x400.png', // Using placeholder
+    imageUrl: 'https://placehold.co/600x400.png',
     'data-ai-hint': 'sushi rolls',
     address: '101 Sakura Street, Tokyoville',
-    latitude: 35.689487, // Example: Tokyo
+    latitude: 35.689487,
     longitude: 139.691711,
     menu: [
       { id: 'sh-tunaroll', name: 'Spicy Tuna Roll', description: 'Fresh tuna with spicy mayo.', price: 9.75, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'sushi tuna', category: 'Sushi', restaurantId: 'sushi-heaven' },
@@ -152,17 +153,17 @@ export const getRestaurants = async (): Promise<Restaurant[]> => {
   try {
     const restaurantsCol = collection(firestore, 'restaurants');
     console.log(`Fetching documents from 'restaurants' collection in project ${firestore.app.options.projectId}...`);
-    
+
     const q = query(restaurantsCol, limit(1));
     const snapshotForSeedingCheck = await getDocs(q);
     if (snapshotForSeedingCheck.empty) {
       console.log("Restaurants collection is empty. Attempting to seed initial data...");
       await seedInitialRestaurants();
     }
-    
+
     const restaurantSnapshot = await getDocs(restaurantsCol);
     console.log(`Fetched ${restaurantSnapshot.docs.length} documents from 'restaurants' collection.`);
-    
+
     if (restaurantSnapshot.docs.length === 0) {
         console.log("The 'restaurants' collection is still empty after attempting to seed or was not empty initially but query returned no documents. Please check your Firestore data and security rules.");
     }
@@ -170,7 +171,7 @@ export const getRestaurants = async (): Promise<Restaurant[]> => {
     return transformDocuments<Restaurant>(restaurantSnapshot.docs);
   } catch (error) {
     console.error("Error fetching restaurants:", error);
-    throw error; 
+    throw error;
   }
 };
 
@@ -266,7 +267,7 @@ export const getAllOrdersForAdmin = async (): Promise<Order[]> => {
   console.log("[DB] Attempting to fetch all orders for admin.");
   try {
     const ordersCol = collection(firestore, 'orders');
-    const qOrders = query(ordersCol, orderBy('orderDate', 'desc')); // Get all, sorted by newest first
+    const qOrders = query(ordersCol, orderBy('orderDate', 'desc'));
     const orderSnapshot = await getDocs(qOrders);
     console.log(`[DB] Fetched ${orderSnapshot.docs.length} documents from 'orders' collection for admin.`);
     return transformDocuments<Order>(orderSnapshot.docs);
@@ -299,6 +300,30 @@ export const updateOrderStatus = async (orderId: string, newStatus: OrderStatus)
   }
 };
 
+export const assignAgentToOrder = async (orderId: string, agentId: string, agentName: string): Promise<void> => {
+  if (!firestore) throw new Error('Firestore not initialized');
+  if (!orderId || !agentId || !agentName) throw new Error('Order ID, Agent ID, and Agent Name are required.');
+  console.log(`[DB] Assigning agent ${agentName} (ID: ${agentId}) to order ${orderId}`);
+  try {
+    const orderDocRef = doc(firestore, 'orders', orderId);
+    await updateDoc(orderDocRef, {
+      agentId: agentId,
+      agentName: agentName,
+      status: 'preparing', // Or 'confirmed' - adjust based on workflow
+      updatedAt: Timestamp.now(),
+    });
+    // Optionally, update agent's availabilityStatus
+    const agentDocRef = doc(firestore, 'users', agentId);
+    await updateDoc(agentDocRef, {
+        availabilityStatus: 'on_delivery',
+    });
+    console.log(`[DB] Successfully assigned agent to order ${orderId}`);
+  } catch (error: any) {
+    console.error(`[DB] Error assigning agent to order ${orderId}:`, error);
+    throw error;
+  }
+};
+
 
 export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
   if (!userId) return [];
@@ -327,9 +352,11 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
     orderDate: now,
     updatedAt: now,
     status: 'pending' as const,
+    agentId: null,
+    agentName: null,
   };
   const docRef = await addDoc(ordersCol, newOrderData);
-  
+
   const newOrderSnap = await getDoc(docRef);
   const createdOrder = transformDocument<Order>(newOrderSnap);
   if (!createdOrder) {
@@ -347,15 +374,16 @@ export const createUserDocument = async (userData: User): Promise<void> => {
   const dataToSave: User = {
     uid: userData.uid,
     email: userData.email || null,
-    displayName: userData.displayName || userData.fullName || "", 
-    fullName: userData.fullName || "", 
-    phone: userData.phone || "",     
+    displayName: userData.displayName || userData.fullName || "",
+    fullName: userData.fullName || "",
+    phone: userData.phone || "",
     createdAt: userData.createdAt instanceof Date ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
-    isAdmin: userData.isAdmin || false, 
+    role: userData.role || 'customer',
+    availabilityStatus: userData.role === 'agent' ? (userData.availabilityStatus || 'available') : undefined,
   };
   console.log(`[DB] Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
   try {
-    await setDoc(userDocRef, dataToSave, { merge: true }); 
+    await setDoc(userDocRef, dataToSave, { merge: true });
     console.log(`[DB] Successfully created/updated user document for UID: ${userData.uid}`);
   } catch (error: any) {
     console.error(`[DB] CreateUserDocument Error: Failed to set document for UID ${userData.uid}. Path: users/${userData.uid}. Error:`, error.message, error.stack, error);
@@ -399,7 +427,26 @@ export const getAllUsers = async (): Promise<User[]> => {
     return transformDocuments<User>(usersSnapshot.docs);
   } catch (error) {
     console.error("[DB] Error fetching all users:", error);
-    return []; 
+    return [];
+  }
+};
+
+export const getAvailableAgents = async (): Promise<User[]> => {
+  if (!firestore) {
+    console.error('[DB] Firestore instance is not available for getAvailableAgents.');
+    return [];
+  }
+  console.log("[DB] Attempting to fetch available agents.");
+  try {
+    const usersCol = collection(firestore, 'users');
+    // For now, just fetching all agents. Ideally, filter by availabilityStatus === 'available'
+    const qAgents = query(usersCol, where('role', '==', 'agent'));
+    const agentSnapshot = await getDocs(qAgents);
+    console.log(`[DB] Fetched ${agentSnapshot.docs.length} agent documents.`);
+    return transformDocuments<User>(agentSnapshot.docs);
+  } catch (error: any) {
+    console.error("[DB] Error fetching available agents:", error);
+    return [];
   }
 };
 
@@ -415,16 +462,17 @@ export const updateUser = async (userId: string, data: Partial<User>): Promise<v
   const userDocRef = doc(firestore, 'users', userId);
   console.log(`[DB] Attempting to update user document at path: users/${userId} with data:`, JSON.stringify(data));
   try {
-    const updateData: Partial<User> = { ...data };
+    const updateData: { [key: string]: any } = { ...data };
+    // Firestore doesn't allow 'undefined' values, so remove them
     Object.keys(updateData).forEach(key => {
-        if (updateData[key as keyof User] === undefined) {
-            delete updateData[key as keyof User];
-        }
+      if (updateData[key] === undefined) {
+        delete updateData[key];
+      }
     });
      if (updateData.createdAt && updateData.createdAt instanceof Date) {
         updateData.createdAt = Timestamp.fromDate(updateData.createdAt);
      } else if (updateData.createdAt === undefined || updateData.createdAt === null) {
-        delete updateData.createdAt;
+        delete updateData.createdAt; // Don't try to write undefined
      }
     await updateDoc(userDocRef, updateData);
     console.log(`[DB] Successfully updated user document for UID: ${userId}`);

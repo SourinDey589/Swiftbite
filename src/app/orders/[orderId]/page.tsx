@@ -1,4 +1,5 @@
-import { getOrderById } from "@/data/db"; // Updated import
+
+import { getOrderById } from "@/data/db"; 
 import { OrderDetailsDisplay } from "@/components/orders/order-details";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { PackageSearch } from "lucide-react";
@@ -11,13 +12,10 @@ interface OrderPageParams {
   };
 }
 
-// This page is a Server Component
 export default async function OrderPage({ params }: OrderPageParams) {
   const order = await getOrderById(params.orderId);
 
   if (!order) {
-    // TODO: Check if user is authenticated and if this order belongs to them.
-    // For now, we assume public access or data source handles this.
     return (
       <div className="container py-12 text-center">
         <Alert variant="destructive" className="max-w-md mx-auto">

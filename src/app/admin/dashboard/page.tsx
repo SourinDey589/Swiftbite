@@ -11,18 +11,18 @@ import { Separator } from "@/components/ui/separator";
 import Link from "next/link";
 
 export default function AdminDashboardPage() {
-  const { user, isLoggedIn, loading } = useAuth();
+  const { user, isLoggedIn, loading, isAdmin } = useAuth(); // use isAdmin from context
   const router = useRouter();
 
   useEffect(() => {
     if (!loading) {
       if (!isLoggedIn) {
         router.replace("/login?redirect=/admin/dashboard");
-      } else if (user && !user.isAdmin) {
+      } else if (!isAdmin) { // check derived isAdmin
         router.replace("/"); 
       }
     }
-  }, [user, isLoggedIn, loading, router]);
+  }, [user, isLoggedIn, loading, router, isAdmin]);
 
   if (loading) {
     return (
@@ -33,7 +33,7 @@ export default function AdminDashboardPage() {
     );
   }
 
-  if (!isLoggedIn || !user?.isAdmin) {
+  if (!isLoggedIn || !isAdmin) { // check derived isAdmin
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12 text-center">
         <ShieldAlert className="h-16 w-16 text-destructive mb-4" />
@@ -50,7 +50,7 @@ export default function AdminDashboardPage() {
         <h1 className="text-4xl font-bold font-headline text-primary flex items-center justify-center gap-3">
             <LayoutDashboard className="h-10 w-10" /> Admin Dashboard
         </h1>
-        <p className="text-lg text-muted-foreground mt-2">Welcome, {user.fullName || user.email}!</p>
+        <p className="text-lg text-muted-foreground mt-2">Welcome, {user?.fullName || user?.email}!</p>
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
@@ -62,9 +62,9 @@ export default function AdminDashboardPage() {
           </CardHeader>
           <CardContent>
             <CardDescription className="text-xs text-muted-foreground mb-3">
-              View, edit, and manage user accounts.
+              View, edit, and manage user accounts and roles.
             </CardDescription>
-            <p className="text-sm">Browse user list, search, and perform actions like promote to admin or suspend user.</p>
+            <p className="text-sm">Browse user list, search, and perform actions like change role or suspend user.</p>
             <Button variant="outline" size="sm" className="mt-4" asChild>
               <Link href="/admin/users">Manage Users</Link>
             </Button>
@@ -91,16 +91,16 @@ export default function AdminDashboardPage() {
         {/* Order Overview Card */}
         <Card className="shadow-lg hover:shadow-xl transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-lg font-medium font-headline">Order Overview</CardTitle>
+            <CardTitle className="text-lg font-medium font-headline">Order Management</CardTitle>
             <ClipboardList className="h-6 w-6 text-primary" />
           </CardHeader>
           <CardContent>
             <CardDescription className="text-xs text-muted-foreground mb-3">
-              Monitor and manage incoming and past orders.
+              Monitor, manage, and assign delivery agents to orders.
             </CardDescription>
-            <p className="text-sm">View all orders, filter by status, search, and update order progress.</p>
+            <p className="text-sm">View all orders, filter by status, assign agents, and update order progress.</p>
             <Button variant="outline" size="sm" className="mt-4" asChild>
-              <Link href="/admin/orders">View Orders</Link>
+              <Link href="/admin/orders">Manage Orders</Link>
             </Button>
           </CardContent>
         </Card>
@@ -114,14 +114,16 @@ export default function AdminDashboardPage() {
            <UserCog className="h-6 w-6 text-primary" />
         </CardHeader>
         <CardContent className="pt-4">
-          <div className="space-y-1 text-sm">
-            <p><strong>User ID:</strong> {user.uid}</p>
-            <p><strong>Email:</strong> {user.email}</p>
-            <p><strong>Full Name:</strong> {user.fullName || 'Not set'}</p>
-            <p><strong>Phone:</strong> {user.phone || 'Not set'}</p>
-            <p><strong>Admin Status:</strong> <span className="font-semibold text-green-600">Administrator</span></p>
-            <p><strong>Profile Created:</strong> {user.createdAt ? new Date(user.createdAt).toLocaleString() : 'Not set'}</p>
-          </div>
+          {user && (
+            <div className="space-y-1 text-sm">
+              <p><strong>User ID:</strong> {user.uid}</p>
+              <p><strong>Email:</strong> {user.email}</p>
+              <p><strong>Full Name:</strong> {user.fullName || 'Not set'}</p>
+              <p><strong>Phone:</strong> {user.phone || 'Not set'}</p>
+              <p><strong>Role:</strong> <span className="font-semibold text-green-600 capitalize">{user.role}</span></p>
+              <p><strong>Profile Created:</strong> {user.createdAt ? new Date(user.createdAt).toLocaleString() : 'Not set'}</p>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

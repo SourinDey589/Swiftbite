@@ -5,13 +5,20 @@ import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { getUserDocument, updateUser } from "@/data/db";
-import type { User } from "@/types";
+import type { User, UserRole } from "@/types";
+import { userRolesList } from "@/types"; // Import userRolesList
 import { Loader2, ShieldAlert, UserCog, Save, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -20,13 +27,15 @@ import { useToast } from "@/hooks/use-toast";
 const editUserSchema = z.object({
   fullName: z.string().min(2, "Full name must be at least 2 characters.").max(100),
   phone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number format (e.g., +1234567890).").or(z.literal("")),
-  isAdmin: z.boolean(),
+  role: z.enum(userRolesList as [UserRole, ...UserRole[]], { // Zod enum based on UserRole type
+    required_error: "Role is required.",
+  }),
 });
 
 type EditUserFormValues = z.infer<typeof editUserSchema>;
 
 export default function EditUserPage() {
-  const { user: adminUser, isLoggedIn, loading: authLoading } = useAuth();
+  const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth();
   const router = useRouter();
   const params = useParams();
   const { toast } = useToast();
@@ -41,7 +50,7 @@ export default function EditUserPage() {
     defaultValues: {
       fullName: "",
       phone: "",
-      isAdmin: false,
+      role: "customer", // Default role
     },
   });
 
@@ -49,14 +58,14 @@ export default function EditUserPage() {
     if (!authLoading) {
       if (!isLoggedIn) {
         router.replace(`/login?redirect=/admin/users/${userId}/edit`);
-      } else if (adminUser && !adminUser.isAdmin) {
+      } else if (!isAdmin) {
         router.replace("/");
       }
     }
-  }, [adminUser, isLoggedIn, authLoading, router, userId]);
+  }, [adminUser, isLoggedIn, authLoading, router, userId, isAdmin]);
 
   useEffect(() => {
-    if (adminUser?.isAdmin && userId) {
+    if (isAdmin && userId) {
       const fetchUser = async () => {
         setLoadingUser(true);
         try {
@@ -66,7 +75,7 @@ export default function EditUserPage() {
             form.reset({
               fullName: fetchedUser.fullName || "",
               phone: fetchedUser.phone || "",
-              isAdmin: fetchedUser.isAdmin || false,
+              role: fetchedUser.role || "customer",
             });
           } else {
             toast({ title: "User not found", variant: "destructive" });
@@ -81,16 +90,28 @@ export default function EditUserPage() {
       };
       fetchUser();
     }
-  }, [adminUser, userId, form, router, toast]);
+  }, [isAdmin, userId, form, router, toast]);
 
   const onSubmit = async (data: EditUserFormValues) => {
     if (!targetUser) return;
+
+    // Prevent admin from changing their own role away from admin
+    if (targetUser.uid === adminUser?.uid && data.role !== 'admin') {
+      toast({
+        title: "Action Restricted",
+        description: "Administrators cannot change their own role away from 'admin'.",
+        variant: "destructive",
+      });
+      form.setValue('role', 'admin'); // Reset role in form
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       await updateUser(targetUser.uid, {
         fullName: data.fullName,
         phone: data.phone,
-        isAdmin: data.isAdmin,
+        role: data.role,
       });
       toast({ title: "User Updated Successfully!", description: `${data.fullName}'s profile has been updated.` });
       router.push("/admin/users");
@@ -111,8 +132,7 @@ export default function EditUserPage() {
     );
   }
 
-  if (!isLoggedIn || !adminUser?.isAdmin) {
-    // This state should be brief due to the redirect effect, but good as a fallback.
+  if (!isLoggedIn || !isAdmin) {
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12 text-center">
         <ShieldAlert className="h-16 w-16 text-destructive mb-4" />
@@ -176,23 +196,34 @@ export default function EditUserPage() {
               )}
             />
             <Controller
-              name="isAdmin"
+              name="role"
               control={form.control}
-              render={({ field }) => (
-                <div className="flex items-center space-x-2 pt-2">
-                  <Switch
-                    id="isAdmin"
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    disabled={targetUser?.uid === adminUser?.uid} // Prevent admin from accidentally un-admining themselves
-                  />
-                  <Label htmlFor="isAdmin" className="cursor-pointer">
-                    Administrator Status
-                  </Label>
-                   {targetUser?.uid === adminUser?.uid && (
-                     <p className="text-xs text-muted-foreground ml-auto">(Cannot change your own admin status)</p>
+              render={({ field, fieldState }) => (
+                <FormItem>
+                  <Label htmlFor="role">Role</Label>
+                  <Select
+                    onValueChange={field.onChange}
+                    defaultValue={field.value}
+                    disabled={targetUser?.uid === adminUser?.uid && field.value === 'admin'}
+                  >
+                    <FormControl>
+                      <SelectTrigger id="role" className="mt-1">
+                        <SelectValue placeholder="Select user role" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {userRolesList.map((role) => (
+                        <SelectItem key={role} value={role} className="capitalize">
+                          {role}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {targetUser?.uid === adminUser?.uid && field.value === 'admin' && (
+                     <p className="text-xs text-muted-foreground mt-1">(Cannot change your own admin role)</p>
                    )}
-                </div>
+                  {fieldState.error && <p className="text-sm text-destructive mt-1">{fieldState.error.message}</p>}
+                </FormItem>
               )}
             />
           </CardContent>

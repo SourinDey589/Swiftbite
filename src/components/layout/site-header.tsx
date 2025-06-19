@@ -1,9 +1,10 @@
+
 "use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield } from "lucide-react"; // Added Shield
+import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -19,17 +20,16 @@ import { useCart } from "@/hooks/use-cart";
 import { Badge } from "@/components/ui/badge";
 
 export function SiteHeader() {
-  const { user, isLoggedIn, loading } = useAuth();
+  const { user, isLoggedIn, loading, isAdmin } = useAuth(); // Use isAdmin from context
   const { totalItems } = useCart();
   const router = useRouter();
 
   const handleLogout = async () => {
     try {
       await signOut(auth);
-      router.push("/"); // Redirect to home page after logout
+      router.push("/"); 
     } catch (error) {
       console.error("Logout failed:", error);
-      // Handle logout error (e.g., show a toast message)
     }
   };
 
@@ -52,7 +52,7 @@ export function SiteHeader() {
                 <History className="h-4 w-4" /> My Orders
             </Link>
           )}
-          {isLoggedIn && user?.isAdmin && (
+          {isLoggedIn && isAdmin && ( // Use isAdmin from context
             <Link href="/admin/dashboard" className="text-sm font-medium text-accent hover:text-accent/80 flex items-center gap-1">
               <Shield className="h-4 w-4" /> Admin
             </Link>
@@ -85,7 +85,7 @@ export function SiteHeader() {
                   <History className="mr-2 h-4 w-4" />
                   <span>My Orders</span>
                 </DropdownMenuItem>
-                {user.isAdmin && (
+                {isAdmin && ( // Use isAdmin from context
                    <DropdownMenuItem onClick={() => router.push('/admin/dashboard')}>
                     <Shield className="mr-2 h-4 w-4" />
                     <span>Admin Dashboard</span>

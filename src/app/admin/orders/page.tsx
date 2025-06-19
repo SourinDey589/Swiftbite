@@ -5,12 +5,12 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { firestore } from "@/lib/firebase-config";
-import { collection, onSnapshot, query, orderBy as firestoreOrderBy, Timestamp } from "firebase/firestore"; // Added Timestamp import
-import { updateOrderStatus } from "@/data/db"; // Removed getAllOrdersForAdmin as onSnapshot is used
-import type { Order, OrderStatus } from "@/types";
+import { firestore, Timestamp } from "@/lib/firebase-config";
+import { collection, onSnapshot, query, orderBy as firestoreOrderBy } from "firebase/firestore";
+import { updateOrderStatus, assignAgentToOrder, getAvailableAgents } from "@/data/db";
+import type { Order, OrderStatus, User } from "@/types";
 import { orderStatusList } from "@/types";
-import { Loader2, ShieldAlert, ListOrdered, Search, Eye, Edit3, Filter, XCircle } from "lucide-react";
+import { Loader2, ShieldAlert, ListOrdered, Search, Eye, Edit3, Filter, XCircle, UserPlus, Bike } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -36,11 +36,22 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 
 export default function AdminOrdersPage() {
-  const { user: adminUser, isLoggedIn, loading: authLoading } = useAuth();
+  const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } // Use isAdmin from context
+    = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -49,18 +60,23 @@ export default function AdminOrdersPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
 
+  const [isAssignAgentDialogOpen, setIsAssignAgentDialogOpen] = useState(false);
+  const [selectedOrderForAssignment, setSelectedOrderForAssignment] = useState<Order | null>(null);
+  const [availableAgents, setAvailableAgents] = useState<User[]>([]);
+  const [loadingAgents, setLoadingAgents] = useState(false);
+
   useEffect(() => {
     if (!authLoading) {
       if (!isLoggedIn) {
         router.replace("/login?redirect=/admin/orders");
-      } else if (adminUser && !adminUser.isAdmin) {
+      } else if (!isAdmin) { // Check derived isAdmin
         router.replace("/");
       }
     }
-  }, [adminUser, isLoggedIn, authLoading, router]);
+  }, [adminUser, isLoggedIn, authLoading, router, isAdmin]);
 
   useEffect(() => {
-    if (adminUser?.isAdmin) {
+    if (isAdmin) { // Check derived isAdmin
       setLoadingOrders(true);
       const ordersCol = collection(firestore, "orders");
       const q = query(ordersCol, firestoreOrderBy("orderDate", "desc"));
@@ -70,12 +86,11 @@ export default function AdminOrdersPage() {
         (snapshot) => {
           const fetchedOrders = snapshot.docs.map((doc) => {
             const data = doc.data();
-            // Manually convert Timestamps
             const orderDate = data.orderDate instanceof Timestamp ? data.orderDate.toDate() : new Date(data.orderDate);
             const updatedAt = data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : (data.updatedAt ? new Date(data.updatedAt) : undefined);
 
-            return { 
-              ...data, 
+            return {
+              ...data,
               id: doc.id,
               orderDate,
               updatedAt,
@@ -90,9 +105,9 @@ export default function AdminOrdersPage() {
           setLoadingOrders(false);
         }
       );
-      return () => unsubscribe(); // Cleanup listener on component unmount
+      return () => unsubscribe();
     }
-  }, [adminUser, toast]);
+  }, [isAdmin, toast]);
 
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
     try {
@@ -108,6 +123,38 @@ export default function AdminOrdersPage() {
     }
   };
 
+  const openAssignAgentDialog = async (order: Order) => {
+    setSelectedOrderForAssignment(order);
+    setIsAssignAgentDialogOpen(true);
+    setLoadingAgents(true);
+    try {
+      const agents = await getAvailableAgents();
+      setAvailableAgents(agents.filter(agent => agent.availabilityStatus !== 'on_delivery')); // Basic filter
+    } catch (error) {
+      toast({ title: "Failed to load agents", description: String(error), variant: "destructive" });
+      setAvailableAgents([]);
+    } finally {
+      setLoadingAgents(false);
+    }
+  };
+
+  const handleAssignAgent = async (agent: User) => {
+    if (!selectedOrderForAssignment) return;
+    try {
+      await assignAgentToOrder(selectedOrderForAssignment.id, agent.uid, agent.fullName || agent.displayName || agent.email || "Unknown Agent");
+      toast({
+        title: "Agent Assigned",
+        description: `${agent.fullName || agent.email} has been assigned to order ${selectedOrderForAssignment.id.substring(0,8)}.`,
+        variant: "default",
+      });
+      setIsAssignAgentDialogOpen(false);
+      setSelectedOrderForAssignment(null);
+    } catch (error) {
+      console.error("Failed to assign agent:", error);
+      toast({ title: "Agent Assignment Failed", description: String(error), variant: "destructive" });
+    }
+  };
+
   const filteredOrders = useMemo(() => {
     return orders
       .filter((order) => statusFilter === "all" || order.status === statusFilter)
@@ -117,12 +164,13 @@ export default function AdminOrdersPage() {
           order.id.toLowerCase().includes(search) ||
           order.restaurantName.toLowerCase().includes(search) ||
           (order.deliveryAddress && order.deliveryAddress.toLowerCase().includes(search)) ||
-          order.userId.toLowerCase().includes(search)
+          order.userId.toLowerCase().includes(search) ||
+          (order.agentName && order.agentName.toLowerCase().includes(search))
         );
       });
   }, [orders, searchTerm, statusFilter]);
 
-  if (authLoading || (isLoggedIn && !adminUser?.isAdmin && loadingOrders)) {
+  if (authLoading || (isLoggedIn && !isAdmin && loadingOrders)) {
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
@@ -131,7 +179,7 @@ export default function AdminOrdersPage() {
     );
   }
 
-  if (!isLoggedIn || !adminUser?.isAdmin) {
+  if (!isLoggedIn || !isAdmin) {
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12 text-center">
         <ShieldAlert className="h-16 w-16 text-destructive mb-4" />
@@ -158,7 +206,7 @@ export default function AdminOrdersPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 type="search"
-                placeholder="Search by Order ID, Restaurant, Customer..."
+                placeholder="Search by Order ID, Restaurant, Customer, Agent..."
                 className="pl-10"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -211,6 +259,7 @@ export default function AdminOrdersPage() {
                     <TableHead>Date</TableHead>
                     <TableHead>Total</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Assigned Agent</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -223,18 +272,19 @@ export default function AdminOrdersPage() {
                       <TableCell>{format(new Date(order.orderDate), "PPp")}</TableCell>
                       <TableCell>${order.totalAmount.toFixed(2)}</TableCell>
                       <TableCell>
-                        <Badge 
+                        <Badge
                           variant={
-                            order.status === 'cancelled' ? 'destructive' : 
-                            order.status === 'delivered' ? 'default' : 
+                            order.status === 'cancelled' ? 'destructive' :
+                            order.status === 'delivered' ? 'default' :
                             'secondary'
-                          } 
+                          }
                           className="capitalize"
                         >
                           {order.status.replace(/_/g, " ")}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right space-x-2">
+                      <TableCell>{order.agentName || <span className="text-muted-foreground">N/A</span>}</TableCell>
+                      <TableCell className="text-right space-x-1">
                         <Button variant="outline" size="sm" className="hover:border-primary" asChild>
                           <Link href={`/orders/${order.id}`} target="_blank">
                             <Eye className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Details</span>
@@ -243,10 +293,12 @@ export default function AdminOrdersPage() {
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="outline" size="sm" className="hover:border-accent">
-                              <Edit3 className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Update Status</span>
+                              <Edit3 className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Manage</span>
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Update Status</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
                             {orderStatusList.map((status) => (
                               <DropdownMenuItem
                                 key={status}
@@ -257,6 +309,14 @@ export default function AdminOrdersPage() {
                                 {status.replace(/_/g, " ")}
                               </DropdownMenuItem>
                             ))}
+                             {(order.status === "confirmed" || order.status === "pending") && !order.agentId && (
+                                <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => openAssignAgentDialog(order)}>
+                                    <Bike className="mr-2 h-4 w-4" /> Assign Agent
+                                </DropdownMenuItem>
+                                </>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -268,6 +328,44 @@ export default function AdminOrdersPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Assign Agent Dialog */}
+      <Dialog open={isAssignAgentDialogOpen} onOpenChange={setIsAssignAgentDialogOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Assign Delivery Agent</DialogTitle>
+            <DialogDescription>
+              Select an available agent for order #{selectedOrderForAssignment?.id.substring(0,8)}.
+            </DialogDescription>
+          </DialogHeader>
+          {loadingAgents ? (
+            <div className="flex justify-center items-center h-24">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : availableAgents.length === 0 ? (
+            <p className="text-center text-muted-foreground py-4">No available agents found.</p>
+          ) : (
+            <div className="space-y-2 max-h-60 overflow-y-auto py-2">
+              {availableAgents.map(agent => (
+                <Button
+                  key={agent.uid}
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => handleAssignAgent(agent)}
+                >
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  {agent.fullName || agent.displayName || agent.email} (ID: {agent.uid.substring(0,6)})
+                </Button>
+              ))}
+            </div>
+          )}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">Cancel</Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

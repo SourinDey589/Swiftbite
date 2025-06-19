@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link"; // Added Link
+import Link from "next/link"; 
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { getAllUsers } from "@/data/db";
@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 
 
 export default function UserManagementPage() {
-  const { user: adminUser, isLoggedIn, loading: authLoading } = useAuth();
+  const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth(); // Use isAdmin from context
   const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
@@ -34,14 +34,14 @@ export default function UserManagementPage() {
     if (!authLoading) {
       if (!isLoggedIn) {
         router.replace("/login?redirect=/admin/users");
-      } else if (adminUser && !adminUser.isAdmin) {
+      } else if (!isAdmin) { // Check derived isAdmin
         router.replace("/");
       }
     }
-  }, [adminUser, isLoggedIn, authLoading, router]);
+  }, [isLoggedIn, authLoading, router, isAdmin]);
 
   useEffect(() => {
-    if (adminUser?.isAdmin) {
+    if (isAdmin) { // Check derived isAdmin
       const fetchUsers = async () => {
         setLoadingUsers(true);
         try {
@@ -56,9 +56,9 @@ export default function UserManagementPage() {
       };
       fetchUsers();
     }
-  }, [adminUser]);
+  }, [isAdmin]);
 
-  if (authLoading || (isLoggedIn && !adminUser?.isAdmin && loadingUsers)) {
+  if (authLoading || (isLoggedIn && !isAdmin && loadingUsers)) {
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
@@ -67,7 +67,7 @@ export default function UserManagementPage() {
     );
   }
 
-  if (!isLoggedIn || !adminUser?.isAdmin) {
+  if (!isLoggedIn || !isAdmin) {
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12 text-center">
         <ShieldAlert className="h-16 w-16 text-destructive mb-4" />
@@ -93,15 +93,15 @@ export default function UserManagementPage() {
           </h1>
           <p className="text-muted-foreground mt-1">View, search, and manage all user accounts.</p>
         </div>
-        <Button variant="outline"> 
-          <UserPlus className="mr-2 h-4 w-4" /> Add New User (Placeholder)
+        <Button variant="outline" disabled> {/* Add New User is complex, disabling for now */}
+          <UserPlus className="mr-2 h-4 w-4" /> Add New User (Disabled)
         </Button>
       </header>
 
       <Card className="shadow-lg">
         <CardHeader>
           <CardTitle>All Users ({filteredUsers.length})</CardTitle>
-          <CardDescription>Browse and manage registered users.</CardDescription>
+          <CardDescription>Browse and manage registered users and their roles.</CardDescription>
            <Input 
             type="search" 
             placeholder="Search by name, email, or phone..." 
@@ -125,7 +125,7 @@ export default function UserManagementPage() {
                     <TableHead>Full Name</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Phone</TableHead>
-                    <TableHead>Admin Status</TableHead>
+                    <TableHead>Role</TableHead>
                     <TableHead>Created At</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -137,8 +137,11 @@ export default function UserManagementPage() {
                       <TableCell>{user.email}</TableCell>
                       <TableCell>{user.phone || "N/A"}</TableCell>
                       <TableCell>
-                        <Badge variant={user.isAdmin ? "default" : "secondary"}>
-                          {user.isAdmin ? "Admin" : "User"}
+                        <Badge 
+                          variant={user.role === 'admin' ? 'default' : user.role === 'agent' ? 'secondary' : 'outline'}
+                          className="capitalize"
+                        >
+                          {user.role}
                         </Badge>
                       </TableCell>
                       <TableCell>{user.createdAt ? format(new Date(user.createdAt), "PPpp") : "N/A"}</TableCell>
@@ -148,7 +151,7 @@ export default function UserManagementPage() {
                             <Edit className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Edit</span>
                           </Link>
                         </Button>
-                        <Button variant="destructive" size="sm" className="hover:bg-destructive/80">
+                        <Button variant="destructive" size="sm" className="hover:bg-destructive/80" disabled> {/* Delete user is complex, disabling for now */}
                           <Trash2 className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Delete</span>
                         </Button>
                       </TableCell>
