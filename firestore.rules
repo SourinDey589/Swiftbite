@@ -4,35 +4,127 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if the requesting user is an admin
+    // Helper functions to make rules more readable
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function getUserRole(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
+    }
+
     function isAdmin() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+      return isAuthenticated() && getUserRole(request.auth.uid) == 'admin';
     }
 
-    // Rules for the 'users' collection
+    function isAgent() {
+      return isAuthenticated() && getUserRole(request.auth.uid) == 'agent';
+    }
+
+    // Users Collection (/users/{userId})
     match /users/{userId} {
-      allow create: if request.auth != null && request.auth.uid == userId; // User can create their own doc
-      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin()); // User can read own, admin can read any
-      allow update: if request.auth != null && (request.auth.uid == userId || isAdmin()); // User can update own, admin can update any
-      allow delete: if isAdmin(); // Only admin can delete user documents
-      allow list: if isAdmin(); // Only admin can list all users
+      // CREATE: Authenticated user can create their own user document upon signup.
+      // Default role should be 'customer', isAdmin should be false.
+      allow create: if isOwner(userId) &&
+                      request.resource.data.uid == userId &&
+                      request.resource.data.email == request.auth.token.email &&
+                      request.resource.data.role == 'customer' && // New users are customers
+                      (!('availabilityStatus' in request.resource.data)); // availabilityStatus not set by user on create
+
+      // READ (GET): Users can read their own document. Admins can read any user document.
+      allow get: if isOwner(userId) || isAdmin();
+
+      // UPDATE:
+      // 1. Admins can update any field on any user document (e.g., to change role, availabilityStatus).
+      // 2. Users can update their own non-critical profile information (fullName, phone, displayName).
+      //    They cannot change their uid, email (auth managed), createdAt, role, or availabilityStatus themselves.
+      allow update: if (isAdmin()) ||
+                     (isOwner(userId) &&
+                       // Ensure user doesn't try to change immutable or protected fields
+                       request.resource.data.uid == resource.data.uid &&
+                       request.resource.data.email == resource.data.email &&
+                       request.resource.data.createdAt.toMillis() == resource.data.createdAt.toMillis() &&
+                       request.resource.data.role == resource.data.role && // Role cannot be changed by user
+                       request.resource.data.availabilityStatus == resource.data.availabilityStatus && // Availability cannot be changed by user directly here
+                       // Check that only allowed fields are being modified from their existing values or added
+                       (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'phone', 'displayName']))
+                     );
+
+      // LIST: Admins can list all users for management purposes.
+      allow list: if isAdmin();
+
+      // DELETE: Deleting users is a sensitive operation.
+      // For now, restrict to admins or disable to prevent accidental data loss.
+      allow delete: if isAdmin(); // Or 'if false;'
     }
 
-    // Rules for 'restaurants' collection and its subcollections
-    // Menu items are currently part of the restaurant document itself.
+    // Restaurants Collection (/restaurants/{restaurantId})
     match /restaurants/{restaurantId} {
-      allow read: if true; // Public can read restaurants and menus
-      allow list: if true; // Public can list restaurants (e.g., for the main restaurants page)
-      allow create, update, delete: if isAdmin(); // Only admins can manage restaurants
+      // READ: Anyone (authenticated or not) can read restaurant listings and menus.
+      allow read: if true;
+
+      // WRITE (CREATE, UPDATE, DELETE): Only admins can manage restaurant data.
+      allow write: if isAdmin();
     }
 
-    // Rules for 'orders' collection
+    // Orders Collection (/orders/{orderId})
     match /orders/{orderId} {
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow read: if request.auth != null && (resource.data.userId == request.auth.uid || isAdmin()); // User can read own, admin can read any
-      allow update: if request.auth != null && (resource.data.userId == request.auth.uid || isAdmin());// User can update own (e.g. cancel), admin can update any
-      allow list: if isAdmin(); // Only admins can list all orders (e.g., for an admin overview)
-      allow delete: if false; // Generally, orders are not hard deleted. Status might be set to 'cancelled'.
+      // CREATE: Authenticated users can create their own orders.
+      // - Ensure userId in the order data matches the authenticated user.
+      // - Ensure order starts with a 'pending' status and no agent assigned by user.
+      allow create: if isAuthenticated() &&
+                      request.resource.data.userId == request.auth.uid &&
+                      request.resource.data.status == 'pending' &&
+                      request.resource.data.agentId == null &&
+                      request.resource.data.agentName == null;
+
+      // READ (GET):
+      // - Users can read their own orders.
+      // - Admins can read any order.
+      // - Agents can read orders specifically assigned to them.
+      allow get: if isAuthenticated() &&
+                   (isOwner(resource.data.userId) ||
+                    isAdmin() ||
+                    (isAgent() && resource.data.agentId == request.auth.uid)
+                   );
+
+      // LIST:
+      // - Admins can list all orders (e.g., for the admin dashboard).
+      // - For users/agents listing their *own* orders, queries in the app code
+      //   must use 'where' clauses to filter by userId or agentId,
+      //   and those queries will be permitted by the 'get' rule on individual documents.
+      allow list: if isAdmin();
+
+      // UPDATE:
+      // 1. Admins can update any field of an order (e.g., change status, assign agent, modify items if necessary).
+      // 2. Agents can update specific fields of orders assigned to them:
+      //    - 'status' (only to 'out_for_delivery' or 'delivered')
+      //    - 'updatedAt'
+      //    - 'estimatedDeliveryTime' (if you implement this field)
+      //    They cannot change other critical fields like items, totalAmount, customer (userId), restaurant.
+      allow update: if isAuthenticated() &&
+                      (
+                        // Admin can update orders
+                        isAdmin()
+                      ) ||
+                      (
+                        // Agent can update specific fields of their assigned orders
+                        isAgent() && resource.data.agentId == request.auth.uid &&
+                        // Fields an agent is allowed to modify
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'estimatedDeliveryTime']) &&
+                        // Permitted status transitions by agent
+                        (request.resource.data.status == 'out_for_delivery' || request.resource.data.status == 'delivered')
+                      );
+
+      // DELETE: Deleting orders is generally discouraged in production.
+      // Prefer using a 'cancelled' status. If deletion is needed, restrict to admins.
+      allow delete: if isAdmin(); // Or 'if false;'
     }
   }
 }
+
+    
