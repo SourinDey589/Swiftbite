@@ -93,8 +93,10 @@ export default function UserManagementPage() {
           </h1>
           <p className="text-muted-foreground mt-1">View, search, and manage all user accounts.</p>
         </div>
-        <Button variant="outline" disabled> {/* Add New User is complex, disabling for now */}
-          <UserPlus className="mr-2 h-4 w-4" /> Add New User (Disabled)
+        <Button asChild>
+          <Link href="/admin/users/new">
+            <UserPlus className="mr-2 h-4 w-4" /> Add New User
+          </Link>
         </Button>
       </header>
 

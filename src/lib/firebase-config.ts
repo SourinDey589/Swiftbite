@@ -3,8 +3,8 @@ import { initializeApp, getApps, FirebaseApp } from "firebase/app";
 import { getAuth, Auth } from "firebase/auth";
 import { getFirestore, Firestore, Timestamp } from "firebase/firestore";
 
-// Hardcoded Firebase configuration
-const firebaseConfig = {
+// Hardcoded Firebase configuration - Exported for use in secondary app initialization
+export const firebaseConfig = {
   apiKey: "AIzaSyCw1JaaNy0a22UbDEnttVZDRSxKjwqkDkg",
   authDomain: "food-delivery-app-568df.firebaseapp.com",
   projectId: "food-delivery-app-568df",

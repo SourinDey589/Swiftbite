@@ -1,6 +1,8 @@
 
 import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus } from '@/types';
-import { firestore, Timestamp } from '@/lib/firebase-config';
+import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
+import { initializeApp, deleteApp } from 'firebase/app';
+import { createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
 import {
   collection,
   doc,
@@ -383,9 +385,9 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     role: userData.role || 'customer',
   };
 
-  // Conditionally add availabilityStatus only for agents
-  if (dataToSave.role === 'agent') {
-    dataToSave.availabilityStatus = userData.availabilityStatus || 'available'; // Default to 'available' for new agents
+  // Conditionally add availabilityStatus if it's provided (e.g., for agents)
+  if (userData.availabilityStatus) {
+    dataToSave.availabilityStatus = userData.availabilityStatus;
   }
 
   console.log(`[DB] Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
@@ -489,3 +491,42 @@ export const updateUser = async (userId: string, data: Partial<User>): Promise<v
   }
 };
 
+export const createNewAuthUserAndFirestoreDoc = async (userData: any): Promise<void> => {
+  // Use a unique name for the temporary app to avoid conflicts
+  const tempAppName = `new-user-app-${Date.now()}`;
+  const tempApp = initializeApp(firebaseConfig, tempAppName);
+  const tempAuth = getAuth(tempApp);
+
+  try {
+    // 1. Create the user in Firebase Authentication
+    const userCredential = await createUserWithEmailAndPassword(
+      tempAuth,
+      userData.email,
+      userData.password
+    );
+    const firebaseUser = userCredential.user;
+
+    // 2. Create the user document in Firestore with the new UID and specified role
+    const newUserForDb: User = {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email,
+      fullName: userData.fullName || '',
+      phone: userData.phone || '',
+      createdAt: new Date(),
+      role: userData.role, // Role comes from the admin form
+      // Set default availability status if the new user is an agent
+      ...(userData.role === 'agent' && { availabilityStatus: 'available' }),
+    };
+
+    // This existing function will handle writing to Firestore
+    await createUserDocument(newUserForDb);
+
+  } catch (error) {
+    // Re-throw the error so the UI can catch it and display a message
+    console.error("Error in createNewAuthUserAndFirestoreDoc:", error);
+    throw error;
+  } finally {
+    // 3. Clean up the temporary app instance
+    await deleteApp(tempApp);
+  }
+};
