@@ -52,6 +52,28 @@ const transformDocuments = <T extends { id: string }>(docSnaps: DocumentSnapshot
   return docSnaps.map(docSnap => transformDocument<T>(docSnap)).filter(doc => doc !== null) as T[];
 };
 
+/**
+ * Generates a custom human-readable ID.
+ * Example: CUS-GLOBAL-20240705-12345 or ORD-NYC-20240705-67890
+ * @param prefix 'CUS' for customer, 'ORD' for order.
+ * @param zone A region/zone identifier.
+ * @returns A formatted custom ID string.
+ */
+const generateCustomId = (prefix: 'CUS' | 'ORD', zone: string = 'GLOBAL'): string => {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
+  const day = date.getDate().toString().padStart(2, '0');
+  const dateStr = `${year}${month}${day}`;
+
+  // For a prototype, a random number is sufficient.
+  // In production, this would be a guaranteed-unique sequential number from a counter service.
+  const randomNum = Math.floor(Math.random() * 99999).toString().padStart(5, '0');
+  
+  return `${prefix}-${zone}-${dateStr}-${randomNum}`;
+};
+
+
 const sampleRestaurants: Restaurant[] = [
   {
     id: 'luigis-pizzeria',
@@ -385,14 +407,11 @@ export const agentUpdateOrderStatus = async (orderId: string, agentId: string, n
 export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
   if (!userId) return [];
   const ordersCol = collection(firestore, 'orders');
-  // This query fetches all orders for a user.
-  // Sorting is done on the client-side below to avoid needing a composite index.
   const qOrders = query(ordersCol, where('userId', '==', userId));
   const orderSnapshot = await getDocs(qOrders);
   
   const userOrders = transformDocuments<Order>(orderSnapshot.docs);
 
-  // Sort on the client-side
   return userOrders.sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
 };
 
@@ -409,17 +428,24 @@ export const getOrderById = async (orderId: string): Promise<Order | undefined> 
 };
 
 export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 'status' | 'updatedAt'>): Promise<Order> => {
-  const ordersCol = collection(firestore, 'orders');
   const now = Timestamp.fromDate(new Date());
+
+  // Generate the new custom ID for the order
+  const newOrderId = generateCustomId('ORD', 'NYC'); // Using 'NYC' as a placeholder zone
+
   const newOrderData = {
     ...orderData,
+    id: newOrderId, // Also store it inside the document for convenience
     orderDate: now,
     updatedAt: now,
     status: 'pending' as const,
     agentId: null,
     agentName: null,
   };
-  const docRef = await addDoc(ordersCol, newOrderData);
+  
+  // Use setDoc with the custom ID
+  const docRef = doc(firestore, 'orders', newOrderId);
+  await setDoc(docRef, newOrderData);
 
   const newOrderSnap = await getDoc(docRef);
   const createdOrder = transformDocument<Order>(newOrderSnap);
@@ -435,10 +461,13 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     throw new Error("User UID is required to create user document.");
   }
   const userDocRef = doc(firestore, 'users', userData.uid);
+  
+  // Generate a custom ID if one isn't provided (for new users)
+  const customId = userData.customId || generateCustomId('CUS', 'GLOBAL');
 
-  // Base data for all users
-  const dataToSave: Partial<User> & { uid: string; email: string | null; createdAt: Timestamp; role: UserRole } = {
+  const dataToSave: Partial<User> & { uid: string; email: string | null; createdAt: Timestamp; role: UserRole; customId: string; } = {
     uid: userData.uid,
+    customId: customId, // Add custom ID
     email: userData.email || null,
     displayName: userData.displayName || userData.fullName || "",
     fullName: userData.fullName || "",
@@ -447,18 +476,12 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     role: userData.role || 'customer',
   };
 
-  // Conditionally add availabilityStatus ONLY if the user is an agent
   if (userData.role === 'agent') {
     dataToSave.availabilityStatus = userData.availabilityStatus || 'available';
-  } else {
-    // Explicitly delete to handle cases where role might change from agent to customer
-    delete dataToSave.availabilityStatus;
   }
-
 
   console.log(`[DB] Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
   try {
-    // Using set with merge: true will create the doc if it doesn't exist, or update it if it does.
     await setDoc(userDocRef, dataToSave, { merge: true });
     console.log(`[DB] Successfully created/updated user document for UID: ${userData.uid}`);
   } catch (error: any) {

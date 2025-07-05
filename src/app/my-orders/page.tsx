@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -85,7 +86,7 @@ export default function MyOrdersPage() {
             <Card key={order.id} className="shadow-lg hover:shadow-xl transition-shadow">
               <CardHeader className="flex flex-row justify-between items-start">
                 <div>
-                  <CardTitle className="text-xl font-headline">Order #{order.id.substring(0,8)}</CardTitle>
+                  <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
                   <CardDescription>
                     From: {order.restaurantName} | Placed: {format(new Date(order.orderDate), "MMM d, yyyy")}
                   </CardDescription>

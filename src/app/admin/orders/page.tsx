@@ -131,7 +131,7 @@ export default function AdminOrdersPage() {
       await updateOrderStatus(orderId, newStatus);
       toast({
         title: "Order Status Updated",
-        description: `Order ${orderId.substring(0,8)} status changed to ${newStatus}.`,
+        description: `Order ${orderId} status changed to ${newStatus}.`,
         variant: "default",
       });
     } catch (error) {
@@ -161,7 +161,7 @@ export default function AdminOrdersPage() {
       await assignAgentToOrder(selectedOrderForAssignment.id, agent.uid, agent.fullName || agent.displayName || agent.email || "Unknown Agent");
       toast({
         title: "Agent Assigned",
-        description: `${agent.fullName || agent.email} has been assigned to order ${selectedOrderForAssignment.id.substring(0,8)}. The agent needs to accept the request.`,
+        description: `${agent.fullName || agent.email} has been assigned to order ${selectedOrderForAssignment.id}. The agent needs to accept the request.`,
         variant: "default",
       });
       setIsAssignAgentDialogOpen(false);
@@ -283,7 +283,7 @@ export default function AdminOrdersPage() {
                 <TableBody>
                   {filteredOrders.map((order) => (
                     <TableRow key={order.id}>
-                      <TableCell className="font-medium">{order.id.substring(0, 8)}...</TableCell>
+                      <TableCell className="font-mono text-xs">{order.id}</TableCell>
                       <TableCell>{order.userId.substring(0,10)}...</TableCell>
                       <TableCell>{order.restaurantName}</TableCell>
                       <TableCell>{format(new Date(order.orderDate), "PPp")}</TableCell>
@@ -346,7 +346,7 @@ export default function AdminOrdersPage() {
           <DialogHeader>
             <DialogTitle>Assign Delivery Agent</DialogTitle>
             <DialogDescription>
-              Select an available agent for order #{selectedOrderForAssignment?.id.substring(0,8)}.
+              Select an available agent for order #{selectedOrderForAssignment?.id}.
             </DialogDescription>
           </DialogHeader>
           {loadingAgents ? (
@@ -365,7 +365,7 @@ export default function AdminOrdersPage() {
                   onClick={() => handleAssignAgent(agent)}
                 >
                   <UserPlus className="mr-2 h-4 w-4" />
-                  {agent.fullName || agent.displayName || agent.email} (ID: {agent.uid.substring(0,6)})
+                  {agent.fullName || agent.displayName || agent.email} (ID: {agent.customId || agent.uid.substring(0,6)})
                 </Button>
               ))}
             </div>

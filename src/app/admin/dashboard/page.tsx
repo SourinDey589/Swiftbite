@@ -116,7 +116,8 @@ export default function AdminDashboardPage() {
         <CardContent className="pt-4">
           {user && (
             <div className="space-y-1 text-sm">
-              <p><strong>User ID:</strong> {user.uid}</p>
+              <p><strong>Readable ID:</strong> {user.customId || 'N/A'}</p>
+              <p><strong>Auth UID:</strong> {user.uid}</p>
               <p><strong>Email:</strong> {user.email}</p>
               <p><strong>Full Name:</strong> {user.fullName || 'Not set'}</p>
               <p><strong>Phone:</strong> {user.phone || 'Not set'}</p>

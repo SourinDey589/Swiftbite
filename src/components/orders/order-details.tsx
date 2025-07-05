@@ -42,7 +42,7 @@ export function OrderDetailsDisplay({ order }: OrderDetailsProps) {
       <div className="md:col-span-2">
         <Card className="shadow-lg">
           <CardHeader>
-            <CardTitle className="text-2xl font-headline">Order #{order.id.substring(0,8)}</CardTitle>
+            <CardTitle className="text-2xl font-headline">Order #{order.id}</CardTitle>
             <CardDescription>
               Placed on {format(new Date(order.orderDate), "MMMM d, yyyy 'at' h:mm a")} from <span className="font-semibold text-primary">{order.restaurantName}</span>
             </CardDescription>

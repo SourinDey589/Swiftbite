@@ -3,7 +3,8 @@ export type UserRole = 'customer' | 'admin' | 'agent';
 export type AgentAvailabilityStatus = 'available' | 'on_delivery' | 'offline';
 
 export interface User {
-  uid: string;
+  uid: string; // Firebase Auth UID, used as document ID
+  customId?: string; // New human-readable ID
   email: string | null;
   displayName?: string | null;
   fullName?: string;

@@ -171,7 +171,7 @@ export default function AgentDashboardPage() {
                 {requests.map(order => (
                   <Card key={order.id} className="shadow-lg hover:shadow-xl transition-shadow flex flex-col bg-accent/10 border-accent">
                     <CardHeader>
-                      <CardTitle className="text-xl font-headline">Order #{order.id.substring(0, 8)}</CardTitle>
+                      <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
                       <CardDescription>
                         From: <span className="font-semibold text-primary">{order.restaurantName}</span>
                       </CardDescription>
@@ -215,7 +215,7 @@ export default function AgentDashboardPage() {
                   <Card key={order.id} className="shadow-lg hover:shadow-xl transition-shadow flex flex-col">
                     <CardHeader className="flex flex-row justify-between items-start">
                       <div>
-                        <CardTitle className="text-xl font-headline">Order #{order.id.substring(0,8)}</CardTitle>
+                        <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
                         <CardDescription>
                           From: <span className="font-semibold text-primary">{order.restaurantName}</span>
                         </CardDescription>
