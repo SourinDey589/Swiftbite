@@ -362,9 +362,15 @@ export const agentRejectOrder = async (orderId: string, agentId: string): Promis
 export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
   if (!userId) return [];
   const ordersCol = collection(firestore, 'orders');
-  const qOrders = query(ordersCol, where('userId', '==', userId), orderBy('orderDate', 'desc'));
+  // This query fetches all orders for a user.
+  // Sorting is done on the client-side below to avoid needing a composite index.
+  const qOrders = query(ordersCol, where('userId', '==', userId));
   const orderSnapshot = await getDocs(qOrders);
-  return transformDocuments<Order>(orderSnapshot.docs);
+  
+  const userOrders = transformDocuments<Order>(orderSnapshot.docs);
+
+  // Sort on the client-side
+  return userOrders.sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
 };
 
 export const getOrdersByAgentId = async (agentId: string): Promise<Order[]> => {
@@ -376,14 +382,21 @@ export const getOrdersByAgentId = async (agentId: string): Promise<Order[]> => {
     'preparing',
     'out_for_delivery',
   ];
-  const qOrders = query(
-    ordersCol, 
-    where('agentId', '==', agentId), 
-    where('status', 'in', relevantStatuses),
-    orderBy('orderDate', 'desc')
-  );
+  // This query fetches all orders for an agent.
+  // The filtering and sorting is done on the client-side below.
+  // This avoids needing a composite index in Firestore, fixing the crash.
+  // The ideal solution is to create the index in Firebase and revert to the more efficient query.
+  const qOrders = query(ordersCol, where('agentId', '==', agentId));
+
   const orderSnapshot = await getDocs(qOrders);
-  return transformDocuments<Order>(orderSnapshot.docs);
+  const allAgentOrders = transformDocuments<Order>(orderSnapshot.docs);
+
+  // Filter and sort the orders in the application code
+  const filteredAndSortedOrders = allAgentOrders
+    .filter(order => relevantStatuses.includes(order.status))
+    .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+  
+  return filteredAndSortedOrders;
 };
 
 
@@ -437,13 +450,14 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     role: userData.role || 'customer',
   };
 
-  // Conditionally add availabilityStatus if the user is an agent
+  // Conditionally add availabilityStatus ONLY if the user is an agent
   if (userData.role === 'agent') {
     dataToSave.availabilityStatus = userData.availabilityStatus || 'available';
   }
 
   console.log(`[DB] Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
   try {
+    // Using set with merge: true will create the doc if it doesn't exist, or update it if it does.
     await setDoc(userDocRef, dataToSave, { merge: true });
     console.log(`[DB] Successfully created/updated user document for UID: ${userData.uid}`);
   } catch (error: any) {
