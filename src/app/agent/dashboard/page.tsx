@@ -2,10 +2,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { getOrdersByAgentId, agentAcceptOrder, agentRejectOrder, updateOrderStatus } from "@/data/db";
+import { agentAcceptOrder, agentRejectOrder, agentUpdateOrderStatus } from "@/data/db";
 import type { Order, OrderStatus } from "@/types";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { collection, onSnapshot, query, where, Timestamp } from "firebase/firestore";
+import { firestore } from "@/lib/firebase-config";
 
 export default function AgentDashboardPage() {
   const { user, isLoggedIn, loading: authLoading, isAgent } = useAuth();
@@ -27,21 +29,6 @@ export default function AgentDashboardPage() {
   const { toast } = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
-
-  const fetchAgentOrders = useCallback(async () => {
-    if (user && isAgent) {
-      setLoadingOrders(true);
-      try {
-        const agentOrders = await getOrdersByAgentId(user.uid);
-        setOrders(agentOrders);
-      } catch (error) {
-        console.error("Failed to fetch agent orders:", error);
-        toast({ title: "Failed to load orders", description: String(error), variant: "destructive" });
-      } finally {
-        setLoadingOrders(false);
-      }
-    }
-  }, [user, isAgent, toast]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -54,12 +41,49 @@ export default function AgentDashboardPage() {
   }, [authLoading, isLoggedIn, isAgent, router]);
 
   useEffect(() => {
-    fetchAgentOrders();
-  }, [fetchAgentOrders]);
+    if (user && isAgent) {
+      setLoadingOrders(true);
+      const ordersCol = collection(firestore, "orders");
+      const q = query(ordersCol, where("agentId", "==", user.uid));
+
+      const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          const fetchedOrders = snapshot.docs.map((doc) => {
+            const data = doc.data();
+            const orderDate = data.orderDate instanceof Timestamp ? data.orderDate.toDate() : new Date(data.orderDate);
+            const updatedAt = data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : (data.updatedAt ? new Date(data.updatedAt) : undefined);
+            
+            return {
+              ...data,
+              id: doc.id,
+              orderDate,
+              updatedAt,
+            } as Order;
+          }).sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+
+          setOrders(fetchedOrders);
+          setLoadingOrders(false);
+        },
+        (error) => {
+          console.error("Error fetching real-time agent orders:", error);
+          toast({ title: "Failed to load orders", description: String(error), variant: "destructive" });
+          setLoadingOrders(false);
+        }
+      );
+
+      // Cleanup subscription on unmount
+      return () => unsubscribe();
+    }
+  }, [user, isAgent, toast]);
 
   const { requests, activeDeliveries } = useMemo(() => {
     const requests = orders.filter(o => o.status === 'pending_agent_acceptance');
-    const activeDeliveries = orders.filter(o => o.status !== 'pending_agent_acceptance');
+    const activeDeliveries = orders.filter(o => 
+      o.status !== 'pending_agent_acceptance' && 
+      o.status !== 'delivered' && 
+      o.status !== 'cancelled'
+    );
     return { requests, activeDeliveries };
   }, [orders]);
 
@@ -68,7 +92,6 @@ export default function AgentDashboardPage() {
     try {
       await agentAcceptOrder(orderId, user.uid);
       toast({ title: "Order Accepted!", description: "The delivery has been added to your active deliveries.", variant: "default" });
-      fetchAgentOrders(); // Refresh orders
     } catch (error) {
       toast({ title: "Failed to accept order", description: String(error), variant: "destructive" });
     }
@@ -79,21 +102,20 @@ export default function AgentDashboardPage() {
     try {
       await agentRejectOrder(orderId, user.uid);
       toast({ title: "Order Rejected", description: "The order has been returned to the assignment pool.", variant: "default" });
-      fetchAgentOrders(); // Refresh orders
     } catch (error) {
       toast({ title: "Failed to reject order", description: String(error), variant: "destructive" });
     }
   };
 
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
+    if (!user) return;
     try {
-      await updateOrderStatus(orderId, newStatus);
+      await agentUpdateOrderStatus(orderId, user.uid, newStatus);
       toast({
         title: "Order Status Updated",
         description: `Order status changed to ${newStatus.replace(/_/g, " ")}.`,
         variant: "default",
       });
-      fetchAgentOrders();
     } catch (error) {
       console.error("Failed to update order status:", error);
       toast({ title: "Status Update Failed", description: String(error), variant: "destructive" });

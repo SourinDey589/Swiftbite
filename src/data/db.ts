@@ -359,6 +359,29 @@ export const agentRejectOrder = async (orderId: string, agentId: string): Promis
   }
 };
 
+export const agentUpdateOrderStatus = async (orderId: string, agentId: string, newStatus: OrderStatus): Promise<void> => {
+  if (!firestore) throw new Error('Firestore not initialized');
+  console.log(`[DB] Agent ${agentId} updating order ${orderId} to status ${newStatus}`);
+  try {
+    const batch = writeBatch(firestore);
+
+    const orderDocRef = doc(firestore, 'orders', orderId);
+    batch.update(orderDocRef, { status: newStatus, updatedAt: Timestamp.now() });
+
+    // If the order is delivered, the agent becomes available again
+    if (newStatus === 'delivered') {
+      const agentDocRef = doc(firestore, 'users', agentId);
+      batch.update(agentDocRef, { availabilityStatus: 'available' });
+    }
+
+    await batch.commit();
+    console.log(`[DB] Agent ${agentId} successfully updated order ${orderId}`);
+  } catch (error: any) {
+    console.error(`[DB] Error updating order ${orderId} by agent ${agentId}:`, error);
+    throw error;
+  }
+};
+
 export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
   if (!userId) return [];
   const ordersCol = collection(firestore, 'orders');
@@ -371,32 +394,6 @@ export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
 
   // Sort on the client-side
   return userOrders.sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
-};
-
-export const getOrdersByAgentId = async (agentId: string): Promise<Order[]> => {
-  if (!agentId) return [];
-  const ordersCol = collection(firestore, 'orders');
-  const relevantStatuses: OrderStatus[] = [
-    'pending_agent_acceptance',
-    'confirmed',
-    'preparing',
-    'out_for_delivery',
-  ];
-  // This query fetches all orders for an agent.
-  // The filtering and sorting is done on the client-side below.
-  // This avoids needing a composite index in Firestore, fixing the crash.
-  // The ideal solution is to create the index in Firebase and revert to the more efficient query.
-  const qOrders = query(ordersCol, where('agentId', '==', agentId));
-
-  const orderSnapshot = await getDocs(qOrders);
-  const allAgentOrders = transformDocuments<Order>(orderSnapshot.docs);
-
-  // Filter and sort the orders in the application code
-  const filteredAndSortedOrders = allAgentOrders
-    .filter(order => relevantStatuses.includes(order.status))
-    .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
-  
-  return filteredAndSortedOrders;
 };
 
 
@@ -453,7 +450,11 @@ export const createUserDocument = async (userData: User): Promise<void> => {
   // Conditionally add availabilityStatus ONLY if the user is an agent
   if (userData.role === 'agent') {
     dataToSave.availabilityStatus = userData.availabilityStatus || 'available';
+  } else {
+    // Explicitly delete to handle cases where role might change from agent to customer
+    delete dataToSave.availabilityStatus;
   }
+
 
   console.log(`[DB] Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
   try {
