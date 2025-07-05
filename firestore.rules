@@ -3,100 +3,103 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper functions to make rules more readable
+
+    // Helper Functions for reusability
     function isAuthenticated() {
       return request.auth != null;
     }
-    
+
     function isOwner(userId) {
-      return request.auth.uid == userId;
+      return isAuthenticated() && request.auth.uid == userId;
     }
 
-    function getUserData(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data;
-    }
-    
     function getUserRole(userId) {
-      return getUserData(userId).role;
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
-    
-    function isAdmin(userId) {
-      return getUserRole(userId) == 'admin';
+
+    function isAdmin() {
+      return isAuthenticated() && getUserRole(request.auth.uid) == 'admin';
     }
-    
-    function isAgent(userId) {
-      return getUserRole(userId) == 'agent';
+
+    function isAgent() {
+      return isAuthenticated() && getUserRole(request.auth.uid) == 'agent';
     }
 
     // Rules for the 'users' collection
     match /users/{userId} {
-      // Create: Allow any authenticated user to create their own profile during signup.
-      // Admins can also create new users.
-      allow create: if isAuthenticated() && (isOwner(userId) || isAdmin(request.auth.uid));
+      // Create: Allow users to create their own profile on signup. Must be 'customer' role.
+      allow create: if isOwner(userId) && request.resource.data.role == 'customer';
       
-      // Get: Admins can read any user profile. Users can read their own profile.
-      allow get: if isAuthenticated() && (isOwner(userId) || isAdmin(request.auth.uid));
+      // Admin Create: Allow an admin to create any user with any role.
+      allow create: if isAdmin();
+
+      // Get: Users can read their own profile. Admins can read any profile.
+      allow get: if isOwner(userId) || isAdmin();
       
-      // List: Only admins can list all users.
-      allow list: if isAuthenticated() && isAdmin(request.auth.uid);
-      
-      // Update:
-      // - Admins can update any field on any user document.
-      // - Users can update their own non-critical info. Agents can additionally update their availability status.
-      allow update: if isAuthenticated() && 
-        (
-          isAdmin(request.auth.uid) ||
-          (isOwner(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'phone', 'displayName', 'availabilityStatus']))
-        );
-        
-      // Delete: Only admins can delete users.
-      allow delete: if isAuthenticated() && isAdmin(request.auth.uid);
-    }
-    
-    // Rules for the 'restaurants' collection
-    match /restaurants/{restaurantId} {
-      // Read: Anyone can view restaurants and their menus.
-      allow read: if true;
-      
-      // Write (Create, Update, Delete): Only admins can manage restaurant data.
-      allow write: if isAuthenticated() && isAdmin(request.auth.uid);
-    }
-    
-    // Rules for the 'orders' collection
-    match /orders/{orderId} {
-      // Get: Users can read their own orders. Admins can read any order. Agents can read orders assigned to them.
-      allow get: if isAuthenticated() && 
-        (isOwner(resource.data.userId) || isAdmin(request.auth.uid) || (isAgent(request.auth.uid) && resource.data.agentId == request.auth.uid));
-      
-      // List: Only admins can list all orders (for their dashboard).
-      allow list: if isAuthenticated() && isAdmin(request.auth.uid);
-      
-      // Create: An authenticated user can create an order for themselves.
-      // The order must start in 'pending' status.
-      allow create: if isAuthenticated() && 
-        isOwner(request.resource.data.userId) &&
-        request.resource.data.status == 'pending' &&
-        request.resource.data.agentId == null;
-        
-      // Update:
+      // List: Only Admins can list all users.
+      allow list: if isAdmin();
+
+      // Update: Admins can update roles/status. Users can update their own info.
       allow update: if isAuthenticated() && (
-        // Admins have full update access.
-        isAdmin(request.auth.uid) ||
-        
-        // Agent specific workflows
-        (isAgent(request.auth.uid) && resource.data.agentId == request.auth.uid && (
-            // Agent accepts an order
-            (resource.data.status == 'pending_agent_acceptance' && request.resource.data.status == 'confirmed' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
-            // Agent rejects an order (by clearing their assignment and resetting status)
-            (resource.data.status == 'pending_agent_acceptance' && request.resource.data.status == 'pending' && request.resource.data.agentId == null && request.resource.data.agentName == null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'agentId', 'agentName'])) ||
-            // Agent updates status during an active delivery
-            (request.resource.data.status == 'out_for_delivery' || request.resource.data.status == 'delivered') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-        ))
+        (isOwner(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'phone', 'displayName', 'availabilityStatus'])) ||
+        (isAdmin()) // Admins can update any field
       );
       
+      // Delete: Only admins can delete users.
+      allow delete: if isAdmin();
+    }
+
+    // Rules for the 'restaurants' collection
+    match /restaurants/{restaurantId} {
+      // Read: Anyone can browse restaurants and menus.
+      allow read: if true;
+      
+      // Write: Only admins can create, update, or delete restaurants.
+      allow write: if isAdmin();
+    }
+
+    // Rules for the 'orders' collection
+    match /orders/{orderId} {
+      // Create: A user can create their own order. It must start as 'pending' with no agent.
+      allow create: if isOwner(request.resource.data.userId) &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.agentId == null &&
+        request.resource.data.agentName == null;
+
+      // Read: Users can read their own orders. Admins can read all. Agents can read assigned orders.
+      // This single read rule covers both get() and list() (queries).
+      allow read: if isAuthenticated() && (
+        isOwner(resource.data.userId) ||
+        isAdmin() ||
+        (isAgent() && resource.data.agentId == request.auth.uid)
+      );
+
+      // Update: Admins can update. Agents can update under specific conditions.
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        ( // Agent Workflow
+          isAgent() && resource.data.agentId == request.auth.uid &&
+          (
+            // Agent accepts an order
+            ( resource.data.status == 'pending_agent_acceptance' &&
+              request.resource.data.status == 'confirmed' &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+            ) ||
+            // Agent rejects an order
+            ( resource.data.status == 'pending_agent_acceptance' &&
+              request.resource.data.status == 'pending' && request.resource.data.agentId == null && request.resource.data.agentName == null &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'agentId', 'agentName', 'updatedAt'])
+            ) ||
+            // Agent updates an active delivery
+            ( (resource.data.status == 'confirmed' || resource.data.status == 'preparing' || resource.data.status == 'out_for_delivery') &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
+          )
+        )
+      );
+
       // Delete: Only admins can delete orders.
-      allow delete: if isAuthenticated() && isAdmin(request.auth.uid);
+      allow delete: if isAdmin();
     }
   }
 }
