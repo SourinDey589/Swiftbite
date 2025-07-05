@@ -3,83 +3,78 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper Functions
-    function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    function isAgent(userId) {
-      // Use exists() to prevent errors if the user doc doesn't exist yet
-      return exists(/databases/$(database)/documents/users/$(userId)) &&
-             get(/databases/$(database)/documents/users/$(userId)).data.role == 'agent';
-    }
     
-    function isSignedIn() {
+    //=========== Helper Functions ===========//
+
+    function isAuthenticated() {
       return request.auth != null;
     }
     
-    // --- USERS ---
+    function hasRole(role) {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    //=========== Collection Rules ===========//
+
+    // USERS Collection
     match /users/{userId} {
-      allow create: if isSignedIn() || isAdmin();
-      allow list: if isAdmin();
-      allow get: if isAdmin() || request.auth.uid == userId;
-
-      // Admins can update any user profile.
-      // A user can update their own profile as long as they don't change their role.
-      // This is the key fix for the "delivered" issue.
-      allow update: if isAdmin() || (request.auth.uid == userId && request.resource.data.role == resource.data.role);
-
-      allow delete: if isAdmin();
+      // Anyone authenticated can create their own user document during signup
+      allow create: if isAuthenticated();
+      
+      // Users can read their own data. Admins can read anyone's data.
+      allow read: if isOwner(userId) || hasRole('admin');
+      
+      // Admins can update anyone.
+      // Users can update their own profile, but cannot change their role.
+      // This allows an agent (via a transaction) to update their own availability, earnings, etc.
+      allow update: if hasRole('admin') || 
+                     (isOwner(userId) && request.resource.data.role == resource.data.role);
+      
+      // Disallow user deletion for now to maintain data integrity.
+      allow delete: if false;
     }
     
-    // --- RESTAURANTS ---
+    // RESTAURANTS Collection
     match /restaurants/{restaurantId} {
-      allow read: if true;
-      allow write: if isAdmin();
+      // Anyone authenticated can view restaurants and menus
+      allow read: if isAuthenticated();
+      
+      // Only admins can create, update, or delete restaurants
+      allow create, update, delete: if hasRole('admin');
     }
     
-    // --- ORDERS ---
+    // ORDERS Collection
     match /orders/{orderId} {
-      allow create: if request.auth.uid == request.resource.data.userId;
-      allow list: if isAdmin() || isAgent(request.auth.uid);
-      allow get: if isAdmin() || 
-                   request.auth.uid == resource.data.userId || 
-                   (resource.data.agentId != null && request.auth.uid == resource.data.agentId);
+      // Authenticated customers can create orders
+      allow create: if hasRole('customer');
+      
+      // Customers can read their own orders.
+      // Agents can read orders they are assigned to.
+      // Admins can read any order.
+      allow read: if hasRole('admin') || 
+                   (hasRole('customer') && resource.data.userId == request.auth.uid) || 
+                   (hasRole('agent') && resource.data.agentId == request.auth.uid);
+                   
+      // Admins and Agents need to be able to query the orders list
+      allow list: if hasRole('admin') || hasRole('agent');
 
       // Admins can update any order.
-      // The assigned agent can update the order based on valid state transitions.
-      allow update: if isAdmin() || 
-                      (request.auth.uid == resource.data.agentId && isAgentUpdatingOrder(request, resource.data));
-                      
-      allow delete: if false;
-
-      // Helper function to define valid state transitions for an order update by an agent.
-      // This is the key fix for the "decline" issue.
-      function isAgentUpdatingOrder(req, existingData) {
-        let incomingData = req.resource.data;
-        
-        // Case 1: Agent ACCEPTS the order
-        if (existingData.status == 'pending_agent_acceptance' && incomingData.status == 'confirmed') {
-          return true;
-        }
-
-        // Case 2: Agent REJECTS the order (returns it to the pool)
-        if (existingData.status == 'pending_agent_acceptance' && 
-            incomingData.status == 'pending' && 
-            incomingData.agentId == null && 
-            incomingData.agentName == null) {
-          return true;
-        }
-
-        // Case 3: Agent updates status during an ACTIVE delivery
-        if ((existingData.status == 'confirmed' || existingData.status == 'preparing' || existingData.status == 'out_for_delivery') && 
-            (incomingData.status == 'out_for_delivery' || incomingData.status == 'delivered')) {
-          return true;
-        }
-
-        return false;
-      }
+      // Agents can update orders assigned to them, but cannot change critical order details.
+      // This rule covers accepting, rejecting, and marking an order as delivered.
+      allow update: if hasRole('admin') || 
+                     (
+                       hasRole('agent') &&
+                       resource.data.agentId == request.auth.uid &&
+                       // Protect critical fields from being changed by the agent
+                       request.resource.data.userId == resource.data.userId &&
+                       request.resource.data.items == resource.data.items &&
+                       request.resource.data.totalAmount == resource.data.totalAmount &&
+                       request.resource.data.restaurantId == resource.data.restaurantId
+                     );
     }
   }
 }
