@@ -12,95 +12,51 @@ service cloud.firestore {
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
+    
+    function getUserData(userId) {
+        return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
 
-    function getUserRole() {
-      // Check if the user document exists before trying to access .data
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    function getUserRole(userId) {
+      return getUserData(userId).role;
     }
 
     function isAdmin() {
-      return isAuthenticated() && getUserRole() == 'admin';
-    }
-    
-    function isAgent() {
-      return isAuthenticated() && getUserRole() == 'agent';
+      return isAuthenticated() && getUserRole(request.auth.uid) == 'admin';
     }
 
-    // User Profiles
+    function isAgent() {
+      return isAuthenticated() && getUserRole(request.auth.uid) == 'agent';
+    }
+
+    // Collection: users
     match /users/{userId} {
-      allow create: if (isAuthenticated() && isOwner(userId) && request.resource.data.role == 'customer') || isAdmin();
-      allow get: if isAuthenticated() && (isOwner(userId) || isAdmin());
+      allow get: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
-      
-      // Admins can update any user. 
-      // Users can update their own non-critical info.
-      // Agents can update their own availabilityStatus.
-      allow update: if isAuthenticated() && (
-        isAdmin() ||
-        (isOwner(userId) && (
-          // Regular users can update these fields
-          request.resource.data.keys().hasOnly(['fullName', 'phone', 'displayName']) ||
-          // Agents can ALSO update their own availability status
-          (isAgent() && request.resource.data.keys().hasOnly(['availabilityStatus']))
-        ))
-      );
-      
+      allow create: if (isAuthenticated() && isOwner(userId) && request.resource.data.role == 'customer') || isAdmin();
+      // FIX: Allow agents to update their own availabilityStatus.
+      allow update: if isAdmin() || 
+                       (isOwner(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'phone', 'displayName'])) ||
+                       (isOwner(userId) && isAgent() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availabilityStatus']));
       allow delete: if isAdmin();
     }
 
-    // Restaurants
+    // Collection: restaurants
     match /restaurants/{restaurantId} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    // Orders
+    // Collection: orders
     match /orders/{orderId} {
-      allow create: if isAuthenticated() 
-        && isOwner(request.resource.data.userId)
-        && request.resource.data.status == 'pending'
-        && request.resource.data.agentId == null;
-
-      allow get: if isAuthenticated() && (
-        isOwner(resource.data.userId) || 
-        isAdmin() ||
-        (isAgent() && resource.data.agentId == request.auth.uid)
-      );
-        
+      allow get: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin() || (isAgent() && resource.data.agentId == request.auth.uid));
       allow list: if isAdmin() || isAgent();
-
-      // Granular update rules for different roles
-      allow update: if isAuthenticated() && (
-        isAdmin() || // Admins can update anything
-        (
-          isAgent() && isOwner(resource.data.agentId) && ( // Rule applies only to assigned agent
-            // Case 1: Agent accepts an order
-            (
-              resource.data.status == 'pending_agent_acceptance' &&
-              request.resource.data.status == 'confirmed' &&
-              request.resource.data.keys().hasAll(['status', 'updatedAt']) &&
-              request.resource.data.keys().size() == 2
-            ) ||
-            // Case 2: Agent rejects an order
-            (
-              resource.data.status == 'pending_agent_acceptance' &&
-              request.resource.data.status == 'pending' &&
-              request.resource.data.agentId == null &&
-              request.resource.data.agentName == null &&
-              request.resource.data.keys().hasAll(['status', 'updatedAt', 'agentId', 'agentName']) &&
-              request.resource.data.keys().size() == 4
-            ) ||
-            // Case 3: Agent updates status during delivery
-            (
-              (resource.data.status == 'confirmed' || resource.data.status == 'preparing' || resource.data.status == 'out_for_delivery') &&
-              (request.resource.data.status == 'out_for_delivery' || request.resource.data.status == 'delivered') &&
-              request.resource.data.keys().hasAll(['status', 'updatedAt']) &&
-              request.resource.data.keys().size() == 2
-            )
-          )
-        )
-      );
-      
+      allow create: if isAuthenticated() && 
+                       isOwner(request.resource.data.userId) &&
+                       request.resource.data.status == 'pending' &&
+                       request.resource.data.agentId == null;
+      allow update: if isAdmin() ||
+                       (isAgent() && resource.data.agentId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']));
       allow delete: if isAdmin();
     }
   }
