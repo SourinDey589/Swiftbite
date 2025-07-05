@@ -21,8 +21,13 @@ export default function LoginPage() {
       await signInWithEmailAndPassword(auth, values.email, values.password);
       router.push("/"); // Redirect to home or dashboard after login
     } catch (e: any) {
-      setError(e.message || "Failed to log in. Please check your credentials.");
       console.error("Login error:", e);
+      // Provide more user-friendly error messages based on the error code
+      if (e.code === 'auth/invalid-credential') {
+        setError("Invalid email or password. Please check your credentials and try again.");
+      } else {
+        setError("An unexpected error occurred during login. Please try again later.");
+      }
     } finally {
       setLoading(false);
     }

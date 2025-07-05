@@ -42,7 +42,6 @@ export default function SignupPage() {
         phone: values.phone || "",     // From form
         createdAt: new Date(),
         role: 'customer', // Default new users are customers
-        // availabilityStatus is not set here, will be handled by createUserDocument
       };
 
       try {
@@ -65,14 +64,19 @@ export default function SignupPage() {
       router.push("/");
     } catch (e: any) {
       console.error("Detailed Signup Error Object (Auth Failure):", e);
-      const errorCode = e.code || "UNKNOWN_AUTH_CODE";
-      const errorMessage = e.message || "An unexpected error occurred during sign up.";
-      console.error("Signup Auth Error Code:", errorCode);
-      console.error("Signup Auth Error Message:", errorMessage);
-      setError(`Signup Failed: ${errorMessage}`);
+      let userFriendlyError = "An unexpected error occurred during sign up.";
+      if (e.code === 'auth/email-already-in-use') {
+        userFriendlyError = "This email address is already registered. Please log in or use a different email.";
+      } else if (e.code === 'auth/weak-password') {
+        userFriendlyError = "The password is too weak. It must be at least 6 characters long.";
+      } else if (e.code === 'auth/invalid-email') {
+        userFriendlyError = "The email address is not valid. Please enter a valid email.";
+      }
+
+      setError(userFriendlyError);
       toast({
         title: "Signup Failed",
-        description: errorMessage,
+        description: userFriendlyError,
         variant: "destructive",
       });
     } finally {
