@@ -3,26 +3,92 @@
 
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { Loader2, ShieldAlert, LayoutDashboard, Users, Store, ClipboardList, UserCog } from "lucide-react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
+import { Loader2, ShieldAlert, LayoutDashboard, Users, Store, ClipboardList, UserCog, DollarSign, LineChart } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import Link from "next/link";
+import { getAllOrdersForAdmin, getAllUsers, getRestaurants } from "@/data/db";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
+
+interface MonthlySales {
+  name: string;
+  total: number;
+}
 
 export default function AdminDashboardPage() {
-  const { user, isLoggedIn, loading, isAdmin } = useAuth(); // use isAdmin from context
+  const { user, isLoggedIn, loading, isAdmin } = useAuth();
   const router = useRouter();
+
+  const [stats, setStats] = useState({
+    totalRevenue: 0,
+    totalUsers: 0,
+    totalRestaurants: 0,
+    monthlySales: [] as MonthlySales[],
+  });
+  const [loadingStats, setLoadingStats] = useState(true);
 
   useEffect(() => {
     if (!loading) {
       if (!isLoggedIn) {
         router.replace("/login?redirect=/admin/dashboard");
-      } else if (!isAdmin) { // check derived isAdmin
-        router.replace("/"); 
+      } else if (!isAdmin) {
+        router.replace("/");
       }
     }
   }, [user, isLoggedIn, loading, router, isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin) {
+      const fetchDashboardData = async () => {
+        setLoadingStats(true);
+        try {
+          const [orders, users, restaurants] = await Promise.all([
+            getAllOrdersForAdmin(),
+            getAllUsers(),
+            getRestaurants(),
+          ]);
+
+          const totalRevenue = orders.reduce((acc, order) => acc + order.totalAmount, 0);
+
+          const salesByMonth: { [key: number]: { name: string; total: number } } = {};
+          const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+          
+          orders.forEach(order => {
+            const monthIndex = new Date(order.orderDate).getMonth();
+            const monthName = monthNames[monthIndex];
+            if (!salesByMonth[monthIndex]) {
+              salesByMonth[monthIndex] = { name: monthName, total: 0 };
+            }
+            salesByMonth[monthIndex].total += order.totalAmount;
+          });
+          
+          const sortedMonthlySales = Object.values(salesByMonth).sort((a,b) => monthNames.indexOf(a.name) - monthNames.indexOf(b.name));
+
+          setStats({
+            totalRevenue,
+            totalUsers: users.length,
+            totalRestaurants: restaurants.length,
+            monthlySales: sortedMonthlySales,
+          });
+
+        } catch (error) {
+          console.error("Failed to fetch dashboard data:", error);
+          // You could add a toast here for the user
+        } finally {
+          setLoadingStats(false);
+        }
+      };
+
+      fetchDashboardData();
+    }
+  }, [isAdmin]);
 
   if (loading) {
     return (
@@ -33,7 +99,7 @@ export default function AdminDashboardPage() {
     );
   }
 
-  if (!isLoggedIn || !isAdmin) { // check derived isAdmin
+  if (!isLoggedIn || !isAdmin) {
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12 text-center">
         <ShieldAlert className="h-16 w-16 text-destructive mb-4" />
@@ -48,13 +114,81 @@ export default function AdminDashboardPage() {
     <div className="container py-8">
       <header className="mb-10 text-center">
         <h1 className="text-4xl font-bold font-headline text-primary flex items-center justify-center gap-3">
-            <LayoutDashboard className="h-10 w-10" /> Admin Dashboard
+          <LayoutDashboard className="h-10 w-10" /> Admin Dashboard
         </h1>
         <p className="text-lg text-muted-foreground mt-2">Welcome, {user?.fullName || user?.email}!</p>
       </header>
+      
+      {loadingStats ? (
+        <div className="flex justify-center items-center py-10">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      ) : (
+        <>
+          {/* Stats Cards Section */}
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mb-8">
+            <Card className="shadow-lg">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+                <DollarSign className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">${stats.totalRevenue.toFixed(2)}</div>
+                <p className="text-xs text-muted-foreground">From all completed orders</p>
+              </CardContent>
+            </Card>
+            <Card className="shadow-lg">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+                <Users className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stats.totalUsers}</div>
+                <p className="text-xs text-muted-foreground">All registered users</p>
+              </CardContent>
+            </Card>
+            <Card className="shadow-lg">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Active Restaurants</CardTitle>
+                <Store className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stats.totalRestaurants}</div>
+                <p className="text-xs text-muted-foreground">Total registered restaurants</p>
+              </CardContent>
+            </Card>
+          </div>
 
+          {/* Revenue Chart Section */}
+          <Card className="col-span-1 lg:col-span-3 mb-8 shadow-lg">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><LineChart className="h-6 w-6" /> Revenue Overview</CardTitle>
+              <CardDescription>Total revenue generated per month this year.</CardDescription>
+            </CardHeader>
+            <CardContent className="pl-2">
+              <ChartContainer config={{}} className="h-[250px] w-full">
+                <ResponsiveContainer>
+                  <BarChart data={stats.monthlySales}>
+                    <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `$${value}`} />
+                    <ChartTooltip
+                      cursor={false}
+                      content={<ChartTooltipContent indicator="dot" />}
+                    />
+                    <Bar dataKey="total" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+        </>
+      )}
+
+
+      <Separator className="my-8" />
+
+      {/* Management Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-        {/* User Management Card */}
         <Card className="shadow-lg hover:shadow-xl transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-lg font-medium font-headline">User Management</CardTitle>
@@ -71,7 +205,6 @@ export default function AdminDashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Restaurant Management Card */}
         <Card className="shadow-lg hover:shadow-xl transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-lg font-medium font-headline">Restaurant Management</CardTitle>
@@ -88,7 +221,6 @@ export default function AdminDashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Order Overview Card */}
         <Card className="shadow-lg hover:shadow-xl transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-lg font-medium font-headline">Order Management</CardTitle>
