@@ -48,8 +48,8 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues }: Restau
       address: defaultValues?.address || "",
       imageUrl: defaultValues?.imageUrl || "",
       'data-ai-hint': defaultValues?.['data-ai-hint'] || "",
-      latitude: defaultValues?.latitude || undefined,
-      longitude: defaultValues?.longitude || undefined,
+      latitude: defaultValues?.latitude || '',
+      longitude: defaultValues?.longitude || '',
       ownerId: defaultValues?.ownerId || "",
     },
   });

@@ -53,7 +53,7 @@ export function MenuItemForm({ onSubmit, isSubmitting, defaultValues, onClose, m
     defaultValues: {
       name: defaultValues?.name || "",
       description: defaultValues?.description || "",
-      price: defaultValues?.price || undefined, // Use undefined for number to avoid 0 prefill issue
+      price: defaultValues?.price ?? '',
       category: defaultValues?.category || "",
       imageUrl: defaultValues?.imageUrl || "",
       'data-ai-hint': defaultValues?.['data-ai-hint'] || "",
@@ -66,7 +66,7 @@ export function MenuItemForm({ onSubmit, isSubmitting, defaultValues, onClose, m
       form.reset({
         name: defaultValues.name || "",
         description: defaultValues.description || "",
-        price: defaultValues.price || undefined,
+        price: defaultValues.price ?? '',
         category: defaultValues.category || "",
         imageUrl: defaultValues.imageUrl || "",
         'data-ai-hint': defaultValues['data-ai-hint'] || "",
