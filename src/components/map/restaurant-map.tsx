@@ -33,12 +33,12 @@ export function RestaurantMap({ latitude, longitude, restaurantName }: Restauran
     return defaultCenter; // Fallback center if no coordinates
   }, [latitude, longitude]);
 
-  if (!apiKey) {
+  if (!apiKey || apiKey === "YOUR_GOOGLE_MAPS_API_KEY_HERE") {
     return (
       <div className="flex flex-col items-center justify-center h-[400px] bg-muted/50 rounded-lg p-4 text-center border border-dashed border-destructive">
-        <p className="text-destructive font-semibold">Google Maps API Key Missing</p>
+        <p className="text-destructive font-semibold">Google Maps Configuration Error</p>
         <p className="text-sm text-muted-foreground mt-1">
-          Please add your `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` to the `.env` file.
+          Please add a valid `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` to the `.env` file and ensure billing is enabled for the Google Cloud project.
         </p>
       </div>
     );
