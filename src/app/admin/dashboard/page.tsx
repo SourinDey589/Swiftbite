@@ -33,6 +33,15 @@ export default function AdminDashboardPage() {
     monthlySales: [] as MonthlySales[],
   });
   const [loadingStats, setLoadingStats] = useState(true);
+  const [formattedCreationDate, setFormattedCreationDate] = useState<string | null>(null);
+
+  useEffect(() => {
+    // This will only run on the client, after hydration, preventing a mismatch.
+    if (user?.createdAt) {
+      setFormattedCreationDate(new Date(user.createdAt).toLocaleString());
+    }
+  }, [user?.createdAt]);
+
 
   useEffect(() => {
     if (!loading) {
@@ -254,7 +263,7 @@ export default function AdminDashboardPage() {
               <p><strong>Full Name:</strong> {user.fullName || 'Not set'}</p>
               <p><strong>Phone:</strong> {user.phone || 'Not set'}</p>
               <p><strong>Role:</strong> <span className="font-semibold text-green-600 capitalize">{user.role}</span></p>
-              <p><strong>Profile Created:</strong> {user.createdAt ? new Date(user.createdAt).toLocaleString() : 'Not set'}</p>
+              <p><strong>Profile Created:</strong> {formattedCreationDate || 'Loading...'}</p>
             </div>
           )}
         </CardContent>
