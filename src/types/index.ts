@@ -30,7 +30,13 @@ export interface MenuItem {
   imageUrl: string;
   category: string;
   restaurantId: string;
- 'data-ai-hint'?: string;
+  'data-ai-hint'?: string;
+  
+  // New detailed fields
+  isVegetarian: boolean;
+  rating: number; // e.g., 4.5
+  portionSize: string; // e.g., "Serves 1" or "250g"
+  flavorProfile: string; // e.g., "Spicy", "Sweet", "Savory"
 }
 
 export interface Restaurant {

@@ -98,9 +98,9 @@ const sampleRestaurants: Omit<Restaurant, 'id'>[] = [
     verificationStatus: 'approved',
     isActive: true,
     menu: [
-      { id: 'lp-margherita', name: 'Margherita Pizza', description: 'Classic delight with fresh mozzarella and basil.', price: 12.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'margherita pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria' },
-      { id: 'lp-pepperoni', name: 'Pepperoni Pizza', description: 'Generously topped with spicy pepperoni.', price: 14.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pepperoni pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria' },
-      { id: 'lp-salad', name: 'Caesar Salad', description: 'Crisp romaine, parmesan, and croutons.', price: 8.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'caesar salad', category: 'Salads', restaurantId: 'luigis-pizzeria' },
+      { id: 'lp-margherita', name: 'Margherita Pizza', description: 'Classic delight with fresh mozzarella, tangy tomato sauce, and aromatic basil, all on a crispy, golden-brown crust.', price: 12.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'margherita pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria', isVegetarian: true, rating: 4.8, portionSize: '12-inch', flavorProfile: 'Cheesy & Herbaceous' },
+      { id: 'lp-pepperoni', name: 'Pepperoni Pizza', description: 'A timeless favorite featuring a generous layer of spicy pepperoni over melted mozzarella and a rich tomato base.', price: 14.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pepperoni pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria', isVegetarian: false, rating: 4.7, portionSize: '12-inch', flavorProfile: 'Spicy & Savory' },
+      { id: 'lp-salad', name: 'Caesar Salad', description: 'Crisp romaine lettuce tossed with our signature Caesar dressing, crunchy croutons, and freshly grated Parmesan cheese.', price: 8.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'caesar salad', category: 'Salads', restaurantId: 'luigis-pizzeria', isVegetarian: true, rating: 4.4, portionSize: 'Serves 1', flavorProfile: 'Creamy & Tangy' },
     ],
   },
   {
@@ -122,9 +122,9 @@ const sampleRestaurants: Omit<Restaurant, 'id'>[] = [
     verificationStatus: 'approved',
     isActive: true,
     menu: [
-      { id: 'bsf-padthai', name: 'Pad Thai', description: 'Stir-fried rice noodles with shrimp, tofu, and peanuts.', price: 13.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pad thai', category: 'Noodles', restaurantId: 'bangkok-street-food' },
-      { id: 'bsf-greencurry', name: 'Green Curry', description: 'Spicy coconut green curry with chicken or tofu.', price: 12.75, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'green curry', category: 'Curries', restaurantId: 'bangkok-street-food' },
-      { id: 'bsf-tomyum', name: 'Tom Yum Soup', description: 'Hot and sour soup with lemongrass and shrimp.', price: 7.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'tom yum', category: 'Soups', restaurantId: 'bangkok-street-food' },
+      { id: 'bsf-padthai', name: 'Pad Thai', description: 'Stir-fried rice noodles with succulent shrimp, tofu, bean sprouts, and a tangy tamarind sauce, topped with crushed peanuts.', price: 13.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pad thai', category: 'Noodles', restaurantId: 'bangkok-street-food', isVegetarian: false, rating: 4.9, portionSize: 'Serves 1-2', flavorProfile: 'Sweet & Sour' },
+      { id: 'bsf-greencurry', name: 'Green Curry', description: 'Aromatic and spicy coconut green curry with tender chicken pieces, bamboo shoots, and fresh Thai basil.', price: 12.75, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'green curry', category: 'Curries', restaurantId: 'bangkok-street-food', isVegetarian: false, rating: 4.7, portionSize: '350g', flavorProfile: 'Spicy & Creamy' },
+      { id: 'bsf-tomyum', name: 'Tom Yum Soup', description: 'A classic hot and sour soup infused with fragrant lemongrass, galangal, kaffir lime leaves, and juicy shrimp.', price: 7.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'tom yum', category: 'Soups', restaurantId: 'bangkok-street-food', isVegetarian: false, rating: 4.6, portionSize: '300ml', flavorProfile: 'Sour & Spicy' },
     ],
   }
 ];
