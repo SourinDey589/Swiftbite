@@ -335,6 +335,21 @@ export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
   return transformDocuments<Order>(orderSnapshot.docs);
 };
 
+export const getOrdersByAgentId = async (agentId: string): Promise<Order[]> => {
+  if (!agentId) return [];
+  const ordersCol = collection(firestore, 'orders');
+  // Find orders that are assigned to this agent and are not yet delivered or cancelled.
+  const qOrders = query(
+    ordersCol, 
+    where('agentId', '==', agentId), 
+    where('status', 'in', ['preparing', 'out_for_delivery']),
+    orderBy('orderDate', 'desc')
+  );
+  const orderSnapshot = await getDocs(qOrders);
+  return transformDocuments<Order>(orderSnapshot.docs);
+};
+
+
 export const getOrderById = async (orderId: string): Promise<Order | undefined> => {
   if (!orderId) {
     console.error("getOrderById: orderId is undefined or empty");
@@ -386,8 +401,8 @@ export const createUserDocument = async (userData: User): Promise<void> => {
   };
 
   // Conditionally add availabilityStatus if it's provided (e.g., for agents)
-  if (userData.availabilityStatus) {
-    dataToSave.availabilityStatus = userData.availabilityStatus;
+  if (userData.role === 'agent') {
+    dataToSave.availabilityStatus = userData.availabilityStatus || 'available';
   }
 
   console.log(`[DB] Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));

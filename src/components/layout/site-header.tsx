@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield } from "lucide-react";
+import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield, Bike } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -20,7 +20,7 @@ import { useCart } from "@/hooks/use-cart";
 import { Badge } from "@/components/ui/badge";
 
 export function SiteHeader() {
-  const { user, isLoggedIn, loading, isAdmin } = useAuth(); // Use isAdmin from context
+  const { user, isLoggedIn, loading, isAdmin, isAgent } = useAuth(); // Use isAgent from context
   const { totalItems } = useCart();
   const router = useRouter();
 
@@ -47,12 +47,17 @@ export function SiteHeader() {
           <Link href="/recommendations" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
              <Brain className="h-4 w-4" /> AI Picks
           </Link>
-          {isLoggedIn && (
+          {isLoggedIn && !isAgent && (
              <Link href="/my-orders" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
                 <History className="h-4 w-4" /> My Orders
             </Link>
           )}
-          {isLoggedIn && isAdmin && ( // Use isAdmin from context
+           {isLoggedIn && isAgent && (
+            <Link href="/agent/dashboard" className="text-sm font-medium text-green-600 hover:text-green-700 flex items-center gap-1">
+              <Bike className="h-4 w-4" /> Agent Dashboard
+            </Link>
+          )}
+          {isLoggedIn && isAdmin && (
             <Link href="/admin/dashboard" className="text-sm font-medium text-accent hover:text-accent/80 flex items-center gap-1">
               <Shield className="h-4 w-4" /> Admin
             </Link>
@@ -81,11 +86,19 @@ export function SiteHeader() {
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>{user.fullName || user.email}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => router.push('/my-orders')}>
-                  <History className="mr-2 h-4 w-4" />
-                  <span>My Orders</span>
-                </DropdownMenuItem>
-                {isAdmin && ( // Use isAdmin from context
+                {isAgent && (
+                  <DropdownMenuItem onClick={() => router.push('/agent/dashboard')}>
+                    <Bike className="mr-2 h-4 w-4" />
+                    <span>Agent Dashboard</span>
+                  </DropdownMenuItem>
+                )}
+                {!isAgent && (
+                  <DropdownMenuItem onClick={() => router.push('/my-orders')}>
+                    <History className="mr-2 h-4 w-4" />
+                    <span>My Orders</span>
+                  </DropdownMenuItem>
+                )}
+                {isAdmin && (
                    <DropdownMenuItem onClick={() => router.push('/admin/dashboard')}>
                     <Shield className="mr-2 h-4 w-4" />
                     <span>Admin Dashboard</span>
