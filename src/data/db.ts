@@ -311,13 +311,8 @@ export const assignAgentToOrder = async (orderId: string, agentId: string, agent
     await updateDoc(orderDocRef, {
       agentId: agentId,
       agentName: agentName,
-      status: 'preparing', // Or 'confirmed' - adjust based on workflow
+      status: 'pending_agent_acceptance',
       updatedAt: Timestamp.now(),
-    });
-    // Optionally, update agent's availabilityStatus
-    const agentDocRef = doc(firestore, 'users', agentId);
-    await updateDoc(agentDocRef, {
-        availabilityStatus: 'on_delivery',
     });
     console.log(`[DB] Successfully assigned agent to order ${orderId}`);
   } catch (error: any) {
@@ -326,6 +321,43 @@ export const assignAgentToOrder = async (orderId: string, agentId: string, agent
   }
 };
 
+export const agentAcceptOrder = async (orderId: string, agentId: string): Promise<void> => {
+  if (!firestore) throw new Error('Firestore not initialized');
+  console.log(`[DB] Agent ${agentId} accepting order ${orderId}`);
+  try {
+    const batch = writeBatch(firestore);
+
+    const orderDocRef = doc(firestore, 'orders', orderId);
+    batch.update(orderDocRef, { status: 'confirmed', updatedAt: Timestamp.now() });
+
+    const agentDocRef = doc(firestore, 'users', agentId);
+    batch.update(agentDocRef, { availabilityStatus: 'on_delivery' });
+
+    await batch.commit();
+    console.log(`[DB] Agent ${agentId} successfully accepted order ${orderId}`);
+  } catch (error: any) {
+    console.error(`[DB] Error accepting order ${orderId} by agent ${agentId}:`, error);
+    throw error;
+  }
+};
+
+export const agentRejectOrder = async (orderId: string, agentId: string): Promise<void> => {
+  if (!firestore) throw new Error('Firestore not initialized');
+  console.log(`[DB] Agent ${agentId} rejecting order ${orderId}`);
+  try {
+    const orderDocRef = doc(firestore, 'orders', orderId);
+    await updateDoc(orderDocRef, {
+      status: 'pending',
+      agentId: null,
+      agentName: null,
+      updatedAt: Timestamp.now(),
+    });
+    console.log(`[DB] Agent ${agentId} successfully rejected order ${orderId}`);
+  } catch (error: any) {
+    console.error(`[DB] Error rejecting order ${orderId} by agent ${agentId}:`, error);
+    throw error;
+  }
+};
 
 export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
   if (!userId) return [];
@@ -338,11 +370,16 @@ export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
 export const getOrdersByAgentId = async (agentId: string): Promise<Order[]> => {
   if (!agentId) return [];
   const ordersCol = collection(firestore, 'orders');
-  // Find orders that are assigned to this agent and are not yet delivered or cancelled.
+  const relevantStatuses: OrderStatus[] = [
+    'pending_agent_acceptance',
+    'confirmed',
+    'preparing',
+    'out_for_delivery',
+  ];
   const qOrders = query(
     ordersCol, 
     where('agentId', '==', agentId), 
-    where('status', 'in', ['preparing', 'out_for_delivery']),
+    where('status', 'in', relevantStatuses),
     orderBy('orderDate', 'desc')
   );
   const orderSnapshot = await getDocs(qOrders);
@@ -400,7 +437,7 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     role: userData.role || 'customer',
   };
 
-  // Conditionally add availabilityStatus if it's provided (e.g., for agents)
+  // Conditionally add availabilityStatus if the user is an agent
   if (userData.role === 'agent') {
     dataToSave.availabilityStatus = userData.availabilityStatus || 'available';
   }

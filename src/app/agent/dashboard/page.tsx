@@ -2,22 +2,46 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { getOrdersByAgentId } from "@/data/db";
-import type { Order } from "@/types";
+import { getOrdersByAgentId, agentAcceptOrder, agentRejectOrder, updateOrderStatus } from "@/data/db";
+import type { Order, OrderStatus } from "@/types";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ShieldAlert, Bike, PackageSearch, User, MapPin } from "lucide-react";
+import { Loader2, ShieldAlert, Bike, PackageSearch, User, MapPin, Check, X, Briefcase, History } from "lucide-react";
 import { format } from "date-fns";
+import { Separator } from "@/components/ui/separator";
+import { useToast } from "@/hooks/use-toast";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 export default function AgentDashboardPage() {
   const { user, isLoggedIn, loading: authLoading, isAgent } = useAuth();
   const router = useRouter();
+  const { toast } = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+
+  const fetchAgentOrders = useCallback(async () => {
+    if (user && isAgent) {
+      setLoadingOrders(true);
+      try {
+        const agentOrders = await getOrdersByAgentId(user.uid);
+        setOrders(agentOrders);
+      } catch (error) {
+        console.error("Failed to fetch agent orders:", error);
+        toast({ title: "Failed to load orders", description: String(error), variant: "destructive" });
+      } finally {
+        setLoadingOrders(false);
+      }
+    }
+  }, [user, isAgent, toast]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -30,23 +54,51 @@ export default function AgentDashboardPage() {
   }, [authLoading, isLoggedIn, isAgent, router]);
 
   useEffect(() => {
-    if (user && isAgent) {
-      const fetchAgentOrders = async () => {
-        setLoadingOrders(true);
-        try {
-          // Fetch only active orders for the agent
-          const agentOrders = await getOrdersByAgentId(user.uid);
-          setOrders(agentOrders);
-        } catch (error) {
-          console.error("Failed to fetch agent orders:", error);
-          // Handle error (e.g., show a toast)
-        } finally {
-          setLoadingOrders(false);
-        }
-      };
-      fetchAgentOrders();
+    fetchAgentOrders();
+  }, [fetchAgentOrders]);
+
+  const { requests, activeDeliveries } = useMemo(() => {
+    const requests = orders.filter(o => o.status === 'pending_agent_acceptance');
+    const activeDeliveries = orders.filter(o => o.status !== 'pending_agent_acceptance');
+    return { requests, activeDeliveries };
+  }, [orders]);
+
+  const handleAcceptOrder = async (orderId: string) => {
+    if (!user) return;
+    try {
+      await agentAcceptOrder(orderId, user.uid);
+      toast({ title: "Order Accepted!", description: "The delivery has been added to your active deliveries.", variant: "default" });
+      fetchAgentOrders(); // Refresh orders
+    } catch (error) {
+      toast({ title: "Failed to accept order", description: String(error), variant: "destructive" });
     }
-  }, [user, isAgent]);
+  };
+
+  const handleRejectOrder = async (orderId: string) => {
+    if (!user) return;
+    try {
+      await agentRejectOrder(orderId, user.uid);
+      toast({ title: "Order Rejected", description: "The order has been returned to the assignment pool.", variant: "default" });
+      fetchAgentOrders(); // Refresh orders
+    } catch (error) {
+      toast({ title: "Failed to reject order", description: String(error), variant: "destructive" });
+    }
+  };
+
+  const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
+    try {
+      await updateOrderStatus(orderId, newStatus);
+      toast({
+        title: "Order Status Updated",
+        description: `Order status changed to ${newStatus.replace(/_/g, " ")}.`,
+        variant: "default",
+      });
+      fetchAgentOrders();
+    } catch (error) {
+      console.error("Failed to update order status:", error);
+      toast({ title: "Status Update Failed", description: String(error), variant: "destructive" });
+    }
+  };
 
   if (authLoading || (isLoggedIn && !isAgent && loadingOrders)) {
     return (
@@ -72,10 +124,10 @@ export default function AgentDashboardPage() {
     <div className="container py-8">
       <header className="mb-8">
         <h1 className="text-4xl font-bold font-headline text-primary flex items-center gap-3">
-          <Bike className="h-10 w-10" /> Your Delivery Route
+          <Bike className="h-10 w-10" /> Your Delivery Hub
         </h1>
         <p className="text-lg text-muted-foreground mt-2">
-          Hello, {user?.fullName || user?.email}! Here are your active assignments.
+          Hello, {user?.fullName || user?.email}! Here are your assignments.
         </p>
       </header>
 
@@ -83,50 +135,113 @@ export default function AgentDashboardPage() {
         <div className="flex justify-center items-center py-10">
           <Loader2 className="h-12 w-12 animate-spin text-primary" />
         </div>
-      ) : orders.length === 0 ? (
-        <div className="text-center py-16 bg-card rounded-lg shadow-md">
-          <PackageSearch className="mx-auto h-24 w-24 text-muted-foreground mb-6" />
-          <h2 className="text-2xl font-semibold mb-2 font-headline">No Active Deliveries</h2>
-          <p className="text-muted-foreground mb-6">You have no orders assigned to you at the moment. Check back soon!</p>
-          {/* We could add a button to change availability status here in the future */}
-        </div>
       ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {orders.map((order) => (
-            <Card key={order.id} className="shadow-lg hover:shadow-xl transition-shadow flex flex-col">
-              <CardHeader className="flex flex-row justify-between items-start">
-                <div>
-                  <CardTitle className="text-xl font-headline">Order #{order.id.substring(0,8)}</CardTitle>
-                  <CardDescription>
-                    From: <span className="font-semibold text-primary">{order.restaurantName}</span>
-                  </CardDescription>
-                </div>
-                <Badge variant={order.status === 'out_for_delivery' ? 'default' : 'secondary'} className="capitalize">
-                  {order.status.replace(/_/g, ' ')}
-                </Badge>
-              </CardHeader>
-              <CardContent className="flex-grow space-y-3">
-                <div className="flex items-start gap-2 text-sm">
-                    <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                    <p className="font-semibold">{order.deliveryAddress}</p>
-                </div>
-                 <div className="flex items-center gap-2 text-sm">
-                    <User className="h-4 w-4 text-muted-foreground shrink-0"/>
-                    <p>{order.userId.substring(0, 15)}...</p> {/* Customer ID, should be name ideally */}
-                </div>
-                <p className="text-sm text-muted-foreground">
-                    Placed: {format(new Date(order.orderDate), "MMM d, h:mm a")}
-                </p>
-              </CardContent>
-              <CardFooter className="flex justify-between">
-                <Button asChild variant="default">
-                  <Link href={`/orders/${order.id}`}>View Full Details</Link>
-                </Button>
-                {/* Future actions for agents can go here */}
-                {/* <Button variant="outline">Update Status</Button> */}
-              </CardFooter>
-            </Card>
-          ))}
+        <div className="space-y-12">
+          {/* New Delivery Requests Section */}
+          <section>
+            <h2 className="text-2xl font-bold font-headline mb-4 flex items-center gap-2">
+              <PackageSearch className="h-7 w-7 text-accent" /> New Delivery Requests ({requests.length})
+            </h2>
+            {requests.length === 0 ? (
+              <p className="text-muted-foreground pl-2">No new requests. Check back soon!</p>
+            ) : (
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {requests.map(order => (
+                  <Card key={order.id} className="shadow-lg hover:shadow-xl transition-shadow flex flex-col bg-accent/10 border-accent">
+                    <CardHeader>
+                      <CardTitle className="text-xl font-headline">Order #{order.id.substring(0, 8)}</CardTitle>
+                      <CardDescription>
+                        From: <span className="font-semibold text-primary">{order.restaurantName}</span>
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex-grow space-y-3">
+                      <div className="flex items-start gap-2 text-sm">
+                        <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                        <p className="font-semibold">{order.deliveryAddress}</p>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        Placed: {format(new Date(order.orderDate), "MMM d, h:mm a")}
+                      </p>
+                       <p className="font-semibold">Total: ${order.totalAmount.toFixed(2)}</p>
+                    </CardContent>
+                    <CardFooter className="flex justify-between gap-2">
+                      <Button onClick={() => handleAcceptOrder(order.id)} className="w-full">
+                        <Check className="mr-2 h-4 w-4" /> Accept
+                      </Button>
+                      <Button onClick={() => handleRejectOrder(order.id)} variant="destructive" className="w-full">
+                        <X className="mr-2 h-4 w-4" /> Reject
+                      </Button>
+                    </CardFooter>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <Separator />
+
+          {/* Active Deliveries Section */}
+          <section>
+            <h2 className="text-2xl font-bold font-headline mb-4 flex items-center gap-2">
+               <Briefcase className="h-7 w-7 text-primary" /> My Active Deliveries ({activeDeliveries.length})
+            </h2>
+             {activeDeliveries.length === 0 ? (
+              <p className="text-muted-foreground pl-2">You have no active deliveries.</p>
+            ) : (
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {activeDeliveries.map((order) => (
+                  <Card key={order.id} className="shadow-lg hover:shadow-xl transition-shadow flex flex-col">
+                    <CardHeader className="flex flex-row justify-between items-start">
+                      <div>
+                        <CardTitle className="text-xl font-headline">Order #{order.id.substring(0,8)}</CardTitle>
+                        <CardDescription>
+                          From: <span className="font-semibold text-primary">{order.restaurantName}</span>
+                        </CardDescription>
+                      </div>
+                      <Badge variant={order.status === 'out_for_delivery' ? 'default' : 'secondary'} className="capitalize">
+                        {order.status.replace(/_/g, ' ')}
+                      </Badge>
+                    </CardHeader>
+                    <CardContent className="flex-grow space-y-3">
+                      <div className="flex items-start gap-2 text-sm">
+                          <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                          <p className="font-semibold">{order.deliveryAddress}</p>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm">
+                          <User className="h-4 w-4 text-muted-foreground shrink-0"/>
+                          <p>Customer ID: {order.userId.substring(0, 10)}...</p>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                          Accepted: {format(new Date(order.updatedAt || order.orderDate), "MMM d, h:mm a")}
+                      </p>
+                    </CardContent>
+                    <CardFooter className="flex justify-between">
+                       <Button asChild variant="outline">
+                        <Link href={`/orders/${order.id}`}><History className="mr-2 h-4 w-4"/>Details</Link>
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button>Update Status</Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                           <DropdownMenuItem 
+                              disabled={order.status === 'out_for_delivery' || order.status === 'delivered'}
+                              onClick={() => handleStatusUpdate(order.id, 'out_for_delivery')}>
+                                Out for Delivery
+                            </DropdownMenuItem>
+                            <DropdownMenuItem 
+                              disabled={order.status === 'delivered'}
+                              onClick={() => handleStatusUpdate(order.id, 'delivered')}>
+                                Delivered
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </CardFooter>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       )}
     </div>

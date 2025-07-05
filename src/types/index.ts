@@ -42,10 +42,11 @@ export interface CartItem extends MenuItem {
   quantity: number;
 }
 
-export type OrderStatus = "pending" | "confirmed" | "preparing" | "out_for_delivery" | "delivered" | "cancelled";
+export type OrderStatus = "pending" | "pending_agent_acceptance" | "confirmed" | "preparing" | "out_for_delivery" | "delivered" | "cancelled";
 
 export const orderStatusList: OrderStatus[] = [
   "pending",
+  "pending_agent_acceptance",
   "confirmed",
   "preparing",
   "out_for_delivery",
@@ -72,8 +73,8 @@ export interface Order {
   updatedAt?: Date;
   deliveryAddress: string;
   estimatedDeliveryTime?: string;
-  agentId?: string; // ID of the assigned delivery agent
-  agentName?: string; // Name of the assigned delivery agent (denormalized for display)
+  agentId?: string | null; // ID of the assigned delivery agent
+  agentName?: string | null; // Name of the assigned delivery agent (denormalized for display)
 }
 
 export const foodCategories: string[] = [

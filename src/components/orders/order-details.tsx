@@ -17,6 +17,7 @@ interface OrderDetailsProps {
 
 const statusSteps: { status: OrderStatus; label: string; icon: React.ElementType }[] = [
   { status: "pending", label: "Order Placed", icon: Package },
+  { status: "pending_agent_acceptance", label: "Agent Assigned", icon: UserCheck },
   { status: "confirmed", label: "Order Confirmed", icon: CheckCircle },
   { status: "preparing", label: "Preparing Food", icon: CookingPot },
   { status: "out_for_delivery", label: "Out for Delivery", icon: Bike },
@@ -27,6 +28,8 @@ const getStatusProgress = (currentStatus: OrderStatus): number => {
   const currentIndex = statusSteps.findIndex(step => step.status === currentStatus);
   if (currentStatus === "cancelled") return 0;
   if (currentIndex === -1) return 0;
+  // Ensure "delivered" gives 100%
+  if (currentStatus === "delivered") return 100;
   return ((currentIndex + 1) / statusSteps.filter(s => s.status !== 'cancelled').length) * 100;
 };
 
@@ -86,8 +89,8 @@ export function OrderDetailsDisplay({ order }: OrderDetailsProps) {
         <Card className="shadow-lg sticky top-24">
           <CardHeader>
             <CardTitle className="text-xl font-headline">Order Status</CardTitle>
-            <Badge variant={order.status === 'cancelled' ? 'destructive' : 'secondary'} className="w-fit mt-1">
-                {order.status.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+            <Badge variant={order.status === 'cancelled' ? 'destructive' : 'secondary'} className="w-fit mt-1 capitalize">
+                {order.status.replace(/_/g, ' ')}
             </Badge>
           </CardHeader>
           <CardContent>
@@ -116,7 +119,7 @@ export function OrderDetailsDisplay({ order }: OrderDetailsProps) {
                             {isCurrent && order.estimatedDeliveryTime && step.status === "out_for_delivery" && (
                                 <p className="text-xs text-muted-foreground">ETA: {order.estimatedDeliveryTime}</p>
                             )}
-                             {isCurrent && order.agentName && (step.status === "preparing" || step.status === "out_for_delivery") && (
+                             {isCurrent && order.agentName && (step.status === "preparing" || step.status === "out_for_delivery" || step.status === "pending_agent_acceptance") && (
                                 <p className="text-xs text-muted-foreground">Agent: {order.agentName}</p>
                             )}
                         </div>

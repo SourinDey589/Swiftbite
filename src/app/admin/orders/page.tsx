@@ -50,6 +50,22 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 
+const getBadgeVariant = (status: OrderStatus) => {
+  switch (status) {
+    case 'cancelled':
+      return 'destructive';
+    case 'delivered':
+      return 'default';
+    case 'pending_agent_acceptance':
+      return 'outline';
+    case 'out_for_delivery':
+    case 'preparing':
+      return 'secondary';
+    default:
+      return 'secondary';
+  }
+};
+
 export default function AdminOrdersPage() {
   const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } // Use isAdmin from context
     = useAuth();
@@ -145,7 +161,7 @@ export default function AdminOrdersPage() {
       await assignAgentToOrder(selectedOrderForAssignment.id, agent.uid, agent.fullName || agent.displayName || agent.email || "Unknown Agent");
       toast({
         title: "Agent Assigned",
-        description: `${agent.fullName || agent.email} has been assigned to order ${selectedOrderForAssignment.id.substring(0,8)}.`,
+        description: `${agent.fullName || agent.email} has been assigned to order ${selectedOrderForAssignment.id.substring(0,8)}. The agent needs to accept the request.`,
         variant: "default",
       });
       setIsAssignAgentDialogOpen(false);
@@ -219,7 +235,7 @@ export default function AdminOrdersPage() {
                 value={statusFilter}
                 onValueChange={(value) => setStatusFilter(value as OrderStatus | "all")}
               >
-                <SelectTrigger className="w-full md:w-[180px]">
+                <SelectTrigger className="w-full md:w-[220px]">
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -274,11 +290,7 @@ export default function AdminOrdersPage() {
                       <TableCell>${order.totalAmount.toFixed(2)}</TableCell>
                       <TableCell>
                         <Badge
-                          variant={
-                            order.status === 'cancelled' ? 'destructive' :
-                            order.status === 'delivered' ? 'default' :
-                            'secondary'
-                          }
+                          variant={getBadgeVariant(order.status)}
                           className="capitalize"
                         >
                           {order.status.replace(/_/g, " ")}
@@ -298,6 +310,12 @@ export default function AdminOrdersPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                             {order.status === "pending" && !order.agentId && (
+                                <DropdownMenuItem onClick={() => openAssignAgentDialog(order)}>
+                                    <Bike className="mr-2 h-4 w-4" /> Assign Agent
+                                </DropdownMenuItem>
+                            )}
+                            <DropdownMenuSeparator />
                             <DropdownMenuLabel>Update Status</DropdownMenuLabel>
                             <DropdownMenuSeparator />
                             {orderStatusList.map((status) => (
@@ -310,14 +328,6 @@ export default function AdminOrdersPage() {
                                 {status.replace(/_/g, " ")}
                               </DropdownMenuItem>
                             ))}
-                             {(order.status === "confirmed" || order.status === "pending") && !order.agentId && (
-                                <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem onClick={() => openAssignAgentDialog(order)}>
-                                    <Bike className="mr-2 h-4 w-4" /> Assign Agent
-                                </DropdownMenuItem>
-                                </>
-                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
