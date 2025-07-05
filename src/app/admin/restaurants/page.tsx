@@ -5,9 +5,9 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { getRestaurants, deleteRestaurant } from "@/data/db";
-import type { Restaurant } from "@/types";
-import { Loader2, ShieldAlert, Store, Edit, Trash2, PlusCircle, ListFilter } from "lucide-react";
+import { getRestaurants, updateRestaurantStatus } from "@/data/db";
+import type { Restaurant, VerificationStatus } from "@/types";
+import { Loader2, ShieldAlert, Store, PlusCircle, Search, CheckCircle, XCircle, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -22,6 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import Image from "next/image";
 import { useToast } from "@/hooks/use-toast";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,95 +34,160 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+type ActionType = 'approve' | 'reject';
+
 export default function RestaurantManagementPage() {
-  const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth(); // Use isAdmin from context
+  const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loadingRestaurants, setLoadingRestaurants] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [restaurantToDelete, setRestaurantToDelete] = useState<Restaurant | null>(null);
+  const [actionDialog, setActionDialog] = useState<{ open: boolean; restaurant: Restaurant | null; type: ActionType | null }>({ open: false, restaurant: null, type: null });
 
   const fetchRestaurants = useCallback(async () => {
     setLoadingRestaurants(true);
-    console.log("[RestaurantManagementPage] Fetching restaurants...");
     try {
       const allRestaurants = await getRestaurants();
-      setRestaurants(allRestaurants.sort((a, b) => a.name.localeCompare(b.name)));
-      console.log("[RestaurantManagementPage] Restaurants fetched:", allRestaurants.length);
+      setRestaurants(allRestaurants.sort((a, b) => (a.createdAt && b.createdAt) ? new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime() : a.name.localeCompare(b.name)));
     } catch (error: any) {
-      console.error("[RestaurantManagementPage] Failed to fetch restaurants:", error.message, error.stack, error);
       toast({ title: "Failed to load restaurants", description: String(error), variant: "destructive" });
     } finally {
       setLoadingRestaurants(false);
     }
   }, [toast]);
 
-
   useEffect(() => {
     if (!authLoading) {
       if (!isLoggedIn) {
         router.replace("/login?redirect=/admin/restaurants");
-      } else if (!isAdmin) { // Check derived isAdmin
+      } else if (!isAdmin) {
         router.replace("/");
       }
     }
   }, [adminUser, isLoggedIn, authLoading, router, isAdmin]);
 
   useEffect(() => {
-    if (isAdmin) { // Check derived isAdmin
+    if (isAdmin) {
       fetchRestaurants();
     }
   }, [isAdmin, fetchRestaurants]);
 
-  const handleDeleteRestaurant = async () => {
-    if (!restaurantToDelete) return;
-    console.log(`[RestaurantManagementPage] Attempting to delete restaurant: ${restaurantToDelete.id} - ${restaurantToDelete.name}`);
+  const handleActionConfirm = async () => {
+    if (!actionDialog.restaurant || !actionDialog.type) return;
+
+    const { restaurant, type } = actionDialog;
+    const newStatus: VerificationStatus = type === 'approve' ? 'approved' : 'rejected';
+    
     try {
-      await deleteRestaurant(restaurantToDelete.id);
+      await updateRestaurantStatus(restaurant.id, newStatus);
       toast({
-        title: "Restaurant Deleted",
-        description: `${restaurantToDelete.name} has been successfully deleted.`,
+        title: `Restaurant ${type === 'approve' ? 'Approved' : 'Rejected'}`,
+        description: `${restaurant.name} has been successfully updated.`,
         variant: "default",
       });
-      setRestaurantToDelete(null); 
-      fetchRestaurants(); 
+      fetchRestaurants();
     } catch (error: any) {
-      console.error(`[RestaurantManagementPage] Failed to delete restaurant ${restaurantToDelete.id}:`, error.message, error.stack, error);
       toast({
-        title: "Failed to Delete Restaurant",
+        title: `Failed to ${type} Restaurant`,
         description: error.message || "An unexpected error occurred.",
         variant: "destructive",
       });
-      setRestaurantToDelete(null); 
+    } finally {
+      setActionDialog({ open: false, restaurant: null, type: null });
     }
   };
-
-
-  if (authLoading || (isLoggedIn && !isAdmin && loadingRestaurants)) {
+  
+  const renderRestaurantTable = (data: Restaurant[]) => {
+    if (loadingRestaurants) {
+      return (
+        <div className="flex justify-center items-center py-10">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      );
+    }
+    if (data.length === 0) {
+      return (
+        <p className="text-center text-muted-foreground py-10">
+          No restaurants found in this category.
+        </p>
+      );
+    }
     return (
-      <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12">
-        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-        <p className="text-muted-foreground">Loading Restaurant Management...</p>
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[80px]">Logo</TableHead>
+              <TableHead>Name & Cuisine</TableHead>
+              <TableHead>Owner ID</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.map((restaurant) => (
+              <TableRow key={restaurant.id}>
+                <TableCell>
+                  <Image 
+                    src={restaurant.logoUrl || "https://placehold.co/100x100.png"} 
+                    alt={restaurant.name}
+                    width={60}
+                    height={60}
+                    className="rounded-md object-cover aspect-square"
+                  />
+                </TableCell>
+                <TableCell>
+                  <div className="font-medium">{restaurant.name}</div>
+                  <div className="text-xs text-muted-foreground">{restaurant.cuisine}</div>
+                </TableCell>
+                <TableCell className="font-mono text-xs">{restaurant.ownerId || 'N/A'}</TableCell>
+                <TableCell>
+                  <Badge variant={restaurant.verificationStatus === 'approved' ? 'default' : restaurant.verificationStatus === 'pending' ? 'secondary' : 'destructive'} className="capitalize">
+                    {restaurant.verificationStatus}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-right space-x-2">
+                  {restaurant.verificationStatus === 'pending' && (
+                    <>
+                      <Button variant="outline" size="sm" className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700" onClick={() => setActionDialog({ open: true, restaurant, type: 'approve' })}>
+                        <CheckCircle className="h-4 w-4 mr-1"/> Approve
+                      </Button>
+                      <Button variant="destructive" size="sm" onClick={() => setActionDialog({ open: true, restaurant, type: 'reject' })}>
+                        <XCircle className="h-4 w-4 mr-1"/> Reject
+                      </Button>
+                    </>
+                  )}
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href={`/admin/restaurants/${restaurant.id}/edit`}>Edit</Link>
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
     );
-  }
-
-  if (!isLoggedIn || !isAdmin) { // Check derived isAdmin
-    return (
-      <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12 text-center">
-        <ShieldAlert className="h-16 w-16 text-destructive mb-4" />
-        <h1 className="text-3xl font-bold text-destructive font-headline">Access Denied</h1>
-        <p className="text-muted-foreground mt-2">You do not have permission to view this page.</p>
-        <Button onClick={() => router.push('/')} className="mt-6">Go to Homepage</Button>
-      </div>
-    );
-  }
+  };
 
   const filteredRestaurants = restaurants.filter(r => 
     r.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.cuisine.toLowerCase().includes(searchTerm.toLowerCase())
+    r.cuisine.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    r.ownerId.toLowerCase().includes(searchTerm.toLowerCase())
   );
+  
+  const pendingRestaurants = filteredRestaurants.filter(r => r.verificationStatus === 'pending');
+  const approvedRestaurants = filteredRestaurants.filter(r => r.verificationStatus === 'approved');
+  const rejectedRestaurants = filteredRestaurants.filter(r => r.verificationStatus === 'rejected');
+
+  if (authLoading || (isLoggedIn && !isAdmin && loadingRestaurants)) {
+    return <div className="container flex items-center justify-center min-h-screen"><Loader2 className="h-16 w-16 animate-spin"/></div>
+  }
+
+  if (!isLoggedIn || !isAdmin) {
+    return <div className="container text-center py-10"><ShieldAlert className="mx-auto h-12 w-12 text-destructive"/> <h1 className="mt-4 text-2xl font-bold">Access Denied</h1></div>
+  }
 
   return (
     <div className="container py-8">
@@ -130,9 +196,9 @@ export default function RestaurantManagementPage() {
           <h1 className="text-3xl font-bold font-headline text-primary flex items-center gap-2">
             <Store className="h-8 w-8" /> Restaurant Management
           </h1>
-          <p className="text-muted-foreground mt-1">View, search, and manage all restaurants.</p>
+          <p className="text-muted-foreground mt-1">Approve, view, and manage all restaurants.</p>
         </div>
-        <Button asChild variant="default"> 
+        <Button asChild>
           <Link href="/admin/restaurants/new">
             <PlusCircle className="mr-2 h-4 w-4" /> Add New Restaurant
           </Link>
@@ -141,94 +207,49 @@ export default function RestaurantManagementPage() {
 
       <Card className="shadow-lg">
         <CardHeader>
-          <CardTitle>All Restaurants ({filteredRestaurants.length})</CardTitle>
-          <CardDescription>Browse and manage registered restaurants and their menus.</CardDescription>
-           <div className="flex gap-2 mt-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"/>
             <Input 
-                type="search" 
-                placeholder="Search by name or cuisine..." 
-                className="max-w-sm"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+              type="search" 
+              placeholder="Search by name, cuisine, or owner ID..." 
+              className="w-full md:w-1/3 pl-10"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
             />
-            <Button variant="outline" className="ml-auto" disabled>
-                <ListFilter className="mr-2 h-4 w-4" /> Filters
-            </Button>
-           </div>
+          </div>
         </CardHeader>
         <CardContent>
-          {loadingRestaurants ? (
-             <div className="flex justify-center items-center py-10">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-             </div>
-          ) : filteredRestaurants.length === 0 ? (
-            <p className="text-center text-muted-foreground py-10">No restaurants found matching your criteria, or no restaurants added yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[80px]">Image</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Cuisine</TableHead>
-                    <TableHead>Rating</TableHead>
-                    <TableHead>Menu Items</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredRestaurants.map((restaurant) => (
-                    <TableRow key={restaurant.id}>
-                      <TableCell>
-                        <Image 
-                            src={restaurant.imageUrl || "https://placehold.co/100x100.png"} 
-                            alt={restaurant.name}
-                            width={60}
-                            height={60}
-                            className="rounded-md object-cover aspect-square"
-                            data-ai-hint={restaurant['data-ai-hint'] || 'restaurant exterior'}
-                        />
-                      </TableCell>
-                      <TableCell className="font-medium">{restaurant.name}</TableCell>
-                      <TableCell>{restaurant.cuisine}</TableCell>
-                      <TableCell>
-                        <Badge variant={restaurant.rating && restaurant.rating >= 4.5 ? "default" : restaurant.rating && restaurant.rating >= 4 ? "secondary" : "outline"}>
-                          {restaurant.rating?.toFixed(1) || 'N/A'}
-                        </Badge>
-                      </TableCell>
-                       <TableCell>{restaurant.menu?.length || 0} items</TableCell>
-                      <TableCell className="text-right space-x-2">
-                        <Button variant="outline" size="sm" className="hover:border-primary" asChild>
-                            <Link href={`/admin/restaurants/${restaurant.id}/edit`}>
-                                <Edit className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Edit</span>
-                            </Link>
-                        </Button>
-                        <Button variant="destructive" size="sm" className="hover:bg-destructive/80" onClick={() => setRestaurantToDelete(restaurant)}>
-                          <Trash2 className="h-4 w-4 mr-1 md:mr-2" /> <span className="hidden md:inline">Delete</span>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+          <Tabs defaultValue="pending">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="pending">Pending Review <Badge variant="secondary" className="ml-2">{pendingRestaurants.length}</Badge></TabsTrigger>
+              <TabsTrigger value="approved">Approved <Badge variant="secondary" className="ml-2">{approvedRestaurants.length}</Badge></TabsTrigger>
+              <TabsTrigger value="rejected">Rejected <Badge variant="secondary" className="ml-2">{rejectedRestaurants.length}</Badge></TabsTrigger>
+            </TabsList>
+            <TabsContent value="pending" className="mt-4">
+              {renderRestaurantTable(pendingRestaurants)}
+            </TabsContent>
+            <TabsContent value="approved" className="mt-4">
+              {renderRestaurantTable(approvedRestaurants)}
+            </TabsContent>
+            <TabsContent value="rejected" className="mt-4">
+              {renderRestaurantTable(rejectedRestaurants)}
+            </TabsContent>
+          </Tabs>
         </CardContent>
       </Card>
-      
-      <AlertDialog open={!!restaurantToDelete} onOpenChange={(open) => !open && setRestaurantToDelete(null)}>
+
+      <AlertDialog open={actionDialog.open} onOpenChange={(open) => !open && setActionDialog({ open: false, restaurant: null, type: null })}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogTitle>Confirm Action</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the restaurant
-              "{restaurantToDelete?.name}" and all its associated data.
+              Are you sure you want to {actionDialog.type} the restaurant "{actionDialog.restaurant?.name}"?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setRestaurantToDelete(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteRestaurant}>
-              Yes, delete restaurant
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleActionConfirm} className={actionDialog.type === 'reject' ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : ''}>
+              Yes, {actionDialog.type}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

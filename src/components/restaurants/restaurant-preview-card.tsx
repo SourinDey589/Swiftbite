@@ -1,3 +1,4 @@
+
 import Image from "next/image";
 import Link from "next/link";
 import { Star, Clock, Utensils } from "lucide-react";
@@ -16,8 +17,8 @@ export function RestaurantPreviewCard({ restaurant }: RestaurantPreviewCardProps
       <CardHeader className="p-0 relative">
         <Link href={`/restaurants/${restaurant.id}`} aria-label={`View menu for ${restaurant.name}`}>
           <Image
-            src={restaurant.imageUrl}
-            alt={`Image of ${restaurant.name}`}
+            src={restaurant.logoUrl}
+            alt={`Logo of ${restaurant.name}`}
             width={400}
             height={200}
             className="object-cover w-full h-48"

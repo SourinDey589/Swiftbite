@@ -1,8 +1,9 @@
 
+
 import Image from "next/image";
 import { getRestaurantById } from "@/data/db"; // Updated import
 import { MenuItemCard } from "@/components/restaurants/menu-item";
-import { Star, Clock, Utensils, MapPin, Map } from "lucide-react"; // Added Map icon
+import { Star, Clock, Utensils, MapPin, Map, ShieldX, Phone } from "lucide-react"; // Added Map icon
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -22,14 +23,14 @@ interface RestaurantPageParams {
 export default async function RestaurantPage({ params }: RestaurantPageParams) {
   const restaurant = await getRestaurantById(params.restaurantId);
 
-  if (!restaurant) {
+  if (!restaurant || !restaurant.isActive || restaurant.verificationStatus !== 'approved') {
     return (
       <div className="container py-12 text-center">
          <Alert variant="destructive" className="max-w-md mx-auto">
-          <Utensils className="h-4 w-4" />
-          <AlertTitle>Restaurant Not Found</AlertTitle>
+          <ShieldX className="h-4 w-4" />
+          <AlertTitle>Restaurant Not Available</AlertTitle>
           <AlertDescription>
-            Sorry, we couldn't find the restaurant you're looking for. It might have moved, no longer be available, or the ID is incorrect. Ensure your Firebase Firestore database has a restaurant document with ID: {params.restaurantId} in the 'restaurants' collection.
+            This restaurant is currently not available. It might be pending approval, temporarily disabled, or no longer on our platform.
           </AlertDescription>
         </Alert>
         <Button asChild className="mt-6">
@@ -56,7 +57,7 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
       <header className="mb-8">
         <div className="relative w-full h-64 md:h-80 rounded-lg overflow-hidden shadow-lg mb-6">
           <Image
-            src={restaurant.imageUrl || "https://placehold.co/800x400.png"}
+            src={restaurant.bannerUrl || "https://placehold.co/1200x400.png"}
             alt={`Banner for ${restaurant.name}`}
             layout="fill"
             objectFit="cover"
@@ -80,6 +81,9 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
                 <span className="flex items-center gap-1 text-base">
                     <Clock className="h-5 w-5" /> {restaurant.deliveryTime}
                 </span>
+                <span className="flex items-center gap-1 text-base">
+                    <Phone className="h-5 w-5" /> {restaurant.contactPhone}
+                </span>
             </div>
              {restaurant.address && (
                 <p className="text-sm text-muted-foreground flex items-center gap-1">
@@ -92,10 +96,10 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
       <div className="grid md:grid-cols-3 gap-8">
         <div className="md:col-span-2 space-y-10">
            {Object.keys(menuByCategory).length > 0 ? Object.entries(menuByCategory).map(([category, items]) => (
-            <section key={category} className="mb-0"> {/* Removed mb-10 for spacing within grid */}
+            <section key={category} className="mb-0">
               <h2 className="text-3xl font-semibold font-headline mb-6 border-b-2 border-primary pb-2">{category}</h2>
               {items.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-6"> {/* Adjusted lg/xl for better fit */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-6">
                   {items.map((item) => (
                     <MenuItemCard key={item.id} item={item} />
                   ))}
@@ -109,7 +113,7 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
               <Utensils className="h-4 w-4" />
               <AlertTitle>Menu Coming Soon!</AlertTitle>
               <AlertDescription>
-                The menu for {restaurant.name} is currently being updated or is not available in the database. Please check back shortly for delicious options!
+                The menu for {restaurant.name} is currently being updated. Please check back shortly!
               </AlertDescription>
             </Alert>
           )}

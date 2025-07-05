@@ -1,12 +1,17 @@
 
+
 import { getRestaurants } from "@/data/db"; // Updated import
 import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-preview-card";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
+import type { Restaurant } from "@/types";
 
 // This page is a Server Component by default
 export default async function RestaurantsPage() {
-  const restaurants = await getRestaurants();
+  const allRestaurants = await getRestaurants();
+  
+  // Only show active and approved restaurants to customers
+  const restaurants: Restaurant[] = allRestaurants.filter(r => r.isActive && r.verificationStatus === 'approved');
 
   // TODO: Implement actual search and filtering. For now, this is just a placeholder.
   // const [searchTerm, setSearchTerm] = useState("");
@@ -43,7 +48,7 @@ export default async function RestaurantsPage() {
           ))}
         </div>
       ) : (
-        <p className="text-center text-muted-foreground">No restaurants available at the moment. Please ensure your Firebase Firestore 'restaurants' collection has data.</p>
+        <p className="text-center text-muted-foreground py-10">No restaurants available at the moment. Please check back later!</p>
       )}
     </div>
   );

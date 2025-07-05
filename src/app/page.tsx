@@ -1,16 +1,19 @@
 
+
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-preview-card";
-import { getRestaurants } from "@/data/db"; // Updated import
+import { getRestaurants } from "@/data/db";
 import { Utensils, Search, ChefHat, Bike, Leaf } from "lucide-react";
+import type { Restaurant } from "@/types";
 
 // This page is a Server Component
 export default async function HomePage() {
   const allRestaurants = await getRestaurants();
-  const featuredRestaurants = allRestaurants.slice(0, 4); // Show first 4 as featured
+  // Show first 4 active and approved restaurants as featured
+  const featuredRestaurants: Restaurant[] = allRestaurants.filter(r => r.isActive && r.verificationStatus === 'approved').slice(0, 4); 
 
   return (
     <>
@@ -85,7 +88,7 @@ export default async function HomePage() {
               ))}
             </div>
           ) : (
-            <p className="text-center text-muted-foreground">No featured restaurants at the moment. Please ensure your Firebase Firestore 'restaurants' collection has data.</p>
+            <p className="text-center text-muted-foreground">No featured restaurants available at the moment. Check back soon!</p>
           )}
         </div>
       </section>

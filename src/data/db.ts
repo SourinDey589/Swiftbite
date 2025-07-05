@@ -1,5 +1,5 @@
 
-import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus } from '@/types';
+import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus } from '@/types';
 import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
 import { initializeApp, deleteApp } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
@@ -78,18 +78,25 @@ const generateCustomId = (prefix: 'CUS' | 'ORD', zone: string = 'GLOBAL'): strin
 };
 
 
-const sampleRestaurants: Restaurant[] = [
+const sampleRestaurants: Omit<Restaurant, 'id'>[] = [
   {
-    id: 'luigis-pizzeria',
     name: "Luigi's Pizzeria",
     cuisine: 'Italian',
     rating: 4.5,
     deliveryTime: '25-35 min',
-    imageUrl: 'https://placehold.co/600x400.png',
-    'data-ai-hint': 'italian pizza',
     address: '123 Pizza Lane, Flavor Town',
     latitude: 40.712776, 
     longitude: -74.005974,
+    contactPhone: "+1234567890",
+    contactEmail: "contact@luigis.example.com",
+    logoUrl: 'https://placehold.co/600x400.png',
+    bannerUrl: 'https://placehold.co/1200x400.png',
+    'data-ai-hint': 'italian pizza',
+    ownerId: "RESTAURANT_OWNER_UID_1", // Placeholder
+    openingHours: "11:00",
+    closingHours: "22:00",
+    verificationStatus: 'approved',
+    isActive: true,
     menu: [
       { id: 'lp-margherita', name: 'Margherita Pizza', description: 'Classic delight with fresh mozzarella and basil.', price: 12.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'margherita pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria' },
       { id: 'lp-pepperoni', name: 'Pepperoni Pizza', description: 'Generously topped with spicy pepperoni.', price: 14.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pepperoni pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria' },
@@ -97,56 +104,29 @@ const sampleRestaurants: Restaurant[] = [
     ],
   },
   {
-    id: 'bangkok-street-food',
     name: 'Bangkok Street Food',
     cuisine: 'Thai',
     rating: 4.7,
     deliveryTime: '30-40 min',
-    imageUrl: 'https://placehold.co/600x400.png',
-    'data-ai-hint': 'thai food',
     address: '456 Spice Alley, Noodle City',
     latitude: 13.756331, 
     longitude: 100.501762,
+    contactPhone: "+1234567891",
+    contactEmail: "contact@bangkokstreet.example.com",
+    logoUrl: 'https://placehold.co/600x400.png',
+    bannerUrl: 'https://placehold.co/1200x400.png',
+    'data-ai-hint': 'thai food',
+    ownerId: "RESTAURANT_OWNER_UID_2", // Placeholder
+    openingHours: "12:00",
+    closingHours: "21:00",
+    verificationStatus: 'approved',
+    isActive: true,
     menu: [
       { id: 'bsf-padthai', name: 'Pad Thai', description: 'Stir-fried rice noodles with shrimp, tofu, and peanuts.', price: 13.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pad thai', category: 'Noodles', restaurantId: 'bangkok-street-food' },
       { id: 'bsf-greencurry', name: 'Green Curry', description: 'Spicy coconut green curry with chicken or tofu.', price: 12.75, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'green curry', category: 'Curries', restaurantId: 'bangkok-street-food' },
       { id: 'bsf-tomyum', name: 'Tom Yum Soup', description: 'Hot and sour soup with lemongrass and shrimp.', price: 7.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'tom yum', category: 'Soups', restaurantId: 'bangkok-street-food' },
     ],
-  },
-  {
-    id: 'the-burger-joint',
-    name: 'The Burger Joint',
-    cuisine: 'American',
-    rating: 4.3,
-    deliveryTime: '20-30 min',
-    imageUrl: 'https://placehold.co/600x400.png',
-    'data-ai-hint': 'burger fries',
-    address: '789 Grill Road, Pattyville',
-    latitude: 34.052235, 
-    longitude: -118.243683,
-    menu: [
-      { id: 'tbj-classic', name: 'Classic Burger', description: 'Juicy beef patty with all the fixings.', price: 10.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'classic burger', category: 'Burgers', restaurantId: 'the-burger-joint' },
-      { id: 'tbj-fries', name: 'Crispy Fries', description: 'Golden and crispy shoestring fries.', price: 4.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'french fries', category: 'Sides', restaurantId: 'the-burger-joint' },
-      { id: 'tbj-milkshake', name: 'Vanilla Milkshake', description: 'Thick and creamy vanilla milkshake.', price: 6.00, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'vanilla milkshake', category: 'Drinks', restaurantId: 'the-burger-joint' },
-      { restaurantId: 'the-burger-joint', price: 12.99, name: 'chilli chicken', category: 'Chicken', id: 'menu-1749638247655-7upnqk1', 'data-ai-hint': 'chilli chicken', imageUrl: 'https://placehold.co/300x200.png', description: 'Spicy boneless chicken'}
-    ],
-  },
-   {
-    id: 'sushi-heaven',
-    name: 'Sushi Heaven',
-    cuisine: 'Japanese',
-    rating: 4.9,
-    deliveryTime: '35-45 min',
-    imageUrl: 'https://placehold.co/600x400.png',
-    'data-ai-hint': 'sushi rolls',
-    address: '101 Sakura Street, Tokyoville',
-    latitude: 35.689487,
-    longitude: 139.691711,
-    menu: [
-      { id: 'sh-tunaroll', name: 'Spicy Tuna Roll', description: 'Fresh tuna with spicy mayo.', price: 9.75, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'sushi tuna', category: 'Sushi', restaurantId: 'sushi-heaven' },
-      { id: 'sh-salmon', name: 'Salmon Nigiri', description: 'Sliced salmon over pressed vinegar rice.', price: 6.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'salmon nigiri', category: 'Sushi', restaurantId: 'sushi-heaven' },
-    ],
-  },
+  }
 ];
 
 export const seedInitialRestaurants = async (): Promise<void> => {
@@ -157,9 +137,10 @@ export const seedInitialRestaurants = async (): Promise<void> => {
   console.log("Attempting to seed initial restaurant data...");
   const batch = writeBatch(firestore);
   sampleRestaurants.forEach(restaurant => {
-    const menuWithRestaurantId = restaurant.menu?.map(item => ({ ...item, restaurantId: restaurant.id })) || [];
-    const restaurantData = { ...restaurant, menu: menuWithRestaurantId };
-    const restaurantRef = doc(firestore, 'restaurants', restaurant.id);
+    const restaurantId = restaurant.name.toLowerCase().replace(/\s+/g, '-');
+    const menuWithRestaurantId = restaurant.menu?.map(item => ({ ...item, restaurantId })) || [];
+    const restaurantData = { ...restaurant, menu: menuWithRestaurantId, createdAt: Timestamp.now(), updatedAt: Timestamp.now() };
+    const restaurantRef = doc(firestore, 'restaurants', restaurantId);
     batch.set(restaurantRef, restaurantData);
   });
   try {
@@ -221,7 +202,7 @@ export const getRestaurantById = async (id: string): Promise<Restaurant | undefi
 };
 
 
-export const addRestaurant = async (data: Omit<Restaurant, 'id' | 'menu' | 'rating'>): Promise<Restaurant> => {
+export const addRestaurant = async (data: Omit<Restaurant, 'id'>): Promise<Restaurant> => {
   console.log("[DB] Attempting to add restaurant with data:", data);
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for addRestaurant.');
@@ -229,7 +210,15 @@ export const addRestaurant = async (data: Omit<Restaurant, 'id' | 'menu' | 'rati
   }
   try {
     const restaurantsCol = collection(firestore, 'restaurants');
-    const newRestaurantData = { ...data, menu: [], rating: data.rating || 0, createdAt: Timestamp.now(), updatedAt: Timestamp.now() };
+    const newRestaurantData = { 
+      ...data, 
+      menu: [], 
+      rating: data.rating || 0, 
+      createdAt: Timestamp.now(), 
+      updatedAt: Timestamp.now(),
+      verificationStatus: data.verificationStatus || 'pending',
+      isActive: data.isActive === undefined ? true : data.isActive,
+    };
     const docRef = await addDoc(restaurantsCol, newRestaurantData);
     console.log("[DB] Restaurant added with ID:", docRef.id);
     const newRestaurantSnap = await getDoc(docRef);
@@ -266,6 +255,17 @@ export const updateRestaurant = async (restaurantId: string, data: Partial<Omit<
     throw error;
   }
 };
+
+export const updateRestaurantStatus = async (restaurantId: string, status: VerificationStatus): Promise<void> => {
+  if (!firestore) throw new Error('Firestore not initialized');
+  if (!restaurantId) throw new Error('Restaurant ID is required.');
+  const restaurantDocRef = doc(firestore, 'restaurants', restaurantId);
+  await updateDoc(restaurantDocRef, {
+    verificationStatus: status,
+    updatedAt: Timestamp.now(),
+  });
+};
+
 
 export const deleteRestaurant = async (restaurantId: string): Promise<void> => {
   console.log(`[DB] Attempting to delete restaurant with ID: ${restaurantId}`);
@@ -558,6 +558,17 @@ export const getAllUsers = async (): Promise<User[]> => {
     return [];
   }
 };
+
+export const getUsersByRole = async (role: UserRole): Promise<User[]> => {
+  if (!firestore) return [];
+  console.log(`[DB] Fetching users with role: ${role}`);
+  const usersCol = collection(firestore, 'users');
+  const q = query(usersCol, where('role', '==', role));
+  const snapshot = await getDocs(q);
+  console.log(`[DB] Found ${snapshot.docs.length} users with role ${role}.`);
+  return transformDocuments<User>(snapshot.docs);
+};
+
 
 export const getAvailableAgents = async (): Promise<User[]> => {
   if (!firestore) {

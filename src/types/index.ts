@@ -1,6 +1,8 @@
 
 export type UserRole = 'customer' | 'admin' | 'agent' | 'restaurant';
 export type AgentAvailabilityStatus = 'available' | 'on_delivery' | 'offline';
+export type VerificationStatus = 'pending' | 'approved' | 'rejected';
+
 
 export interface User {
   uid: string; // Firebase Auth UID, used as document ID
@@ -37,14 +39,36 @@ export interface Restaurant {
   cuisine: string;
   rating: number;
   deliveryTime: string;
-  imageUrl: string;
-  menu?: MenuItem[];
-  address?: string;
- 'data-ai-hint'?: string;
+  address: string;
   latitude?: number;
   longitude?: number;
-  ownerId?: string;
+  
+  // New Fields
+  contactPhone: string;
+  contactEmail: string;
+  logoUrl: string;
+  bannerUrl: string;
+  'data-ai-hint'?: string; // Can be derived from cuisine or name
+  
+  ownerId: string; // Firebase UID of the user with 'restaurant' role
+  
+  openingHours: string; // e.g., "09:00"
+  closingHours: string; // e.g., "22:00"
+
+  verificationStatus: VerificationStatus;
+  isActive: boolean; // To quickly enable/disable the restaurant
+  
+  supportManagerId?: string;
+  supportManagerName?: string;
+  
+  fssaiLicense?: string; // Optional
+  
+  menu?: MenuItem[];
+  
+  createdAt?: Date;
+  updatedAt?: Date;
 }
+
 
 export interface CartItem extends MenuItem {
   quantity: number;
@@ -63,6 +87,9 @@ export const orderStatusList: OrderStatus[] = [
   "cancelled",
 ];
 
+export const verificationStatusList: VerificationStatus[] = ['pending', 'approved', 'rejected'];
+
+
 export interface OrderItem {
   menuItemId: string;
   name: string;
@@ -74,7 +101,7 @@ export interface Order {
   id: string;
   userId: string;
   restaurantId: string;
-  restaurantName: string;
+  restaurantName:string;
   items: OrderItem[];
   totalAmount: number;
   status: OrderStatus;
