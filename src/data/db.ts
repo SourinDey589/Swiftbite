@@ -126,7 +126,38 @@ const sampleRestaurants: Omit<Restaurant, 'id'>[] = [
       { id: 'bsf-greencurry', name: 'Green Curry', description: 'Aromatic and spicy coconut green curry with tender chicken pieces, bamboo shoots, and fresh Thai basil.', price: 12.75, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'green curry', category: 'Curries', restaurantId: 'bangkok-street-food', isVegetarian: false, rating: 4.7, portionSize: '350g', flavorProfile: 'Spicy & Creamy' },
       { id: 'bsf-tomyum', name: 'Tom Yum Soup', description: 'A classic hot and sour soup infused with fragrant lemongrass, galangal, kaffir lime leaves, and juicy shrimp.', price: 7.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'tom yum', category: 'Soups', restaurantId: 'bangkok-street-food', isVegetarian: false, rating: 4.6, portionSize: '300ml', flavorProfile: 'Sour & Spicy' },
     ],
-  }
+  },
+  {
+    name: "Spicy Bites",
+    cuisine: 'North Indian',
+    rating: 4.6,
+    deliveryTime: '25-35 min',
+    address: '789 Curry Lane, New Delhi',
+    latitude: 28.6139,
+    longitude: 77.2090,
+    contactPhone: "+919876543210",
+    contactEmail: "contact@spicybites.example.com",
+    logoUrl: 'https://placehold.co/600x400.png',
+    bannerUrl: 'https://placehold.co/1200x400.png',
+    'data-ai-hint': 'indian curry',
+    ownerId: "RESTAURANT_OWNER_UID_3", // Placeholder
+    openingHours: "10:00",
+    closingHours: "23:00",
+    verificationStatus: 'approved',
+    isActive: true,
+    menu: [
+        { id: 'sb-pbm', name: 'Paneer Butter Masala', description: 'Creamy tomato-based curry with soft paneer cubes, cooked in butter and Indian spices.', price: 11.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'butter curry', category: 'Vegetarian', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.6, portionSize: 'Serves 1–2', flavorProfile: 'Mild, Creamy, Rich' },
+        { id: 'sb-ctm', name: 'Chicken Tikka Masala', description: 'Grilled marinated chicken in a spiced creamy tomato gravy.', price: 13.49, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'spicy chicken', category: 'Chicken', restaurantId: 'spicy-bites', isVegetarian: false, rating: 4.7, portionSize: 'Serves 1', flavorProfile: 'Spicy, Smoky' },
+        { id: 'sb-rc', name: 'Rajma Chawal', description: 'Slow-cooked kidney beans served with steamed basmati rice.', price: 9.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'beans rice', category: 'Vegetarian', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.3, portionSize: 'Full Plate', flavorProfile: 'Earthy, Mild' },
+        { id: 'sb-mrj', name: 'Mutton Rogan Josh', description: 'Kashmiri lamb curry with bold spices and slow-cooked gravy.', price: 15.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'lamb curry', category: 'Meat', restaurantId: 'spicy-bites', isVegetarian: false, rating: 4.6, portionSize: 'Serves 1', flavorProfile: 'Rich, Aromatic' },
+        { id: 'sb-cb', name: 'Chole Bhature', description: 'Spiced chickpeas served with deep-fried puffed bread.', price: 8.49, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'fried bread', category: 'Vegetarian', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.5, portionSize: '2 Bhature + Chole', flavorProfile: 'Tangy, Spicy' },
+        { id: 'sb-bn', name: 'Butter Naan', description: 'Tandoori-cooked naan bread brushed with melted butter.', price: 2.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'naan bread', category: 'Bread', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.8, portionSize: '1 Piece', flavorProfile: 'Buttery, Soft' },
+        { id: 'sb-dm', name: 'Dal Makhani', description: 'Creamy lentils cooked overnight with butter and mild spices.', price: 10.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'lentil curry', category: 'Vegetarian', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.4, portionSize: 'Serves 2', flavorProfile: 'Creamy, Smoky' },
+        { id: 'sb-ap', name: 'Aloo Paratha', description: 'Whole wheat flatbread stuffed with spiced mashed potatoes.', price: 6.49, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'stuffed flatbread', category: 'Vegetarian', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.2, portionSize: '2 Parathas', flavorProfile: 'Savory, Spiced' },
+        { id: 'sb-tc', name: 'Tandoori Chicken (Half)', description: 'Chicken marinated in yogurt and spices, cooked in a tandoor.', price: 12.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'grilled chicken', category: 'Chicken', restaurantId: 'spicy-bites', isVegetarian: false, rating: 4.6, portionSize: '4 Pieces', flavorProfile: 'Smoky, Juicy' },
+        { id: 'sb-gj', name: 'Gulab Jamun', description: 'Milk-based fried balls soaked in saffron sugar syrup.', price: 3.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'sweet syrup', category: 'Dessert', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.9, portionSize: '2 Pieces', flavorProfile: 'Sweet, Rich' },
+    ],
+  },
 ];
 
 export const seedInitialRestaurants = async (): Promise<void> => {
