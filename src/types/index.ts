@@ -1,5 +1,5 @@
 
-export type UserRole = 'customer' | 'admin' | 'agent';
+export type UserRole = 'customer' | 'admin' | 'agent' | 'restaurant';
 export type AgentAvailabilityStatus = 'available' | 'on_delivery' | 'offline';
 
 export interface User {
@@ -43,19 +43,21 @@ export interface Restaurant {
  'data-ai-hint'?: string;
   latitude?: number;
   longitude?: number;
+  ownerId?: string;
 }
 
 export interface CartItem extends MenuItem {
   quantity: number;
 }
 
-export type OrderStatus = "pending" | "pending_agent_acceptance" | "confirmed" | "preparing" | "out_for_delivery" | "delivered" | "cancelled";
+export type OrderStatus = "pending" | "confirmed" | "preparing" | "ready_for_pickup" | "pending_agent_acceptance" | "out_for_delivery" | "delivered" | "cancelled";
 
 export const orderStatusList: OrderStatus[] = [
   "pending",
-  "pending_agent_acceptance",
   "confirmed",
   "preparing",
+  "ready_for_pickup",
+  "pending_agent_acceptance",
   "out_for_delivery",
   "delivered",
   "cancelled",
@@ -118,5 +120,5 @@ export const foodCategories: string[] = [
   "Specials",
 ];
 
-export const userRolesList: UserRole[] = ['customer', 'agent', 'admin'];
+export const userRolesList: UserRole[] = ['customer', 'agent', 'admin', 'restaurant'];
 export const agentAvailabilityStatusList: AgentAvailabilityStatus[] = ['available', 'on_delivery', 'offline'];

@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield, Bike } from "lucide-react";
+import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield, Bike, ChefHat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -20,7 +20,7 @@ import { useCart } from "@/hooks/use-cart";
 import { Badge } from "@/components/ui/badge";
 
 export function SiteHeader() {
-  const { user, isLoggedIn, loading, isAdmin, isAgent } = useAuth(); // Use isAgent from context
+  const { user, isLoggedIn, loading, isAdmin, isAgent, isRestaurantOwner } = useAuth(); // Use isAgent from context
   const { totalItems } = useCart();
   const router = useRouter();
 
@@ -47,7 +47,7 @@ export function SiteHeader() {
           <Link href="/recommendations" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
              <Brain className="h-4 w-4" /> AI Picks
           </Link>
-          {isLoggedIn && !isAgent && (
+          {isLoggedIn && !isAgent && !isRestaurantOwner && (
              <Link href="/my-orders" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
                 <History className="h-4 w-4" /> My Orders
             </Link>
@@ -55,6 +55,11 @@ export function SiteHeader() {
            {isLoggedIn && isAgent && (
             <Link href="/agent/dashboard" className="text-sm font-medium text-green-600 hover:text-green-700 flex items-center gap-1">
               <Bike className="h-4 w-4" /> Agent Dashboard
+            </Link>
+          )}
+          {isLoggedIn && isRestaurantOwner && (
+            <Link href="/restaurant/dashboard" className="text-sm font-medium text-purple-600 hover:text-purple-700 flex items-center gap-1">
+              <ChefHat className="h-4 w-4" /> Restaurant Hub
             </Link>
           )}
           {isLoggedIn && isAdmin && (
@@ -92,7 +97,13 @@ export function SiteHeader() {
                     <span>Agent Dashboard</span>
                   </DropdownMenuItem>
                 )}
-                {!isAgent && (
+                 {isRestaurantOwner && (
+                  <DropdownMenuItem onClick={() => router.push('/restaurant/dashboard')}>
+                    <ChefHat className="mr-2 h-4 w-4" />
+                    <span>Restaurant Hub</span>
+                  </DropdownMenuItem>
+                )}
+                {!isAgent && !isRestaurantOwner && (
                   <DropdownMenuItem onClick={() => router.push('/my-orders')}>
                     <History className="mr-2 h-4 w-4" />
                     <span>My Orders</span>

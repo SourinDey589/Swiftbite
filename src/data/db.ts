@@ -674,3 +674,35 @@ export const processAgentPayout = async (agentId: string): Promise<void> => {
     throw error;
   }
 };
+
+
+// === NEW RESTAURANT-FOCUSED FUNCTIONS ===
+
+export const getRestaurantByOwnerId = async (ownerId: string): Promise<Restaurant | null> => {
+  if (!firestore || !ownerId) return null;
+  const restaurantsCol = collection(firestore, 'restaurants');
+  const q = query(restaurantsCol, where('ownerId', '==', ownerId), limit(1));
+  const snapshot = await getDocs(q);
+  if (snapshot.empty) {
+    return null;
+  }
+  return transformDocument<Restaurant>(snapshot.docs[0]);
+};
+
+export const restaurantUpdateOrderStatus = async (orderId: string, restaurantId: string, newStatus: OrderStatus): Promise<void> => {
+  if (!firestore) throw new Error('Firestore not initialized');
+  
+  const orderDocRef = doc(firestore, 'orders', orderId);
+  
+  // Optional: Verify the restaurant has authority over this order before updating
+  // This is good practice and can be done here or more securely in Firestore Rules
+  const orderSnap = await getDoc(orderDocRef);
+  if (!orderSnap.exists() || orderSnap.data().restaurantId !== restaurantId) {
+    throw new Error("Order not found or you do not have permission to modify it.");
+  }
+  
+  await updateDoc(orderDocRef, {
+    status: newStatus,
+    updatedAt: Timestamp.now(),
+  });
+};

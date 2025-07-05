@@ -15,6 +15,7 @@ interface AuthContextType {
   isLoggedIn: boolean;
   isAdmin: boolean; // Derived property for convenience
   isAgent: boolean; // Derived property
+  isRestaurantOwner: boolean; // Derived property
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -72,9 +73,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isLoggedIn = !!user;
   const isAdmin = user?.role === 'admin';
   const isAgent = user?.role === 'agent';
+  const isRestaurantOwner = user?.role === 'restaurant';
 
   return (
-    <AuthContext.Provider value={{ user, loading, isLoggedIn, isAdmin, isAgent }}>
+    <AuthContext.Provider value={{ user, loading, isLoggedIn, isAdmin, isAgent, isRestaurantOwner }}>
       {children}
     </AuthContext.Provider>
   );

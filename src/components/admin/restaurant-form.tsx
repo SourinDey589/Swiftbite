@@ -27,6 +27,7 @@ const restaurantFormSchema = z.object({
   'data-ai-hint': z.string().max(50, "AI hint is too long.").optional(),
   latitude: z.coerce.number().min(-90, "Invalid latitude.").max(90, "Invalid latitude.").optional().or(z.literal("")),
   longitude: z.coerce.number().min(-180, "Invalid longitude.").max(180, "Invalid longitude.").optional().or(z.literal("")),
+  ownerId: z.string().optional(),
 });
 
 type RestaurantFormValues = z.infer<typeof restaurantFormSchema>;
@@ -49,6 +50,7 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues }: Restau
       'data-ai-hint': defaultValues?.['data-ai-hint'] || "",
       latitude: defaultValues?.latitude || undefined,
       longitude: defaultValues?.longitude || undefined,
+      ownerId: defaultValues?.ownerId || "",
     },
   });
 
@@ -146,6 +148,19 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues }: Restau
             )}
           />
         </div>
+         <FormField
+          control={form.control}
+          name="ownerId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Owner User ID (Optional)</FormLabel>
+              <FormControl>
+                <Input placeholder="Enter the Firebase UID of the restaurant owner" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
         <FormField
           control={form.control}
           name="imageUrl"
