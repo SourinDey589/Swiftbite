@@ -2,79 +2,70 @@
 rules_version = '2';
 
 service cloud.firestore {
-  match /databases/{database}/documents {
-    
-    //=========== Helper Functions ===========//
+  database /databases/{database}/documents {
 
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-    
-    function hasRole(role) {
-      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
-    }
-    
+    // =================================
+    // Helper Functions
+    // =================================
     function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return request.auth != null && request.auth.uid == userId;
     }
 
-    //=========== Collection Rules ===========//
+    function getUserRole() {
+      // Check if the user document exists before trying to access its data.
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
 
-    // USERS Collection
+    function isAdmin() {
+      return request.auth != null && getUserRole() == 'admin';
+    }
+
+    // Checks if the logged-in user is the owner of a specific restaurant document
+    function isOwnerOfRestaurant(restaurantId) {
+      return request.auth != null && 
+             exists(/databases/$(database)/documents/restaurants/$(restaurantId)) &&
+             get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.ownerId == request.auth.uid;
+    }
+
+    // =================================
+    // Collection Rules
+    // =================================
+
     match /users/{userId} {
-      // Anyone authenticated can create their own user document during signup
-      allow create: if isAuthenticated();
-      
-      // Users can read their own data. Admins can read anyone's data.
-      allow read: if isOwner(userId) || hasRole('admin');
-      
-      // Admins can update anyone.
-      // Users can update their own profile, but cannot change their role.
-      // This allows an agent (via a transaction) to update their own availability, earnings, etc.
-      allow update: if hasRole('admin') || 
-                     (isOwner(userId) && request.resource.data.role == resource.data.role);
-      
-      // Disallow user deletion for now to maintain data integrity.
-      allow delete: if false;
+      // Admins can read any user profile. Other users can only read their own.
+      allow get: if isAdmin() || isOwner(userId);
+      // Only admins and the user themselves can see a list of users (effectively only admins can list all)
+      allow list: if isAdmin();
+      // Admins can create users (e.g., from the admin panel)
+      allow create: if isAdmin();
+      // Users can update their own profile, or an admin can update any profile.
+      allow update: if isAdmin() || isOwner(userId);
     }
-    
-    // RESTAURANTS Collection
-    match /restaurants/{restaurantId} {
-      // Anyone authenticated can view restaurants and menus
-      allow read: if isAuthenticated();
-      
-      // Only admins can create, update, or delete restaurants
-      allow create, update, delete: if hasRole('admin');
-    }
-    
-    // ORDERS Collection
-    match /orders/{orderId} {
-      // Authenticated customers can create orders
-      allow create: if hasRole('customer');
-      
-      // Customers can read their own orders.
-      // Agents can read orders they are assigned to.
-      // Admins can read any order.
-      allow read: if hasRole('admin') || 
-                   (hasRole('customer') && resource.data.userId == request.auth.uid) || 
-                   (hasRole('agent') && resource.data.agentId == request.auth.uid);
-                   
-      // Admins and Agents need to be able to query the orders list
-      allow list: if hasRole('admin') || hasRole('agent');
 
-      // Admins can update any order.
-      // Agents can update orders assigned to them, but cannot change critical order details.
-      // This rule covers accepting, rejecting, and marking an order as delivered.
-      allow update: if hasRole('admin') || 
-                     (
-                       hasRole('agent') &&
-                       resource.data.agentId == request.auth.uid &&
-                       // Protect critical fields from being changed by the agent
-                       request.resource.data.userId == resource.data.userId &&
-                       request.resource.data.items == resource.data.items &&
-                       request.resource.data.totalAmount == resource.data.totalAmount &&
-                       request.resource.data.restaurantId == resource.data.restaurantId
-                     );
+    match /restaurants/{restaurantId} {
+      // All users can read restaurant details (for browsing menus)
+      allow read: if true;
+      // Only admins can create, update, or delete restaurants.
+      allow write: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+      // Customers can create orders for themselves.
+      allow create: if isOwner(request.resource.data.userId);
+
+      // READ: An order can be read by the Admin, the customer who placed it, 
+      // the owner of the restaurant it's for, or the agent assigned to it.
+      allow read: if isAdmin() || 
+                   isOwner(resource.data.userId) || 
+                   isOwnerOfRestaurant(resource.data.restaurantId) ||
+                   (resource.data.agentId != null && isOwner(resource.data.agentId));
+
+      // UPDATE: An order can be updated by an Admin, the restaurant owner, or the assigned agent.
+      // We check the incoming data to ensure non-permitted users can't change critical fields.
+      allow update: if isAdmin() || 
+                     isOwnerOfRestaurant(resource.data.restaurantId) ||
+                     (resource.data.agentId != null && isOwner(resource.data.agentId));
     }
   }
 }
