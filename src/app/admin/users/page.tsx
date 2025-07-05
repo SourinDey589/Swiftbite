@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { getAllUsers } from "@/data/db";
 import type { User } from "@/types";
-import { Loader2, ShieldAlert, Users, Edit, Trash2, UserPlus } from "lucide-react";
+import { Loader2, ShieldAlert, Users, Edit, Trash2, UserPlus, DollarSign, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -126,8 +126,9 @@ export default function UserManagementPage() {
                   <TableRow>
                     <TableHead>Full Name</TableHead>
                     <TableHead>Email</TableHead>
-                    <TableHead>Phone</TableHead>
                     <TableHead>Role</TableHead>
+                    <TableHead>Deliveries</TableHead>
+                    <TableHead>Pending Payout</TableHead>
                     <TableHead>Created At</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -137,7 +138,6 @@ export default function UserManagementPage() {
                     <TableRow key={user.uid}>
                       <TableCell className="font-medium">{user.fullName || user.displayName || "N/A"}</TableCell>
                       <TableCell>{user.email}</TableCell>
-                      <TableCell>{user.phone || "N/A"}</TableCell>
                       <TableCell>
                         <Badge 
                           variant={user.role === 'admin' ? 'default' : user.role === 'agent' ? 'secondary' : 'outline'}
@@ -146,7 +146,17 @@ export default function UserManagementPage() {
                           {user.role}
                         </Badge>
                       </TableCell>
-                      <TableCell>{user.createdAt ? format(new Date(user.createdAt), "PPpp") : "N/A"}</TableCell>
+                      <TableCell>
+                         {user.role === 'agent' ? (
+                          <span className="flex items-center gap-1"><ListChecks className="h-4 w-4 text-muted-foreground"/> {user.deliveriesCompleted ?? 0}</span>
+                         ) : 'N/A'}
+                      </TableCell>
+                      <TableCell>
+                        {user.role === 'agent' ? (
+                          <span className="flex items-center gap-1"><DollarSign className="h-4 w-4 text-green-500"/> ${(user.pendingPayout ?? 0).toFixed(2)}</span>
+                        ) : 'N/A'}
+                      </TableCell>
+                      <TableCell>{user.createdAt ? format(new Date(user.createdAt), "PP") : "N/A"}</TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button variant="outline" size="sm" className="hover:border-primary" asChild>
                           <Link href={`/admin/users/${user.uid}/edit`}>

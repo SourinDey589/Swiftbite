@@ -19,7 +19,11 @@ import {
   DocumentData,
   writeBatch,
   limit,
+  runTransaction,
+  increment,
 } from 'firebase/firestore';
+
+const DELIVERY_PAY_PER_ORDER = 5.00; // $5 per delivery
 
 const transformDocument = <T extends { id: string }>(docSnap: DocumentSnapshot<DocumentData>): T | null => {
   if (!docSnap.exists()) return null;
@@ -384,22 +388,41 @@ export const agentRejectOrder = async (orderId: string, agentId: string): Promis
 export const agentUpdateOrderStatus = async (orderId: string, agentId: string, newStatus: OrderStatus): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
   console.log(`[DB] Agent ${agentId} updating order ${orderId} to status ${newStatus}`);
+
   try {
-    const batch = writeBatch(firestore);
-
-    const orderDocRef = doc(firestore, 'orders', orderId);
-    batch.update(orderDocRef, { status: newStatus, updatedAt: Timestamp.now() });
-
-    // If the order is delivered, the agent becomes available again
-    if (newStatus === 'delivered') {
+    await runTransaction(firestore, async (transaction) => {
+      const orderDocRef = doc(firestore, 'orders', orderId);
       const agentDocRef = doc(firestore, 'users', agentId);
-      batch.update(agentDocRef, { availabilityStatus: 'available' });
-    }
 
-    await batch.commit();
-    console.log(`[DB] Agent ${agentId} successfully updated order ${orderId}`);
+      const orderSnap = await transaction.get(orderDocRef);
+      if (!orderSnap.exists() || orderSnap.data().agentId !== agentId) {
+        throw new Error("Order not found or you are not assigned to this order.");
+      }
+      
+      const orderData = orderSnap.data();
+
+      // Update order status
+      transaction.update(orderDocRef, { status: newStatus, updatedAt: Timestamp.now() });
+
+      // If the order is delivered, the agent becomes available again and we calculate earnings
+      if (newStatus === 'delivered' && !orderData.earningsCalculated) {
+        transaction.update(agentDocRef, { 
+          availabilityStatus: 'available',
+          deliveriesCompleted: increment(1),
+          totalEarnings: increment(DELIVERY_PAY_PER_ORDER),
+          pendingPayout: increment(DELIVERY_PAY_PER_ORDER)
+        });
+        // Mark order as calculated
+        transaction.update(orderDocRef, { 
+          earningsCalculated: true,
+          deliveryFeeForAgent: DELIVERY_PAY_PER_ORDER
+        });
+      }
+    });
+
+    console.log(`[DB] Agent ${agentId} successfully updated order ${orderId} and processed earnings.`);
   } catch (error: any) {
-    console.error(`[DB] Error updating order ${orderId} by agent ${agentId}:`, error);
+    console.error(`[DB] Error in transaction for order ${orderId} by agent ${agentId}:`, error);
     throw error;
   }
 };
@@ -441,6 +464,8 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
     status: 'pending' as const,
     agentId: null,
     agentName: null,
+    earningsCalculated: false,
+    deliveryFeeForAgent: 0,
   };
   
   // Use setDoc with the custom ID
@@ -474,6 +499,10 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     phone: userData.phone || "",
     createdAt: userData.createdAt instanceof Date ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
     role: userData.role || 'customer',
+    deliveriesCompleted: userData.deliveriesCompleted || 0,
+    totalEarnings: userData.totalEarnings || 0,
+    pendingPayout: userData.pendingPayout || 0,
+    lastPayoutDate: userData.lastPayoutDate || null,
   };
 
   if (userData.role === 'agent') {
@@ -605,7 +634,13 @@ export const createNewAuthUserAndFirestoreDoc = async (userData: any): Promise<v
       createdAt: new Date(),
       role: userData.role, // Role comes from the admin form
       // Set default availability status if the new user is an agent
-      ...(userData.role === 'agent' && { availabilityStatus: 'available' }),
+      ...(userData.role === 'agent' && { 
+        availabilityStatus: 'available',
+        deliveriesCompleted: 0,
+        totalEarnings: 0,
+        pendingPayout: 0,
+        lastPayoutDate: null,
+      }),
     };
 
     // This existing function will handle writing to Firestore
@@ -618,5 +653,24 @@ export const createNewAuthUserAndFirestoreDoc = async (userData: any): Promise<v
   } finally {
     // 3. Clean up the temporary app instance
     await deleteApp(tempApp);
+  }
+};
+
+export const processAgentPayout = async (agentId: string): Promise<void> => {
+  if (!firestore) throw new Error('Firestore not initialized');
+  if (!agentId) throw new Error('Agent ID is required to process a payout.');
+  console.log(`[DB] Processing payout for agent ${agentId}`);
+  
+  const agentDocRef = doc(firestore, 'users', agentId);
+  
+  try {
+    await updateDoc(agentDocRef, {
+      pendingPayout: 0,
+      lastPayoutDate: Timestamp.now(),
+    });
+    console.log(`[DB] Successfully processed payout for agent ${agentId}`);
+  } catch (error: any) {
+    console.error(`[DB] Error processing payout for agent ${agentId}:`, error);
+    throw error;
   }
 };

@@ -4,10 +4,10 @@
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { getUserDocument, updateUser } from "@/data/db";
+import { getUserDocument, updateUser, processAgentPayout } from "@/data/db";
 import type { User, UserRole } from "@/types";
 import { userRolesList } from "@/types";
-import { Loader2, ShieldAlert, UserCog, Save, ArrowLeft } from "lucide-react";
+import { Loader2, ShieldAlert, UserCog, Save, ArrowLeft, DollarSign, ListChecks, Landmark, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,18 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { format } from "date-fns";
 
 
 const editUserSchema = z.object({
@@ -53,6 +65,7 @@ export default function EditUserPage() {
   const [targetUser, setTargetUser] = useState<User | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isProcessingPayout, setIsProcessingPayout] = useState(false);
 
   const form = useForm<EditUserFormValues>({
     resolver: zodResolver(editUserSchema),
@@ -62,6 +75,29 @@ export default function EditUserPage() {
       role: "customer",
     },
   });
+
+  const fetchUser = async () => {
+    setLoadingUser(true);
+    try {
+      const fetchedUser = await getUserDocument(userId);
+      if (fetchedUser) {
+        setTargetUser(fetchedUser);
+        form.reset({
+          fullName: fetchedUser.fullName || "",
+          phone: fetchedUser.phone || "",
+          role: fetchedUser.role || "customer",
+        });
+      } else {
+        toast({ title: "User not found", variant: "destructive" });
+        router.push("/admin/users");
+      }
+    } catch (error) {
+      console.error("Failed to fetch user:", error);
+      toast({ title: "Failed to load user data", description: String(error), variant: "destructive" });
+    } finally {
+      setLoadingUser(false);
+    }
+  };
 
   useEffect(() => {
     if (!authLoading) {
@@ -75,31 +111,9 @@ export default function EditUserPage() {
 
   useEffect(() => {
     if (isAdmin && userId) {
-      const fetchUser = async () => {
-        setLoadingUser(true);
-        try {
-          const fetchedUser = await getUserDocument(userId);
-          if (fetchedUser) {
-            setTargetUser(fetchedUser);
-            form.reset({
-              fullName: fetchedUser.fullName || "",
-              phone: fetchedUser.phone || "",
-              role: fetchedUser.role || "customer",
-            });
-          } else {
-            toast({ title: "User not found", variant: "destructive" });
-            router.push("/admin/users");
-          }
-        } catch (error) {
-          console.error("Failed to fetch user:", error);
-          toast({ title: "Failed to load user data", description: String(error), variant: "destructive" });
-        } finally {
-          setLoadingUser(false);
-        }
-      };
       fetchUser();
     }
-  }, [isAdmin, userId, form, router, toast]);
+  }, [isAdmin, userId]);
 
   const onSubmit = async (data: EditUserFormValues) => {
     if (!targetUser) return;
@@ -128,6 +142,25 @@ export default function EditUserPage() {
       toast({ title: "Update Failed", description: String(error), variant: "destructive" });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+  
+  const handleProcessPayout = async () => {
+    if (!targetUser || targetUser.role !== 'agent') return;
+    setIsProcessingPayout(true);
+    try {
+      await processAgentPayout(targetUser.uid);
+      toast({
+        title: "Payout Processed!",
+        description: `Pending payout for ${targetUser.fullName} has been cleared.`
+      });
+      // Refresh user data to show updated payout info
+      await fetchUser();
+    } catch (error) {
+       console.error("Failed to process payout:", error);
+       toast({ title: "Payout Failed", description: String(error), variant: "destructive" });
+    } finally {
+      setIsProcessingPayout(false);
     }
   };
 
@@ -167,88 +200,154 @@ export default function EditUserPage() {
       <Button variant="outline" onClick={() => router.push('/admin/users')} className="mb-6">
         <ArrowLeft className="mr-2 h-4 w-4" /> Back to User List
       </Button>
-      <Card className="max-w-2xl mx-auto shadow-xl">
-        <CardHeader>
-          <CardTitle className="text-2xl font-headline flex items-center gap-2">
-            <UserCog className="h-7 w-7 text-primary" /> Edit User Profile
-          </CardTitle>
-          <CardDescription>Modify the details for {targetUser?.email}.</CardDescription>
-        </CardHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
-            <CardContent className="space-y-6">
-              <div>
-                <Label htmlFor="email">Email (Read-only)</Label>
-                <Input id="email" value={targetUser?.email || ""} readOnly disabled className="mt-1 bg-muted/50"/>
-              </div>
-              
-              <FormField
-                control={form.control}
-                name="fullName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Full Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="John Doe" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="phone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Phone Number</FormLabel>
-                    <FormControl>
-                      <Input placeholder="+1234567890" type="tel" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="role"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Role</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      value={field.value}
-                      disabled={targetUser?.uid === adminUser?.uid && field.value === 'admin'}
-                    >
+
+      <div className="grid md:grid-cols-2 gap-8">
+        <Card className="shadow-xl">
+          <CardHeader>
+            <CardTitle className="text-2xl font-headline flex items-center gap-2">
+              <UserCog className="h-7 w-7 text-primary" /> Edit User Profile
+            </CardTitle>
+            <CardDescription>Modify the details for {targetUser?.email}.</CardDescription>
+          </CardHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)}>
+              <CardContent className="space-y-6">
+                <div>
+                  <Label htmlFor="email">Email (Read-only)</Label>
+                  <Input id="email" value={targetUser?.email || ""} readOnly disabled className="mt-1 bg-muted/50"/>
+                </div>
+                
+                <FormField
+                  control={form.control}
+                  name="fullName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Full Name</FormLabel>
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select user role" />
-                        </SelectTrigger>
+                        <Input placeholder="John Doe" {...field} />
                       </FormControl>
-                      <SelectContent>
-                        {userRolesList.map((role) => (
-                          <SelectItem key={role} value={role} className="capitalize">
-                            {role}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {targetUser?.uid === adminUser?.uid && field.value === 'admin' && (
-                       <p className="text-xs text-muted-foreground mt-1">(Cannot change your own admin role)</p>
-                     )}
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="phone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Phone Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="+1234567890" type="tel" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="role"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Role</FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        value={field.value}
+                        disabled={targetUser?.uid === adminUser?.uid && field.value === 'admin'}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select user role" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {userRolesList.map((role) => (
+                            <SelectItem key={role} value={role} className="capitalize">
+                              {role}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {targetUser?.uid === adminUser?.uid && field.value === 'admin' && (
+                         <p className="text-xs text-muted-foreground mt-1">(Cannot change your own admin role)</p>
+                       )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+              <CardFooter>
+                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                  {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                  Save Changes
+                </Button>
+              </CardFooter>
+            </form>
+          </Form>
+        </Card>
+
+        {targetUser?.role === 'agent' && (
+          <Card className="shadow-xl h-fit">
+            <CardHeader>
+              <CardTitle className="text-2xl font-headline flex items-center gap-2">
+                <DollarSign className="h-7 w-7 text-green-500" /> Agent Earnings
+              </CardTitle>
+              <CardDescription>Review and manage this agent's earnings and payouts.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+               <div className="flex items-center justify-between p-3 bg-muted/50 rounded-md">
+                 <div className="flex items-center gap-2">
+                    <ListChecks className="h-5 w-5 text-muted-foreground" />
+                    <span className="font-medium">Total Deliveries</span>
+                 </div>
+                 <span className="font-bold text-lg">{targetUser.deliveriesCompleted ?? 0}</span>
+               </div>
+               <div className="flex items-center justify-between p-3 bg-muted/50 rounded-md">
+                 <div className="flex items-center gap-2">
+                    <DollarSign className="h-5 w-5 text-muted-foreground" />
+                    <span className="font-medium">Total Earnings</span>
+                 </div>
+                 <span className="font-bold text-lg">${(targetUser.totalEarnings ?? 0).toFixed(2)}</span>
+               </div>
+               <div className="flex items-center justify-between p-3 bg-green-500/10 rounded-md border border-green-500/20">
+                 <div className="flex items-center gap-2">
+                    <Landmark className="h-5 w-5 text-green-600" />
+                    <span className="font-medium text-green-700">Pending Payout</span>
+                 </div>
+                 <span className="font-bold text-lg text-green-700">${(targetUser.pendingPayout ?? 0).toFixed(2)}</span>
+               </div>
+               <div className="flex items-center gap-2 text-sm text-muted-foreground pt-2">
+                  <CalendarClock className="h-4 w-4" />
+                  <span>Last Payout: {targetUser.lastPayoutDate ? format(new Date(targetUser.lastPayoutDate), "PPpp") : 'Never'}</span>
+               </div>
             </CardContent>
             <CardFooter>
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                Save Changes
-              </Button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                   <Button className="w-full" disabled={isProcessingPayout || (targetUser.pendingPayout ?? 0) === 0}>
+                    {isProcessingPayout ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                    Process Payout
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Process Payout Confirmation</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Are you sure you want to process a payout of <strong>${(targetUser.pendingPayout ?? 0).toFixed(2)}</strong> for {targetUser.fullName}?
+                      This will reset their pending balance to zero. This action cannot be undone.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleProcessPayout}>
+                      Yes, Process Payout
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </CardFooter>
-          </form>
-        </Form>
-      </Card>
+          </Card>
+        )}
+      </div>
     </div>
   );
 }

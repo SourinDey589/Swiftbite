@@ -12,6 +12,12 @@ export interface User {
   createdAt?: Date;
   role: UserRole;
   availabilityStatus?: AgentAvailabilityStatus; // Primarily for agents
+  
+  // Earnings and delivery tracking for agents
+  deliveriesCompleted?: number;
+  totalEarnings?: number;
+  pendingPayout?: number;
+  lastPayoutDate?: Date | null;
 }
 
 export interface MenuItem {
@@ -76,6 +82,10 @@ export interface Order {
   estimatedDeliveryTime?: string;
   agentId?: string | null; // ID of the assigned delivery agent
   agentName?: string | null; // Name of the assigned delivery agent (denormalized for display)
+  
+  // Earnings related fields
+  deliveryFeeForAgent?: number;
+  earningsCalculated?: boolean; // To prevent double-counting
 }
 
 export const foodCategories: string[] = [
