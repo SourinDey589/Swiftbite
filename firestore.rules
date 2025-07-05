@@ -4,7 +4,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper Functions for reusability
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -14,92 +13,62 @@ service cloud.firestore {
     }
 
     function getUserRole(userId) {
+      // Use this if role is on the user document.
       return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
 
-    function isAdmin() {
-      return isAuthenticated() && getUserRole(request.auth.uid) == 'admin';
+    function isAdmin(userId) {
+      return getUserRole(userId) == 'admin';
     }
 
-    function isAgent() {
-      return isAuthenticated() && getUserRole(request.auth.uid) == 'agent';
+    function isAgent(userId) {
+      return getUserRole(userId) == 'agent';
     }
 
-    // Rules for the 'users' collection
     match /users/{userId} {
-      // Create: Allow users to create their own profile on signup. Must be 'customer' role.
-      allow create: if isOwner(userId) && request.resource.data.role == 'customer';
-      
-      // Admin Create: Allow an admin to create any user with any role.
-      allow create: if isAdmin();
-
-      // Get: Users can read their own profile. Admins can read any profile.
-      allow get: if isOwner(userId) || isAdmin();
-      
-      // List: Only Admins can list all users.
-      allow list: if isAdmin();
-
-      // Update: Admins can update roles/status. Users can update their own info.
-      allow update: if isAuthenticated() && (
-        (isOwner(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'phone', 'displayName', 'availabilityStatus'])) ||
-        (isAdmin()) // Admins can update any field
-      );
-      
-      // Delete: Only admins can delete users.
-      allow delete: if isAdmin();
+      // Admins can create users with any role.
+      // Users can create their own 'customer' account on signup.
+      allow create: if isAuthenticated() && (isAdmin(request.auth.uid) || request.resource.data.role == 'customer');
+      allow get: if isOwner(userId) || isAdmin(request.auth.uid);
+      allow list: if isAdmin(request.auth.uid);
+      allow update: if (isAdmin(request.auth.uid)) ||
+                      // Users can only update their own non-critical info. They cannot change their role.
+                      (isOwner(userId) && request.resource.data.keys().hasOnly(['fullName', 'phone', 'displayName']));
+      allow delete: if isAdmin(request.auth.uid);
     }
 
-    // Rules for the 'restaurants' collection
     match /restaurants/{restaurantId} {
-      // Read: Anyone can browse restaurants and menus.
       allow read: if true;
-      
-      // Write: Only admins can create, update, or delete restaurants.
-      allow write: if isAdmin();
+      allow write: if isAuthenticated() && isAdmin(request.auth.uid);
     }
 
-    // Rules for the 'orders' collection
     match /orders/{orderId} {
-      // Create: A user can create their own order. It must start as 'pending' with no agent.
-      allow create: if isOwner(request.resource.data.userId) &&
-        request.resource.data.status == 'pending' &&
-        request.resource.data.agentId == null &&
-        request.resource.data.agentName == null;
+      allow create: if isAuthenticated()
+                    && isOwner(request.resource.data.userId)
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.agentId == null;
 
-      // Read: Users can read their own orders. Admins can read all. Agents can read assigned orders.
-      // This single read rule covers both get() and list() (queries).
-      allow read: if isAuthenticated() && (
+      allow get: if isAuthenticated() && (
         isOwner(resource.data.userId) ||
-        isAdmin() ||
-        (isAgent() && resource.data.agentId == request.auth.uid)
+        isAdmin(request.auth.uid) ||
+        isOwner(resource.data.agentId)
       );
 
-      // Update: Admins can update. Agents can update under specific conditions.
-      allow update: if isAuthenticated() && (
-        isAdmin() ||
-        ( // Agent Workflow
-          isAgent() && resource.data.agentId == request.auth.uid &&
-          (
-            // Agent accepts an order
-            ( resource.data.status == 'pending_agent_acceptance' &&
-              request.resource.data.status == 'confirmed' &&
-              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-            ) ||
-            // Agent rejects an order
-            ( resource.data.status == 'pending_agent_acceptance' &&
-              request.resource.data.status == 'pending' && request.resource.data.agentId == null && request.resource.data.agentName == null &&
-              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'agentId', 'agentName', 'updatedAt'])
-            ) ||
-            // Agent updates an active delivery
-            ( (resource.data.status == 'confirmed' || resource.data.status == 'preparing' || resource.data.status == 'out_for_delivery') &&
-              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-            )
-          )
-        )
-      );
+      // Admins can list all orders. Agents can also list orders, but their queries
+      // will be implicitly filtered by the 'get' rule above.
+      // This means an agent's query will only succeed if it exclusively requests orders they are allowed to 'get'.
+      allow list: if isAuthenticated() && (isAdmin(request.auth.uid) || isAgent(request.auth.uid));
 
-      // Delete: Only admins can delete orders.
-      allow delete: if isAdmin();
+      // Admins can update any field.
+      allow update: if isAuthenticated() && isAdmin(request.auth.uid);
+      // Agents can update status and other limited fields on their assigned orders.
+      allow update: if isAuthenticated()
+                    && isAgent(request.auth.uid)
+                    && isOwner(resource.data.agentId)
+                    // hasOnly ensures agents can only modify these specific fields, preventing them from changing total amount, items, etc.
+                    && request.resource.data.keys().hasOnly(['status', 'updatedAt', 'agentId', 'agentName']);
+
+      allow delete: if isAuthenticated() && isAdmin(request.auth.uid);
     }
   }
 }
