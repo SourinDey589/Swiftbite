@@ -5,59 +5,81 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // Helper Functions
-    function isAuthenticated() {
-      return request.auth != null;
+    function isAdmin() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    function isOwner(userId) {
-      return request.auth.uid == userId;
+    function isAgent(userId) {
+      // Use exists() to prevent errors if the user doc doesn't exist yet
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+             get(/databases/$(database)/documents/users/$(userId)).data.role == 'agent';
     }
     
-    function getUserData(userId) {
-        return get(/databases/$(database)/documents/users/$(userId)).data;
+    function isSignedIn() {
+      return request.auth != null;
     }
-
-    function getUserRole(userId) {
-      return getUserData(userId).role;
-    }
-
-    function isAdmin() {
-      return isAuthenticated() && getUserRole(request.auth.uid) == 'admin';
-    }
-
-    function isAgent() {
-      return isAuthenticated() && getUserRole(request.auth.uid) == 'agent';
-    }
-
-    // Collection: users
+    
+    // --- USERS ---
     match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
+      allow create: if isSignedIn() || isAdmin();
       allow list: if isAdmin();
-      allow create: if (isAuthenticated() && isOwner(userId) && request.resource.data.role == 'customer') || isAdmin();
-      // FIX: Allow agents to update their own availabilityStatus.
-      allow update: if isAdmin() || 
-                       (isOwner(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'phone', 'displayName'])) ||
-                       (isOwner(userId) && isAgent() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availabilityStatus']));
+      allow get: if isAdmin() || request.auth.uid == userId;
+
+      // Admins can update any user profile.
+      // A user can update their own profile as long as they don't change their role.
+      // This is the key fix for the "delivered" issue.
+      allow update: if isAdmin() || (request.auth.uid == userId && request.resource.data.role == resource.data.role);
+
       allow delete: if isAdmin();
     }
-
-    // Collection: restaurants
+    
+    // --- RESTAURANTS ---
     match /restaurants/{restaurantId} {
       allow read: if true;
       allow write: if isAdmin();
     }
-
-    // Collection: orders
+    
+    // --- ORDERS ---
     match /orders/{orderId} {
-      allow get: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin() || (isAgent() && resource.data.agentId == request.auth.uid));
-      allow list: if isAdmin() || isAgent();
-      allow create: if isAuthenticated() && 
-                       isOwner(request.resource.data.userId) &&
-                       request.resource.data.status == 'pending' &&
-                       request.resource.data.agentId == null;
-      allow update: if isAdmin() ||
-                       (isAgent() && resource.data.agentId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']));
-      allow delete: if isAdmin();
+      allow create: if request.auth.uid == request.resource.data.userId;
+      allow list: if isAdmin() || isAgent(request.auth.uid);
+      allow get: if isAdmin() || 
+                   request.auth.uid == resource.data.userId || 
+                   (resource.data.agentId != null && request.auth.uid == resource.data.agentId);
+
+      // Admins can update any order.
+      // The assigned agent can update the order based on valid state transitions.
+      allow update: if isAdmin() || 
+                      (request.auth.uid == resource.data.agentId && isAgentUpdatingOrder(request, resource.data));
+                      
+      allow delete: if false;
+
+      // Helper function to define valid state transitions for an order update by an agent.
+      // This is the key fix for the "decline" issue.
+      function isAgentUpdatingOrder(req, existingData) {
+        let incomingData = req.resource.data;
+        
+        // Case 1: Agent ACCEPTS the order
+        if (existingData.status == 'pending_agent_acceptance' && incomingData.status == 'confirmed') {
+          return true;
+        }
+
+        // Case 2: Agent REJECTS the order (returns it to the pool)
+        if (existingData.status == 'pending_agent_acceptance' && 
+            incomingData.status == 'pending' && 
+            incomingData.agentId == null && 
+            incomingData.agentName == null) {
+          return true;
+        }
+
+        // Case 3: Agent updates status during an ACTIVE delivery
+        if ((existingData.status == 'confirmed' || existingData.status == 'preparing' || existingData.status == 'out_for_delivery') && 
+            (incomingData.status == 'out_for_delivery' || incomingData.status == 'delivered')) {
+          return true;
+        }
+
+        return false;
+      }
     }
   }
 }
