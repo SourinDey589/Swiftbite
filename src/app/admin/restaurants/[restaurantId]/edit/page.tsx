@@ -112,7 +112,7 @@ export default function EditRestaurantPage() {
 
     const updateData: Partial<Restaurant> = {
         ...data,
-        supportManagerName: supportManager?.fullName || undefined,
+        supportManagerName: supportManager?.fullName || "",
         updatedAt: new Date(),
     };
     
@@ -410,3 +410,5 @@ export default function EditRestaurantPage() {
     </div>
   );
 }
+
+    

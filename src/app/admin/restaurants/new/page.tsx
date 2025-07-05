@@ -69,7 +69,7 @@ export default function NewRestaurantPage() {
         ...data,
         rating: 0,
         menu: [],
-        supportManagerName: supportManager?.fullName || undefined,
+        supportManagerName: supportManager?.fullName || "",
         createdAt: new Date(),
         updatedAt: new Date(),
     };
@@ -135,3 +135,5 @@ export default function NewRestaurantPage() {
     </div>
   );
 }
+
+    
