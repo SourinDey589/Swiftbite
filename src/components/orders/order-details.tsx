@@ -62,8 +62,20 @@ export function OrderDetailsDisplay({ order, customer }: OrderDetailsProps) {
                 ))}
               </ul>
             </div>
+            
             <Separator className="my-6" />
+            
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+              {customer && (
+                 <div className="md:col-span-2">
+                    <h4 className="font-semibold mb-2 flex items-center gap-2"><UserIcon className="h-4 w-4 text-primary" /> Customer Information</h4>
+                    <div className="pl-6 space-y-1 text-muted-foreground">
+                        <p><strong>Name:</strong> {customer.fullName || 'N/A'}</p>
+                        <p><strong>Email:</strong> {customer.email || 'N/A'}</p>
+                        <p><strong>Phone:</strong> {customer.phone || 'N/A'}</p>
+                    </div>
+                </div>
+              )}
                <div>
                 <h4 className="font-semibold mb-1">Pickup Address</h4>
                 <p className="text-muted-foreground">{order.restaurantAddress || 'N/A'}</p>
@@ -148,30 +160,6 @@ export function OrderDetailsDisplay({ order, customer }: OrderDetailsProps) {
           </CardContent>
         </Card>
         
-        {customer && (
-            <Card className="shadow-lg">
-                <CardHeader>
-                    <CardTitle className="text-xl font-headline flex items-center gap-2">
-                        <UserIcon className="h-5 w-5 text-primary" />
-                        Customer Details
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3 text-sm">
-                    <div className="flex items-center gap-3">
-                        <UserIcon className="h-4 w-4 text-muted-foreground" />
-                        <span>{customer.fullName || 'N/A'}</span>
-                    </div>
-                     <div className="flex items-center gap-3">
-                        <Mail className="h-4 w-4 text-muted-foreground" />
-                        <span>{customer.email || 'N/A'}</span>
-                    </div>
-                     <div className="flex items-center gap-3">
-                        <Phone className="h-4 w-4 text-muted-foreground" />
-                        <span>{customer.phone || 'N/A'}</span>
-                    </div>
-                </CardContent>
-            </Card>
-        )}
       </div>
     </div>
   );
