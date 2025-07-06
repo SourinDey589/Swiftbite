@@ -194,18 +194,11 @@ export const getRestaurants = async (): Promise<Restaurant[]> => {
     const restaurantsCol = collection(firestore, 'restaurants');
     console.log(`Fetching documents from 'restaurants' collection in project ${firestore.app.options.projectId}...`);
 
-    const q = query(restaurantsCol, limit(1));
-    const snapshotForSeedingCheck = await getDocs(q);
-    if (snapshotForSeedingCheck.empty) {
-      console.log("Restaurants collection is empty. Attempting to seed initial data...");
-      await seedInitialRestaurants();
-    }
-
     const restaurantSnapshot = await getDocs(restaurantsCol);
     console.log(`Fetched ${restaurantSnapshot.docs.length} documents from 'restaurants' collection.`);
 
     if (restaurantSnapshot.docs.length === 0) {
-        console.log("The 'restaurants' collection is still empty after attempting to seed or was not empty initially but query returned no documents. Please check your Firestore data and security rules.");
+        console.warn("The 'restaurants' collection is empty. Initial data may need to be seeded manually or via a script.");
     }
 
     return transformDocuments<Restaurant>(restaurantSnapshot.docs);
@@ -251,6 +244,14 @@ export const addRestaurant = async (data: Omit<Restaurant, 'id'>): Promise<Resta
       isActive: data.isActive === undefined ? true : data.isActive,
     };
     const docRef = await addDoc(restaurantsCol, newRestaurantData);
+    
+    // After creating the restaurant, update the owner's user document with the new restaurant ID
+    if (data.ownerId) {
+      const userDocRef = doc(firestore, 'users', data.ownerId);
+      await updateDoc(userDocRef, { restaurantId: docRef.id });
+      console.log(`[DB] Updated user ${data.ownerId} with restaurantId ${docRef.id}`);
+    }
+
     console.log("[DB] Restaurant added with ID:", docRef.id);
     const newRestaurantSnap = await getDoc(docRef);
     const createdRestaurant = transformDocument<Restaurant>(newRestaurantSnap);
@@ -536,6 +537,7 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     phone: userData.phone || "",
     createdAt: userData.createdAt instanceof Date ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
     role: userData.role || 'customer',
+    restaurantId: userData.restaurantId || null, // Include restaurantId
     deliveriesCompleted: userData.deliveriesCompleted || 0,
     totalEarnings: userData.totalEarnings || 0,
     pendingPayout: userData.pendingPayout || 0,

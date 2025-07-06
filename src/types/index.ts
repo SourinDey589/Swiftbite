@@ -13,6 +13,7 @@ export interface User {
   phone?: string;
   createdAt?: Date;
   role: UserRole;
+  restaurantId?: string | null; // Added field for restaurant owners
   availabilityStatus?: AgentAvailabilityStatus; // Primarily for agents
   
   // Earnings and delivery tracking for agents

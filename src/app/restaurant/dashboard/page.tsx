@@ -68,13 +68,12 @@ export default function RestaurantDashboardPage() {
     }
   }, [authLoading, isLoggedIn, isRestaurantOwner, user, router, toast]);
 
-  // Real-time order fetching
+  // Real-time order fetching - runs as soon as the user is identified as a restaurant owner
   useEffect(() => {
     if (!user || !isRestaurantOwner) return;
 
     setLoadingData(true);
     const ordersCol = collection(firestore, "orders");
-    // This is the key change: Query by ownerId directly, which is secure and efficient
     const q = query(
       ordersCol,
       where("ownerId", "==", user.uid)
@@ -90,13 +89,14 @@ export default function RestaurantDashboardPage() {
           updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined,
         } as Order;
       });
+      // Sort orders on the client-side to ensure descending order
       const sortedOrders = fetchedOrders.sort((a, b) => b.orderDate.getTime() - a.orderDate.getTime());
       setOrders(sortedOrders);
-       setLoadingData(false);
+      setLoadingData(false);
     }, (error) => {
       console.error("Error fetching real-time orders:", error);
       toast({ title: "Failed to load orders", description: String(error), variant: "destructive" });
-       setLoadingData(false);
+      setLoadingData(false);
     });
 
     return () => unsubscribe();
@@ -136,7 +136,7 @@ export default function RestaurantDashboardPage() {
     };
   }, [orders]);
 
-  if (authLoading || (isLoggedIn && loadingData)) {
+  if (authLoading || (isLoggedIn && loadingData && !restaurant)) {
     return (
       <div className="container py-12 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)]">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
@@ -227,7 +227,7 @@ export default function RestaurantDashboardPage() {
 
       <Separator className="my-10" />
 
-      {loadingData && orders.length === 0 ? (
+      {loadingData ? (
          <div className="flex justify-center items-center py-10">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
