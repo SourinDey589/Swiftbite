@@ -385,7 +385,7 @@ export const agentAcceptOrder = async (orderId: string, agentId: string): Promis
     const batch = writeBatch(firestore);
 
     const orderDocRef = doc(firestore, 'orders', orderId);
-    batch.update(orderDocRef, { status: 'confirmed', updatedAt: Timestamp.now() });
+    batch.update(orderDocRef, { status: 'out_for_delivery', updatedAt: Timestamp.now() });
 
     const agentDocRef = doc(firestore, 'users', agentId);
     batch.update(agentDocRef, { availabilityStatus: 'on_delivery' });

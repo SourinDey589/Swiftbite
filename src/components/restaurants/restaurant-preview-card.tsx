@@ -17,7 +17,7 @@ export function RestaurantPreviewCard({ restaurant }: RestaurantPreviewCardProps
       <CardHeader className="p-0 relative">
         <Link href={`/restaurants/${restaurant.id}`} aria-label={`View menu for ${restaurant.name}`}>
           <Image
-            src={restaurant.logoUrl}
+            src={restaurant.logoUrl || "https://placehold.co/400x200.png"}
             alt={`Logo of ${restaurant.name}`}
             width={400}
             height={200}

@@ -61,6 +61,8 @@ const getBadgeVariant = (status: OrderStatus) => {
     case 'out_for_delivery':
     case 'preparing':
       return 'secondary';
+    case 'ready_for_pickup':
+        return 'default'
     default:
       return 'secondary';
   }
@@ -310,7 +312,7 @@ export default function AdminOrdersPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                             {order.status === "pending" && !order.agentId && (
+                             {order.status === "ready_for_pickup" && !order.agentId && (
                                 <DropdownMenuItem onClick={() => openAssignAgentDialog(order)}>
                                     <Bike className="mr-2 h-4 w-4" /> Assign Agent
                                 </DropdownMenuItem>
