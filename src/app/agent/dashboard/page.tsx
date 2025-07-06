@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useEffect, useState, useMemo } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { agentAcceptOrder, agentRejectOrder, agentUpdateOrderStatus } from "@/data/db";
+import { agentAcceptOrder, agentRejectOrder, agentUpdateOrderStatus, agentClaimOrder } from "@/data/db";
 import type { Order, OrderStatus } from "@/types";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ShieldAlert, Bike, PackageSearch, User, MapPin, Check, X, Briefcase, History, DollarSign, ListChecks, Landmark, Store } from "lucide-react";
+import { Loader2, ShieldAlert, Bike, PackageSearch, User, MapPin, Check, X, Briefcase, History, DollarSign, ListChecks, Landmark, Store, PackagePlus } from "lucide-react";
 import { format } from "date-fns";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
@@ -27,8 +27,12 @@ export default function AgentDashboardPage() {
   const { user, isLoggedIn, loading: authLoading, isAgent } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loadingOrders, setLoadingOrders] = useState(true);
+  
+  const [assignedOrders, setAssignedOrders] = useState<Order[]>([]);
+  const [availableOrders, setAvailableOrders] = useState<Order[]>([]);
+  
+  const [loadingAssigned, setLoadingAssigned] = useState(true);
+  const [loadingAvailable, setLoadingAvailable] = useState(true);
 
   useEffect(() => {
     if (!authLoading) {
@@ -40,52 +44,72 @@ export default function AgentDashboardPage() {
     }
   }, [authLoading, isLoggedIn, isAgent, router]);
 
+  // Listener for orders explicitly assigned to this agent
   useEffect(() => {
     if (user && isAgent) {
-      setLoadingOrders(true);
+      setLoadingAssigned(true);
       const ordersCol = collection(firestore, "orders");
       const q = query(ordersCol, where("agentId", "==", user.uid));
 
-      const unsubscribe = onSnapshot(
-        q,
-        (snapshot) => {
-          const fetchedOrders = snapshot.docs.map((doc) => {
-            const data = doc.data();
-            const orderDate = data.orderDate instanceof Timestamp ? data.orderDate.toDate() : new Date(data.orderDate);
-            const updatedAt = data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : (data.updatedAt ? new Date(data.updatedAt) : undefined);
-            
-            return {
-              ...data,
-              id: doc.id,
-              orderDate,
-              updatedAt,
-            } as Order;
-          }).sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
-
-          setOrders(fetchedOrders);
-          setLoadingOrders(false);
-        },
-        (error) => {
-          console.error("Error fetching real-time agent orders:", error);
-          toast({ title: "Failed to load orders", description: String(error), variant: "destructive" });
-          setLoadingOrders(false);
-        }
-      );
-
-      // Cleanup subscription on unmount
+      const unsubscribe = onSnapshot(q, (snapshot) => {
+        const fetchedOrders = snapshot.docs.map((doc) => {
+          const data = doc.data();
+          return {
+            ...data,
+            id: doc.id,
+            orderDate: (data.orderDate as Timestamp).toDate(),
+            updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined,
+          } as Order;
+        }).sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+        
+        setAssignedOrders(fetchedOrders);
+        setLoadingAssigned(false);
+      }, (error) => {
+        console.error("Error fetching assigned orders:", error);
+        toast({ title: "Failed to load assigned orders", description: String(error), variant: "destructive" });
+        setLoadingAssigned(false);
+      });
+      return () => unsubscribe();
+    }
+  }, [user, isAgent, toast]);
+  
+  // Listener for publicly available orders
+  useEffect(() => {
+     if (user && isAgent) {
+      setLoadingAvailable(true);
+      const ordersCol = collection(firestore, "orders");
+      const q = query(ordersCol, where("status", "==", "ready_for_pickup"), where("agentId", "==", null));
+      
+      const unsubscribe = onSnapshot(q, (snapshot) => {
+         const fetchedOrders = snapshot.docs.map((doc) => {
+          const data = doc.data();
+          return {
+            ...data,
+            id: doc.id,
+            orderDate: (data.orderDate as Timestamp).toDate(),
+            updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined,
+          } as Order;
+        });
+        setAvailableOrders(fetchedOrders);
+        setLoadingAvailable(false);
+      }, (error) => {
+        console.error("Error fetching available orders:", error);
+        toast({ title: "Failed to load available orders", description: "This could be a permissions issue.", variant: "destructive" });
+        setLoadingAvailable(false);
+      });
       return () => unsubscribe();
     }
   }, [user, isAgent, toast]);
 
   const { requests, activeDeliveries } = useMemo(() => {
-    const requests = orders.filter(o => o.status === 'pending_agent_acceptance');
-    const activeDeliveries = orders.filter(o => 
+    const requests = assignedOrders.filter(o => o.status === 'pending_agent_acceptance');
+    const activeDeliveries = assignedOrders.filter(o => 
       o.status !== 'pending_agent_acceptance' && 
       o.status !== 'delivered' && 
       o.status !== 'cancelled'
     );
     return { requests, activeDeliveries };
-  }, [orders]);
+  }, [assignedOrders]);
 
   const handleAcceptOrder = async (orderId: string) => {
     if (!user) return;
@@ -106,6 +130,20 @@ export default function AgentDashboardPage() {
       toast({ title: "Failed to reject order", description: String(error), variant: "destructive" });
     }
   };
+  
+  const handleClaimOrder = async (order: Order) => {
+    if (!user) return;
+    try {
+      await agentClaimOrder(order.id, user);
+      toast({
+        title: "Order Claimed!",
+        description: `Order #${order.id} is now in your active deliveries.`,
+        variant: "default",
+      });
+    } catch (error) {
+      toast({ title: "Failed to claim order", description: String(error), variant: "destructive" });
+    }
+  };
 
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
     if (!user) return;
@@ -121,8 +159,10 @@ export default function AgentDashboardPage() {
       toast({ title: "Status Update Failed", description: String(error), variant: "destructive" });
     }
   };
+  
+  const dashboardLoading = authLoading || loadingAssigned || loadingAvailable;
 
-  if (authLoading || (isLoggedIn && !isAgent && loadingOrders)) {
+  if (dashboardLoading && !user) {
     return (
       <div className="container py-12 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)]">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
@@ -190,22 +230,23 @@ export default function AgentDashboardPage() {
         </div>
       </section>
 
-      {loadingOrders ? (
+      {dashboardLoading ? (
         <div className="flex justify-center items-center py-10">
           <Loader2 className="h-12 w-12 animate-spin text-primary" />
         </div>
       ) : (
         <div className="space-y-12">
-          {/* New Delivery Requests Section */}
+        
+          {/* Available for Pickup Section */}
           <section>
             <h2 className="text-2xl font-bold font-headline mb-4 flex items-center gap-2">
-              <PackageSearch className="h-7 w-7 text-accent" /> New Delivery Requests ({requests.length})
+              <PackagePlus className="h-7 w-7 text-accent" /> Available for Pickup ({availableOrders.length})
             </h2>
-            {requests.length === 0 ? (
-              <p className="text-muted-foreground pl-2">No new requests. Check back soon!</p>
+            {loadingAvailable ? <Loader2 className="animate-spin" /> : availableOrders.length === 0 ? (
+              <p className="text-muted-foreground pl-2">No jobs available right now. Check back soon!</p>
             ) : (
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {requests.map(order => (
+                {availableOrders.map(order => (
                   <Card key={order.id} className="shadow-lg hover:shadow-xl transition-shadow flex flex-col bg-accent/10 border-accent">
                     <CardHeader>
                       <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
@@ -216,20 +257,56 @@ export default function AgentDashboardPage() {
                     <CardContent className="flex-grow space-y-3">
                        <div className="flex items-start gap-2 text-sm">
                           <Store className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                          <div>
-                              <p className="text-xs text-muted-foreground">Pickup From</p>
-                              <p className="font-semibold">{order.restaurantAddress || 'N/A'}</p>
-                          </div>
+                          <p className="font-semibold">{order.restaurantAddress || 'N/A'}</p>
                       </div>
                       <div className="flex items-start gap-2 text-sm">
                         <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                        <div>
-                            <p className="text-xs text-muted-foreground">Deliver To</p>
-                            <p className="font-semibold">{order.deliveryAddress}</p>
-                        </div>
+                        <p className="font-semibold">{order.deliveryAddress}</p>
+                      </div>
+                      <p className="text-sm text-muted-foreground pt-2">Ready at: {format(new Date(order.updatedAt || order.orderDate), "h:mm a")}</p>
+                       <p className="font-semibold">Total: ${order.totalAmount.toFixed(2)}</p>
+                    </CardContent>
+                    <CardFooter>
+                      <Button onClick={() => handleClaimOrder(order)} className="w-full">
+                        <Check className="mr-2 h-4 w-4" /> Accept Delivery
+                      </Button>
+                    </CardFooter>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <Separator />
+        
+          {/* New Delivery Requests Section (Assigned by Admin) */}
+          <section>
+            <h2 className="text-2xl font-bold font-headline mb-4 flex items-center gap-2">
+              <PackageSearch className="h-7 w-7 text-primary" /> Your Assigned Requests ({requests.length})
+            </h2>
+            {requests.length === 0 ? (
+              <p className="text-muted-foreground pl-2">No new requests assigned directly to you.</p>
+            ) : (
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {requests.map(order => (
+                  <Card key={order.id} className="shadow-lg hover:shadow-xl transition-shadow flex flex-col">
+                    <CardHeader>
+                      <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
+                      <CardDescription>
+                        From: <span className="font-semibold text-primary">{order.restaurantName}</span>
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex-grow space-y-3">
+                       <div className="flex items-start gap-2 text-sm">
+                          <Store className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                           <p className="font-semibold">{order.restaurantAddress || 'N/A'}</p>
+                      </div>
+                      <div className="flex items-start gap-2 text-sm">
+                        <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                        <p className="font-semibold">{order.deliveryAddress}</p>
                       </div>
                       <p className="text-sm text-muted-foreground pt-2">
-                        Placed: {format(new Date(order.orderDate), "MMM d, h:mm a")}
+                        Assigned: {format(new Date(order.updatedAt || order.orderDate), "MMM d, h:mm a")}
                       </p>
                        <p className="font-semibold">Total: ${order.totalAmount.toFixed(2)}</p>
                     </CardContent>
@@ -274,17 +351,11 @@ export default function AgentDashboardPage() {
                     <CardContent className="flex-grow space-y-3">
                       <div className="flex items-start gap-2 text-sm">
                           <Store className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                          <div>
-                              <p className="text-xs text-muted-foreground">Pickup From</p>
-                              <p className="font-semibold text-sm">{order.restaurantAddress || 'N/A'}</p>
-                          </div>
+                          <p className="font-semibold text-sm">{order.restaurantAddress || 'N/A'}</p>
                       </div>
                       <div className="flex items-start gap-2 text-sm">
                           <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                          <div>
-                              <p className="text-xs text-muted-foreground">Deliver To</p>
-                              <p className="font-semibold text-sm">{order.deliveryAddress}</p>
-                          </div>
+                          <p className="font-semibold text-sm">{order.deliveryAddress}</p>
                       </div>
                       <div className="flex items-center gap-2 text-sm pt-2">
                           <User className="h-4 w-4 text-muted-foreground shrink-0"/>

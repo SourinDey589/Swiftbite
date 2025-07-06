@@ -87,15 +87,7 @@ export const getRestaurants = async (): Promise<Restaurant[]> => {
   }
   try {
     const restaurantsCol = collection(firestore, 'restaurants');
-    console.log(`Fetching documents from 'restaurants' collection in project ${firestore.app.options.projectId}...`);
-
     const restaurantSnapshot = await getDocs(restaurantsCol);
-    console.log(`Fetched ${restaurantSnapshot.docs.length} documents from 'restaurants' collection.`);
-
-    if (restaurantSnapshot.docs.length === 0) {
-        console.warn("The 'restaurants' collection is empty. Initial data may need to be seeded manually or via a script.");
-    }
-
     return transformDocuments<Restaurant>(restaurantSnapshot.docs);
   } catch (error) {
     console.error("Error fetching restaurants:", error);
@@ -300,7 +292,7 @@ export const agentRejectOrder = async (orderId: string, agentId: string): Promis
   try {
     const orderDocRef = doc(firestore, 'orders', orderId);
     await updateDoc(orderDocRef, {
-      status: 'pending',
+      status: 'ready_for_pickup', // Return to the available pool
       agentId: null,
       agentName: null,
       updatedAt: Timestamp.now(),
@@ -311,6 +303,48 @@ export const agentRejectOrder = async (orderId: string, agentId: string): Promis
     throw error;
   }
 };
+
+// New function for agents to claim an unassigned order
+export const agentClaimOrder = async (orderId: string, agent: User): Promise<void> => {
+  if (!firestore) throw new Error('Firestore not initialized');
+  if (!agent.uid || !agent.fullName) throw new Error('Agent details are incomplete.');
+
+  try {
+    await runTransaction(firestore, async (transaction) => {
+      const orderDocRef = doc(firestore, 'orders', orderId);
+      const agentDocRef = doc(firestore, 'users', agent.uid);
+
+      const orderSnap = await transaction.get(orderDocRef);
+      if (!orderSnap.exists()) {
+        throw new Error("Order not found.");
+      }
+
+      const orderData = orderSnap.data();
+      if (orderData.status !== 'ready_for_pickup' || orderData.agentId) {
+        throw new Error("This order is no longer available to be claimed.");
+      }
+
+      // All good, claim the order
+      transaction.update(orderDocRef, {
+        agentId: agent.uid,
+        agentName: agent.fullName,
+        status: 'out_for_delivery', // Agent claims it and is immediately out for delivery
+        updatedAt: Timestamp.now(),
+      });
+
+      // Set agent to be on delivery
+      transaction.update(agentDocRef, {
+        availabilityStatus: 'on_delivery',
+      });
+    });
+    console.log(`[DB] Agent ${agent.uid} successfully claimed order ${orderId}`);
+  } catch (error: any) {
+    console.error(`[DB] Transaction failed for agent ${agent.uid} claiming order ${orderId}:`, error);
+    // Re-throw the specific error message to be displayed in the UI
+    throw new Error(error.message || "Failed to claim order due to a conflict or server error.");
+  }
+};
+
 
 export const agentUpdateOrderStatus = async (orderId: string, agentId: string, newStatus: OrderStatus): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
@@ -448,7 +482,7 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     await setDoc(userDocRef, dataToSave, { merge: true });
     console.log(`[DB] Successfully created/updated user document for UID: ${userData.uid}`);
   } catch (error: any) {
-    console.error(`[DB] CreateUserDocument Error: Failed to set document for UID ${userData.uid}. Path: users/${userData.uid}. Error:`, error.message, error.stack, error);
+    console.error(`[DB] CreateUserDocument Error: Failed to set document for UID ${userData.uid}. Error:`, error.message, error.stack, error);
     throw error;
   }
 };
