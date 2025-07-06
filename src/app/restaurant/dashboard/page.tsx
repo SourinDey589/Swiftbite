@@ -9,7 +9,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import type { Order, Restaurant, OrderStatus } from "@/types";
 import { getRestaurantByOwnerId, restaurantUpdateOrderStatus } from "@/data/db";
 import { useToast } from "@/hooks/use-toast";
-import { ChefHat, Loader2, ShieldAlert, ListOrdered, CheckCircle, XCircle, CookingPot, Bike } from "lucide-react";
+import { ChefHat, Loader2, ShieldAlert, ListOrdered, CheckCircle, XCircle, CookingPot, Bike, Store, DollarSign, ClipboardList, Package } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -76,8 +76,6 @@ export default function RestaurantDashboardPage() {
     if (!restaurant) return;
     setLoadingData(true);
     const ordersCol = collection(firestore, "orders");
-    // Removed orderBy from the query to avoid needing a composite index.
-    // Sorting will be done on the client.
     const q = query(
       ordersCol,
       where("restaurantId", "==", restaurant.id)
@@ -93,7 +91,6 @@ export default function RestaurantDashboardPage() {
           updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined,
         } as Order;
       });
-      // Sort orders by date descending on the client
       const sortedOrders = fetchedOrders.sort((a, b) => b.orderDate.getTime() - a.orderDate.getTime());
       setOrders(sortedOrders);
        setLoadingData(false);
@@ -120,12 +117,25 @@ export default function RestaurantDashboardPage() {
     }
   };
 
-  const { newOrders, preparingOrders, readyOrders } = useMemo(() => ({
+  const { newOrders } = useMemo(() => ({
     newOrders: orders.filter(o => o.status === 'pending'),
-    preparingOrders: orders.filter(o => o.status === 'confirmed' || o.status === 'preparing'),
-    readyOrders: orders.filter(o => o.status === 'ready_for_pickup'),
   }), [orders]);
 
+  const stats = useMemo(() => {
+    if (!orders) {
+      return { totalRevenue: 0, totalOrders: 0, pendingOrders: 0 };
+    }
+    const deliveredOrders = orders.filter((o) => o.status === 'delivered');
+    const totalRevenue = deliveredOrders.reduce((sum, order) => sum + order.totalAmount, 0);
+    const totalOrders = orders.length;
+    const pendingOrdersCount = orders.filter(o => o.status === 'pending').length;
+
+    return {
+      totalRevenue,
+      totalOrders,
+      pendingOrders: pendingOrdersCount,
+    };
+  }, [orders]);
 
   if (authLoading || (isLoggedIn && !restaurant && loadingData)) {
     return (
@@ -168,6 +178,56 @@ export default function RestaurantDashboardPage() {
         </p>
       </header>
       
+      {/* Stats and Info Section */}
+      <section className="mb-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <Card className="lg:col-span-1 shadow-lg">
+            <CardHeader>
+                <CardTitle className="text-lg font-headline flex items-center gap-2">
+                    <Store className="h-6 w-6 text-primary" /> Restaurant Info
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm space-y-2">
+                <p className="font-semibold">{restaurant?.name}</p>
+                <p className="text-muted-foreground text-xs">{restaurant?.address}</p>
+                <Separator className="my-2"/>
+                <p className="text-xs text-muted-foreground">Dashboard for</p>
+                <p>{user?.fullName || user?.email}</p>
+            </CardContent>
+        </Card>
+        <Card className="shadow-lg">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+                <DollarSign className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+                <div className="text-2xl font-bold">${stats.totalRevenue.toFixed(2)}</div>
+                <p className="text-xs text-muted-foreground">From delivered orders</p>
+            </CardContent>
+        </Card>
+        <Card className="shadow-lg">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
+                <ClipboardList className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+                <div className="text-2xl font-bold">{stats.totalOrders}</div>
+                <p className="text-xs text-muted-foreground">All-time orders received</p>
+            </CardContent>
+        </Card>
+        <Card className="shadow-lg">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Pending Orders</CardTitle>
+                <Package className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+                <div className="text-2xl font-bold">{stats.pendingOrders}</div>
+                <p className="text-xs text-muted-foreground">Awaiting confirmation</p>
+            </CardContent>
+        </Card>
+      </section>
+
+      <Separator className="my-10" />
+
       {loadingData && orders.length === 0 ? (
          <div className="flex justify-center items-center py-10">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
