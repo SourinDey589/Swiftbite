@@ -78,111 +78,6 @@ const generateCustomId = (prefix: 'CUS' | 'ORD', zone: string = 'GLOBAL'): strin
 };
 
 
-const sampleRestaurants: Omit<Restaurant, 'id'>[] = [
-  {
-    name: "Luigi's Pizzeria",
-    cuisine: 'Italian',
-    rating: 4.5,
-    deliveryTime: '25-35 min',
-    address: '123 Pizza Lane, Flavor Town',
-    latitude: 40.712776, 
-    longitude: -74.005974,
-    contactPhone: "+1234567890",
-    contactEmail: "contact@luigis.example.com",
-    logoUrl: 'https://placehold.co/600x400.png',
-    bannerUrl: 'https://placehold.co/1200x400.png',
-    'data-ai-hint': 'italian pizza',
-    ownerId: "RESTAURANT_OWNER_UID_1", // Placeholder
-    openingHours: "11:00",
-    closingHours: "22:00",
-    verificationStatus: 'approved',
-    isActive: true,
-    menu: [
-      { id: 'lp-margherita', name: 'Margherita Pizza', description: 'Classic delight with fresh mozzarella, tangy tomato sauce, and aromatic basil, all on a crispy, golden-brown crust.', price: 12.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'margherita pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria', isVegetarian: true, rating: 4.8, portionSize: '12-inch', flavorProfile: 'Cheesy & Herbaceous' },
-      { id: 'lp-pepperoni', name: 'Pepperoni Pizza', description: 'A timeless favorite featuring a generous layer of spicy pepperoni over melted mozzarella and a rich tomato base.', price: 14.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pepperoni pizza', category: 'Pizza', restaurantId: 'luigis-pizzeria', isVegetarian: false, rating: 4.7, portionSize: '12-inch', flavorProfile: 'Spicy & Savory' },
-      { id: 'lp-salad', name: 'Caesar Salad', description: 'Crisp romaine lettuce tossed with our signature Caesar dressing, crunchy croutons, and freshly grated Parmesan cheese.', price: 8.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'caesar salad', category: 'Salads', restaurantId: 'luigis-pizzeria', isVegetarian: true, rating: 4.4, portionSize: 'Serves 1', flavorProfile: 'Creamy & Tangy' },
-    ],
-  },
-  {
-    name: 'Bangkok Street Food',
-    cuisine: 'Thai',
-    rating: 4.7,
-    deliveryTime: '30-40 min',
-    address: '456 Spice Alley, Noodle City',
-    latitude: 13.756331, 
-    longitude: 100.501762,
-    contactPhone: "+1234567891",
-    contactEmail: "contact@bangkokstreet.example.com",
-    logoUrl: 'https://placehold.co/600x400.png',
-    bannerUrl: 'https://placehold.co/1200x400.png',
-    'data-ai-hint': 'thai food',
-    ownerId: "RESTAURANT_OWNER_UID_2", // Placeholder
-    openingHours: "12:00",
-    closingHours: "21:00",
-    verificationStatus: 'approved',
-    isActive: true,
-    menu: [
-      { id: 'bsf-padthai', name: 'Pad Thai', description: 'Stir-fried rice noodles with succulent shrimp, tofu, bean sprouts, and a tangy tamarind sauce, topped with crushed peanuts.', price: 13.50, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'pad thai', category: 'Noodles', restaurantId: 'bangkok-street-food', isVegetarian: false, rating: 4.9, portionSize: 'Serves 1-2', flavorProfile: 'Sweet & Sour' },
-      { id: 'bsf-greencurry', name: 'Green Curry', description: 'Aromatic and spicy coconut green curry with tender chicken pieces, bamboo shoots, and fresh Thai basil.', price: 12.75, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'green curry', category: 'Curries', restaurantId: 'bangkok-street-food', isVegetarian: false, rating: 4.7, portionSize: '350g', flavorProfile: 'Spicy & Creamy' },
-      { id: 'bsf-tomyum', name: 'Tom Yum Soup', description: 'A classic hot and sour soup infused with fragrant lemongrass, galangal, kaffir lime leaves, and juicy shrimp.', price: 7.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'tom yum', category: 'Soups', restaurantId: 'bangkok-street-food', isVegetarian: false, rating: 4.6, portionSize: '300ml', flavorProfile: 'Sour & Spicy' },
-    ],
-  },
-  {
-    name: "Spicy Bites",
-    cuisine: 'North Indian',
-    rating: 4.6,
-    deliveryTime: '25-35 min',
-    address: '789 Curry Lane, New Delhi',
-    latitude: 28.6139,
-    longitude: 77.2090,
-    contactPhone: "+919876543210",
-    contactEmail: "contact@spicybites.example.com",
-    logoUrl: 'https://placehold.co/600x400.png',
-    bannerUrl: 'https://placehold.co/1200x400.png',
-    'data-ai-hint': 'indian curry',
-    ownerId: "RESTAURANT_OWNER_UID_3", // Placeholder
-    openingHours: "10:00",
-    closingHours: "23:00",
-    verificationStatus: 'approved',
-    isActive: true,
-    menu: [
-        { id: 'sb-pbm', name: 'Paneer Butter Masala', description: 'Creamy tomato-based curry with soft paneer cubes, cooked in butter and Indian spices.', price: 11.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'butter curry', category: 'Vegetarian', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.6, portionSize: 'Serves 1–2', flavorProfile: 'Mild, Creamy, Rich' },
-        { id: 'sb-ctm', name: 'Chicken Tikka Masala', description: 'Grilled marinated chicken in a spiced creamy tomato gravy.', price: 13.49, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'spicy chicken', category: 'Chicken', restaurantId: 'spicy-bites', isVegetarian: false, rating: 4.7, portionSize: 'Serves 1', flavorProfile: 'Spicy, Smoky' },
-        { id: 'sb-rc', name: 'Rajma Chawal', description: 'Slow-cooked kidney beans served with steamed basmati rice.', price: 9.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'beans rice', category: 'Vegetarian', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.3, portionSize: 'Full Plate', flavorProfile: 'Earthy, Mild' },
-        { id: 'sb-mrj', name: 'Mutton Rogan Josh', description: 'Kashmiri lamb curry with bold spices and slow-cooked gravy.', price: 15.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'lamb curry', category: 'Meat', restaurantId: 'spicy-bites', isVegetarian: false, rating: 4.6, portionSize: 'Serves 1', flavorProfile: 'Rich, Aromatic' },
-        { id: 'sb-cb', name: 'Chole Bhature', description: 'Spiced chickpeas served with deep-fried puffed bread.', price: 8.49, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'fried bread', category: 'Vegetarian', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.5, portionSize: '2 Bhature + Chole', flavorProfile: 'Tangy, Spicy' },
-        { id: 'sb-bn', name: 'Butter Naan', description: 'Tandoori-cooked naan bread brushed with melted butter.', price: 2.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'naan bread', category: 'Bread', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.8, portionSize: '1 Piece', flavorProfile: 'Buttery, Soft' },
-        { id: 'sb-dm', name: 'Dal Makhani', description: 'Creamy lentils cooked overnight with butter and mild spices.', price: 10.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'lentil curry', category: 'Vegetarian', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.4, portionSize: 'Serves 2', flavorProfile: 'Creamy, Smoky' },
-        { id: 'sb-ap', name: 'Aloo Paratha', description: 'Whole wheat flatbread stuffed with spiced mashed potatoes.', price: 6.49, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'stuffed flatbread', category: 'Vegetarian', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.2, portionSize: '2 Parathas', flavorProfile: 'Savory, Spiced' },
-        { id: 'sb-tc', name: 'Tandoori Chicken (Half)', description: 'Chicken marinated in yogurt and spices, cooked in a tandoor.', price: 12.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'grilled chicken', category: 'Chicken', restaurantId: 'spicy-bites', isVegetarian: false, rating: 4.6, portionSize: '4 Pieces', flavorProfile: 'Smoky, Juicy' },
-        { id: 'sb-gj', name: 'Gulab Jamun', description: 'Milk-based fried balls soaked in saffron sugar syrup.', price: 3.99, imageUrl: 'https://placehold.co/300x200.png', 'data-ai-hint': 'sweet syrup', category: 'Dessert', restaurantId: 'spicy-bites', isVegetarian: true, rating: 4.9, portionSize: '2 Pieces', flavorProfile: 'Sweet, Rich' },
-    ],
-  },
-];
-
-export const seedInitialRestaurants = async (): Promise<void> => {
-  if (!firestore) {
-    console.error("Firestore instance is not available for seeding.");
-    return;
-  }
-  console.log("Attempting to seed initial restaurant data...");
-  const batch = writeBatch(firestore);
-  sampleRestaurants.forEach(restaurant => {
-    const restaurantId = restaurant.name.toLowerCase().replace(/\s+/g, '-');
-    const menuWithRestaurantId = restaurant.menu?.map(item => ({ ...item, restaurantId })) || [];
-    const restaurantData = { ...restaurant, menu: menuWithRestaurantId, createdAt: Timestamp.now(), updatedAt: Timestamp.now() };
-    const restaurantRef = doc(firestore, 'restaurants', restaurantId);
-    batch.set(restaurantRef, restaurantData);
-  });
-  try {
-    await batch.commit();
-    console.log("Successfully seeded initial restaurant data.");
-  } catch (error) {
-    console.error("Error seeding initial restaurant data:", error);
-  }
-};
-
-
 export const getRestaurants = async (): Promise<Restaurant[]> => {
   if (firestore && firestore.app && firestore.app.options && firestore.app.options.projectId) {
     // console.log('Firestore initialized with projectId:', firestore.app.options.projectId);
@@ -743,12 +638,17 @@ export const restaurantUpdateOrderStatus = async (orderId: string, restaurantId:
   if (!firestore) throw new Error('Firestore not initialized');
   
   const orderDocRef = doc(firestore, 'orders', orderId);
+
+  // The client-side pre-check is removed. We will rely on Firestore's security rules 
+  // as the single source of truth for authorizing this update. The rules will ensure 
+  // that only the legitimate owner of the restaurant can modify the order's status.
+  // If the update fails, the catch block in the component will receive a specific
+  // 'permission-denied' error from Firestore, which is more accurate.
   
-  // Optional: Verify the restaurant has authority over this order before updating
-  // This is good practice and can be done here or more securely in Firestore Rules
   const orderSnap = await getDoc(orderDocRef);
-  if (!orderSnap.exists() || orderSnap.data().restaurantId !== restaurantId) {
-    throw new Error("Order not found or you do not have permission to modify it.");
+  if (!orderSnap.exists()) {
+    // This check is still valid to ensure we're not trying to update a non-existent document.
+    throw new Error("Order not found.");
   }
   
   await updateDoc(orderDocRef, {
