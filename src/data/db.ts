@@ -481,15 +481,21 @@ export const getOrderById = async (orderId: string): Promise<Order | undefined> 
   return order || undefined;
 };
 
-export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 'status' | 'updatedAt'>): Promise<Order> => {
+export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 'status' | 'updatedAt' | 'ownerId'>): Promise<Order> => {
   const now = Timestamp.fromDate(new Date());
 
   // Generate the new custom ID for the order
   const newOrderId = generateCustomId('ORD', 'NYC'); // Using 'NYC' as a placeholder zone
 
+  const restaurant = await getRestaurantById(orderData.restaurantId);
+  if (!restaurant) {
+    throw new Error(`Restaurant with ID ${orderData.restaurantId} not found.`);
+  }
+
   const newOrderData = {
     ...orderData,
     id: newOrderId, // Also store it inside the document for convenience
+    ownerId: restaurant.ownerId, // Add the owner's UID to the order
     orderDate: now,
     updatedAt: now,
     status: 'pending' as const,

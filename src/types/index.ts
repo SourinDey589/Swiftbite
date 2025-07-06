@@ -107,6 +107,7 @@ export interface Order {
   id: string;
   userId: string;
   restaurantId: string;
+  ownerId: string; // The restaurant owner's UID for security rules
   restaurantName:string;
   restaurantAddress: string; // The pickup address for the agent
   items: OrderItem[];

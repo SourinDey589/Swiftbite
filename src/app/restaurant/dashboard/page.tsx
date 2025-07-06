@@ -52,7 +52,6 @@ export default function RestaurantDashboardPage() {
         router.replace("/");
       } else if (user) {
         const fetchData = async () => {
-          setLoadingData(true);
           try {
             const ownedRestaurant = await getRestaurantByOwnerId(user.uid);
             if (ownedRestaurant) {
@@ -62,8 +61,6 @@ export default function RestaurantDashboardPage() {
             }
           } catch (error) {
             toast({ title: "Error loading restaurant data", description: String(error), variant: "destructive" });
-          } finally {
-            setLoadingData(false);
           }
         };
         fetchData();
@@ -73,12 +70,14 @@ export default function RestaurantDashboardPage() {
 
   // Real-time order fetching
   useEffect(() => {
-    if (!restaurant) return;
+    if (!user || !isRestaurantOwner) return;
+
     setLoadingData(true);
     const ordersCol = collection(firestore, "orders");
+    // This is the key change: Query by ownerId directly, which is secure and efficient
     const q = query(
       ordersCol,
-      where("restaurantId", "==", restaurant.id)
+      where("ownerId", "==", user.uid)
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -101,7 +100,7 @@ export default function RestaurantDashboardPage() {
     });
 
     return () => unsubscribe();
-  }, [restaurant, toast]);
+  }, [user, isRestaurantOwner, toast]);
   
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
     if (!restaurant) return;
@@ -137,7 +136,7 @@ export default function RestaurantDashboardPage() {
     };
   }, [orders]);
 
-  if (authLoading || (isLoggedIn && !restaurant && loadingData)) {
+  if (authLoading || (isLoggedIn && loadingData)) {
     return (
       <div className="container py-12 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)]">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
