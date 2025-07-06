@@ -10,7 +10,7 @@ import type { Order, OrderStatus } from "@/types";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ShieldAlert, Bike, PackageSearch, User, MapPin, Check, X, Briefcase, History, DollarSign, ListChecks, Landmark } from "lucide-react";
+import { Loader2, ShieldAlert, Bike, PackageSearch, User, MapPin, Check, X, Briefcase, History, DollarSign, ListChecks, Landmark, Store } from "lucide-react";
 import { format } from "date-fns";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
@@ -214,11 +214,21 @@ export default function AgentDashboardPage() {
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="flex-grow space-y-3">
+                       <div className="flex items-start gap-2 text-sm">
+                          <Store className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                          <div>
+                              <p className="text-xs text-muted-foreground">Pickup From</p>
+                              <p className="font-semibold">{order.restaurantAddress || 'N/A'}</p>
+                          </div>
+                      </div>
                       <div className="flex items-start gap-2 text-sm">
                         <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                        <p className="font-semibold">{order.deliveryAddress}</p>
+                        <div>
+                            <p className="text-xs text-muted-foreground">Deliver To</p>
+                            <p className="font-semibold">{order.deliveryAddress}</p>
+                        </div>
                       </div>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-sm text-muted-foreground pt-2">
                         Placed: {format(new Date(order.orderDate), "MMM d, h:mm a")}
                       </p>
                        <p className="font-semibold">Total: ${order.totalAmount.toFixed(2)}</p>
@@ -263,14 +273,24 @@ export default function AgentDashboardPage() {
                     </CardHeader>
                     <CardContent className="flex-grow space-y-3">
                       <div className="flex items-start gap-2 text-sm">
-                          <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                          <p className="font-semibold">{order.deliveryAddress}</p>
+                          <Store className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                          <div>
+                              <p className="text-xs text-muted-foreground">Pickup From</p>
+                              <p className="font-semibold text-sm">{order.restaurantAddress || 'N/A'}</p>
+                          </div>
                       </div>
-                      <div className="flex items-center gap-2 text-sm">
+                      <div className="flex items-start gap-2 text-sm">
+                          <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                          <div>
+                              <p className="text-xs text-muted-foreground">Deliver To</p>
+                              <p className="font-semibold text-sm">{order.deliveryAddress}</p>
+                          </div>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm pt-2">
                           <User className="h-4 w-4 text-muted-foreground shrink-0"/>
                           <p>Customer ID: {order.userId.substring(0, 10)}...</p>
                       </div>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                           Accepted: {format(new Date(order.updatedAt || order.orderDate), "MMM d, h:mm a")}
                       </p>
                     </CardContent>

@@ -63,7 +63,11 @@ export function OrderDetailsDisplay({ order }: OrderDetailsProps) {
               </ul>
             </div>
             <Separator className="my-6" />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+               <div>
+                <h4 className="font-semibold mb-1">Pickup Address</h4>
+                <p className="text-muted-foreground">{order.restaurantAddress || 'N/A'}</p>
+              </div>
               <div>
                 <h4 className="font-semibold mb-1">Delivery Address</h4>
                 <p className="text-muted-foreground">{order.deliveryAddress}</p>

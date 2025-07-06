@@ -108,12 +108,13 @@ export interface Order {
   userId: string;
   restaurantId: string;
   restaurantName:string;
+  restaurantAddress: string; // The pickup address for the agent
   items: OrderItem[];
   totalAmount: number;
   status: OrderStatus;
   orderDate: Date;
   updatedAt?: Date;
-  deliveryAddress: string;
+  deliveryAddress: string; // The customer's delivery address
   estimatedDeliveryTime?: string;
   agentId?: string | null; // ID of the assigned delivery agent
   agentName?: string | null; // Name of the assigned delivery agent (denormalized for display)

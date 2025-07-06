@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -91,8 +92,9 @@ export default function CheckoutPage() {
     try {
       const newOrder = await createOrder({
         userId: user.uid,
-        restaurantId: restaurantId || "unknown-restaurant", // Ensure restaurantId is a string
+        restaurantId: restaurantId || "unknown-restaurant",
         restaurantName: restaurant?.name || "Unknown Restaurant",
+        restaurantAddress: restaurant?.address || "Address not available",
         items: orderItems,
         totalAmount: totalPrice + 2.99 + totalPrice * 0.08, // Match cart total
         deliveryAddress: `${values.address}, ${values.city}, ${values.postalCode}`,
