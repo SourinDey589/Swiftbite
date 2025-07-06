@@ -3,8 +3,8 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getOrderById } from '@/data/db';
-import type { Order } from '@/types';
+import { getOrderById, getUserDocument } from '@/data/db';
+import type { Order, User } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { OrderDetailsDisplay } from '@/components/orders/order-details';
@@ -16,12 +16,13 @@ import { Loader2, PackageSearch } from 'lucide-react';
 export default function OrderPage() {
   const params = useParams();
   const router = useRouter();
-  const { isLoggedIn, loading: authLoading } = useAuth();
+  const { user, isLoggedIn, loading: authLoading, isAdmin, isAgent } = useAuth();
   const { toast } = useToast();
   
   const orderId = params.orderId as string;
 
   const [order, setOrder] = useState<Order | null>(null);
+  const [customer, setCustomer] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,14 +39,34 @@ export default function OrderPage() {
       return;
     }
 
-    if (orderId) {
+    if (orderId && user) {
       const fetchOrder = async () => {
         setLoading(true);
         setError(null);
         try {
           const fetchedOrder = await getOrderById(orderId);
           if (fetchedOrder) {
+            // Client-side permission check
+            const isOwner = fetchedOrder.userId === user.uid;
+            const isAssignedAgent = fetchedOrder.agentId === user.uid;
+            const isRestaurantOwner = fetchedOrder.ownerId === user.uid;
+
+            if (!isOwner && !isAdmin && !isAssignedAgent && !isRestaurantOwner) {
+                setError("You do not have permission to view this order.");
+                setLoading(false);
+                return;
+            }
+
             setOrder(fetchedOrder);
+            
+            // For admins, agents, or restaurant owners, also fetch the customer's details.
+            if (isAdmin || isAssignedAgent || isRestaurantOwner) {
+                const fetchedCustomer = await getUserDocument(fetchedOrder.userId);
+                if(fetchedCustomer) {
+                    setCustomer(fetchedCustomer);
+                }
+            }
+
           } else {
             setError("Sorry, we couldn't find an order with that ID.");
           }
@@ -62,7 +83,7 @@ export default function OrderPage() {
       };
       fetchOrder();
     }
-  }, [orderId, isLoggedIn, authLoading, router, toast]);
+  }, [orderId, user, isLoggedIn, authLoading, router, toast, isAdmin]);
 
   if (loading || authLoading) {
     return (
@@ -96,7 +117,7 @@ export default function OrderPage() {
           Track your delicious meal every step of the way!
         </p>
       </header>
-      <OrderDetailsDisplay order={order} />
+      <OrderDetailsDisplay order={order} customer={customer} />
     </div>
   );
 }
