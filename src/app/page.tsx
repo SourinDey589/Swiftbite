@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-preview-card";
 import { getRestaurants } from "@/data/db";
@@ -30,34 +30,68 @@ const dynamicTexts = [
   },
 ];
 
+const TYPEWRITER_SPEED = 60; // Faster typing speed in ms
+const PAUSE_DURATION = 3000; // Pause after typing completes in ms
+const FADE_DURATION_MS = 700; // Duration for headline fade in ms
 
 export default function HomePage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  // Dynamic text animation logic
   const [textIndex, setTextIndex] = useState(0);
-  const [isFading, setIsFading] = useState(false);
+  const [displayedSubtitle, setDisplayedSubtitle] = useState('');
+  const [isHeadlineFading, setIsHeadlineFading] = useState(false);
+  
+  const typingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const cycleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // This is the core effect that manages the entire animation cycle.
   useEffect(() => {
-    const textChangeInterval = setInterval(() => {
-      setIsFading(true); // Trigger fade-out
+    // Function to start the typewriter effect for the current textIndex.
+    const startTypewriter = () => {
+      // Clear any existing typing interval to prevent multiple running timers
+      if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
 
-      // Wait for the fade-out transition to complete before changing the text
-      const changeTextTimeout = setTimeout(() => {
+      const targetSubtitle = dynamicTexts[textIndex].subtitle;
+      let charIndex = 0;
+      setDisplayedSubtitle(''); // Reset for the new subtitle
+
+      typingIntervalRef.current = setInterval(() => {
+        if (charIndex < targetSubtitle.length) {
+          setDisplayedSubtitle((prev) => prev + targetSubtitle.charAt(charIndex));
+          charIndex++;
+        } else {
+          // Typing is complete for this subtitle
+          if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+          
+          // Set a timeout to start the next cycle after a pause
+          cycleTimeoutRef.current = setTimeout(startNextCycle, PAUSE_DURATION);
+        }
+      }, TYPEWRITER_SPEED);
+    };
+
+    // Function to trigger the change to the next set of texts.
+    const startNextCycle = () => {
+      setIsHeadlineFading(true); // Fade out current headline
+      
+      // After the fade duration, update the text index which re-triggers this effect.
+      setTimeout(() => {
         setTextIndex((prevIndex) => (prevIndex + 1) % dynamicTexts.length);
-        setIsFading(false); // Trigger fade-in
-      }, 500); // Duration should match the CSS transition duration
+        setIsHeadlineFading(false);
+      }, FADE_DURATION_MS);
+    };
 
-      return () => clearTimeout(changeTextTimeout);
-    }, 5000); // Change text every 5 seconds
+    startTypewriter();
 
-    return () => clearInterval(textChangeInterval);
-  }, []);
+    // Cleanup function to clear all timers when the component unmounts or textIndex changes.
+    return () => {
+      if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+      if (cycleTimeoutRef.current) clearTimeout(cycleTimeoutRef.current);
+    };
+  }, [textIndex]);
 
-
-  // Effect for restaurant fetching
+  // Effect for fetching restaurants (runs only once)
   useEffect(() => {
     const fetchRestaurants = async () => {
       setLoading(true);
@@ -75,6 +109,8 @@ export default function HomePage() {
     fetchRestaurants();
   }, []);
 
+  const isTyping = displayedSubtitle.length < dynamicTexts[textIndex].subtitle.length;
+
   return (
     <>
       {/* Hero Section */}
@@ -82,11 +118,12 @@ export default function HomePage() {
          <div className="absolute inset-0 bg-gradient-to-br from-primary via-orange-500 to-amber-500 opacity-90"></div>
          <div className="container relative z-10">
             <Utensils className="h-16 w-16 mx-auto mb-6" />
-            <h1 className={`text-5xl md:text-6xl font-bold font-headline tracking-tight transition-opacity duration-500 ${isFading ? 'opacity-0' : 'opacity-100'}`}>
+            <h1 className={`text-5xl md:text-6xl font-bold font-headline tracking-tight transition-opacity duration-700 ${isHeadlineFading ? 'opacity-0' : 'opacity-100'}`}>
                 {dynamicTexts[textIndex].headline}
             </h1>
-            <p className={`mt-4 text-lg md:text-xl text-primary-foreground/90 max-w-2xl mx-auto min-h-[56px] md:min-h-[56px] transition-opacity duration-500 ${isFading ? 'opacity-0' : 'opacity-100'}`}>
-                {dynamicTexts[textIndex].subtitle}
+            <p className="mt-4 text-lg md:text-xl text-primary-foreground/90 max-w-2xl mx-auto min-h-[56px] md:min-h-[56px]">
+                {displayedSubtitle}
+                <span className={`inline-block ml-1 transition-opacity duration-300 ${isTyping ? 'animate-pulse opacity-100' : 'opacity-0'}`}>|</span>
             </p>
             <div className="mt-8 max-w-lg mx-auto animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
                 <div className="relative">
