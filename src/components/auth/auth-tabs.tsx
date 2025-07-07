@@ -15,11 +15,10 @@ import { useToast } from "@/hooks/use-toast";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { UtensilsCrossed, Soup, Pizza, Beef, Loader2 } from "lucide-react";
+import { UtensilsCrossed, Soup, Pizza, Beef, Loader2, User as UserIcon, Mail, KeyRound, Phone } from "lucide-react";
 import {
   Form,
   FormControl,
-  FormField,
   FormItem,
   FormMessage,
 } from "@/components/ui/form";
@@ -34,6 +33,7 @@ const signupSchema = z.object({
   fullName: z.string().min(2, { message: "Full name must be at least 2 characters." }),
   email: z.string().email({ message: "Invalid email address." }),
   password: z.string().min(6, { message: "Password must be at least 6 characters." }),
+  phone: z.string().regex(/^\+?[1-9]\d{1,14}$/, { message: "Invalid phone number format (e.g., +1234567890)." }),
 });
 
 type LoginValues = z.infer<typeof loginSchema>;
@@ -64,7 +64,7 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
 
   const signupForm = useForm<SignupValues>({
       resolver: zodResolver(signupSchema),
-      defaultValues: { fullName: "", email: "", password: "" },
+      defaultValues: { fullName: "", email: "", password: "", phone: "" },
   });
 
   const handleLogin = async (values: LoginValues) => {
@@ -92,7 +92,7 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
           uid: firebaseUser.uid,
           email: firebaseUser.email,
           fullName: values.fullName,
-          phone: "", // Phone is not in this form, default to empty
+          phone: values.phone,
           createdAt: new Date(),
           role: 'customer',
         };
@@ -194,8 +194,8 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
             {activeTab === "login" ? (
               <Form {...loginForm}>
                 <form onSubmit={loginForm.handleSubmit(handleLogin)} className="space-y-4">
-                  <FormField control={loginForm.control} name="email" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Email" type="email" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                  <FormField control={loginForm.control} name="password" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Password" type="password" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={loginForm.control} name="email" render={({ field }) => ( <FormItem><FormControl><div className="relative"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="Email" type="email" {...field} /></div></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={loginForm.control} name="password" render={({ field }) => ( <FormItem><FormControl><div className="relative"><KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="Password" type="password" {...field} /></div></FormControl><FormMessage /></FormItem> )} />
                   {error && <p className="text-sm font-medium text-destructive text-center">{error}</p>}
                   <Button type="submit" className="w-full font-semibold" variant="secondary" disabled={loading}>
                      {loading ? <Loader2 className="animate-spin" /> : "Log In"}
@@ -205,9 +205,10 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
             ) : (
               <Form {...signupForm}>
                 <form onSubmit={signupForm.handleSubmit(handleSignup)} className="space-y-4">
-                  <FormField control={signupForm.control} name="fullName" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Full Name" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                  <FormField control={signupForm.control} name="email" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Email" type="email" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                  <FormField control={signupForm.control} name="password" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Password" type="password" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={signupForm.control} name="fullName" render={({ field }) => ( <FormItem><FormControl><div className="relative"><UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="Full Name" {...field} /></div></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={signupForm.control} name="email" render={({ field }) => ( <FormItem><FormControl><div className="relative"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="Email" type="email" {...field} /></div></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={signupForm.control} name="password" render={({ field }) => ( <FormItem><FormControl><div className="relative"><KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="Password" type="password" {...field} /></div></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={signupForm.control} name="phone" render={({ field }) => ( <FormItem><FormControl><div className="relative"><Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="Phone Number" type="tel" {...field} /></div></FormControl><FormMessage /></FormItem> )} />
                    {error && <p className="text-sm font-medium text-destructive text-center">{error}</p>}
                   <Button type="submit" className="w-full font-semibold" variant="secondary" disabled={loading}>
                     {loading ? <Loader2 className="animate-spin" /> : "Sign Up"}
