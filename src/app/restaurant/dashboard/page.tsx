@@ -119,64 +119,71 @@ export default function RestaurantDashboardPage() {
     return displayedSubtitle.length < dynamicTexts[textIndex].subtitle.length;
   }, [displayedSubtitle, textIndex, dynamicTexts]);
 
-  // Auth and restaurant data fetching
+  // Auth check
   useEffect(() => {
     if (!authLoading) {
       if (!isLoggedIn) {
         router.replace("/login?redirect=/restaurant/dashboard");
       } else if (!isRestaurantOwner) {
         router.replace("/");
-      } else if (user) {
-        setLoadingData(true);
-        const fetchData = async () => {
-          try {
-            const ownedRestaurant = await getRestaurantByOwnerId(user.uid);
-            if (ownedRestaurant) {
-              setRestaurant(ownedRestaurant);
-            } else {
-              toast({ title: "No Restaurant Found", description: "Your user account is not associated with a restaurant.", variant: "destructive" });
-              setLoadingData(false);
-            }
-          } catch (error) {
-            toast({ title: "Error loading restaurant data", description: String(error), variant: "destructive" });
-            setLoadingData(false);
-          }
-        };
-        fetchData();
       }
     }
-  }, [authLoading, isLoggedIn, isRestaurantOwner, user, router, toast]);
+  }, [authLoading, isLoggedIn, isRestaurantOwner, router]);
 
-  // Real-time order fetching
+  // Combined data fetching for restaurant and its orders
   useEffect(() => {
     if (!user || !isRestaurantOwner) return;
 
-    const q = query(
-      collection(firestore, "orders"),
-      where("ownerId", "==", user.uid)
-    );
+    setLoadingData(true);
+    let unsubscribe: () => void = () => {};
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const fetchedOrders = snapshot.docs.map((doc) => {
-        const data = doc.data();
-        return {
-          ...data,
-          id: doc.id,
-          orderDate: (data.orderDate as Timestamp).toDate(),
-          updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined,
-        } as Order;
-      });
-      
-      const sortedOrders = fetchedOrders.sort((a,b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
-      setOrders(sortedOrders);
-      setLoadingData(false);
-    }, (error) => {
-      console.error("Error fetching real-time orders:", error);
-      toast({ title: "Failed to load orders", description: String(error), variant: "destructive" });
-      setLoadingData(false);
-    });
+    const fetchRestaurantAndOrders = async () => {
+      try {
+        const ownedRestaurant = await getRestaurantByOwnerId(user.uid);
+        if (ownedRestaurant) {
+          setRestaurant(ownedRestaurant);
 
-    return () => unsubscribe();
+          // After finding the restaurant, listen for its orders using the restaurantId
+          const q = query(
+            collection(firestore, "orders"),
+            where("restaurantId", "==", ownedRestaurant.id)
+          );
+          
+          unsubscribe = onSnapshot(q, (snapshot) => {
+            const fetchedOrders = snapshot.docs.map((doc) => {
+              const data = doc.data();
+              return {
+                ...data,
+                id: doc.id,
+                orderDate: (data.orderDate as Timestamp).toDate(),
+                updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined,
+              } as Order;
+            });
+            const sortedOrders = fetchedOrders.sort((a,b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+            setOrders(sortedOrders);
+            setLoadingData(false); // Done loading once orders are fetched
+          }, (error) => {
+            console.error("Error fetching real-time orders:", error);
+            toast({ title: "Failed to load orders", description: String(error), variant: "destructive" });
+            setLoadingData(false);
+          });
+
+        } else {
+          toast({ title: "No Restaurant Found", description: "Your user account is not associated with a restaurant.", variant: "destructive" });
+          setLoadingData(false);
+        }
+      } catch (error) {
+        toast({ title: "Error loading restaurant data", description: String(error), variant: "destructive" });
+        setLoadingData(false);
+      }
+    };
+
+    fetchRestaurantAndOrders();
+
+    // Cleanup subscription on unmount
+    return () => {
+      unsubscribe();
+    };
   }, [user, isRestaurantOwner, toast]);
   
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
