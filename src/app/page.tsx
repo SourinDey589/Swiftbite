@@ -202,8 +202,8 @@ export default function HomePage() {
             <Image
               src={HeroImg}
               alt="A vibrant bowl of fresh fruits and juices, representing delicious food delivery"
-              width={550}
-              height={550}
+              width={600}
+              height={600}
               className="object-contain"
               data-ai-hint="food bowl illustration"
               priority
