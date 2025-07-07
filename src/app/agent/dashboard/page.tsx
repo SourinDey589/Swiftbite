@@ -23,7 +23,7 @@ import {
 import { collection, onSnapshot, query, where, Timestamp } from "firebase/firestore";
 import { firestore } from "@/lib/firebase-config";
 import Image from "next/image";
-import AgentHero from "@/components/Assets/AgentHero.png";
+import AgentHero from "@/components/Assets/delivery-agent-hero-section.png";
 
 
 export default function AgentDashboardPage() {
@@ -202,12 +202,12 @@ export default function AgentDashboardPage() {
           <div className="flex justify-center">
              <Image 
                 src={AgentHero}
-                alt="Delivery agent on a scooter"
+                alt="Delivery agent on a scooter, ready for a delivery"
                 width={450}
                 height={450}
                 className="object-contain"
                 priority
-                data-ai-hint="delivery scooter"
+                data-ai-hint="delivery agent"
              />
           </div>
         </div>
