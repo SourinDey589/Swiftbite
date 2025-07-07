@@ -1,89 +1,74 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Helper functions
-    function isAuth() {
+    
+    // Helper functions for security rules
+    function isSignedIn() {
       return request.auth != null;
     }
     
-    function isUser(uid) {
-      return isAuth() && request.auth.uid == uid;
+    function isUser(userId) {
+      return isSignedIn() && request.auth.uid == userId;
     }
-    
-    function getRole() {
-      // Assumes user's role is stored in their user document
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
     
     function isAdmin() {
-      return isAuth() && getRole() == 'admin';
+      return isSignedIn() && getUserData().role == 'admin';
     }
     
     function isAgent() {
-      return isAuth() && getRole() == 'agent';
+        return isSignedIn() && getUserData().role == 'agent';
     }
     
     function isRestaurantOwner() {
-      return isAuth() && getRole() == 'restaurant';
+        return isSignedIn() && getUserData().role == 'restaurant';
     }
 
-    // User profiles can be read by any authenticated user,
-    // but only modified by the user themselves or an admin.
-    match /users/{userId} {
-      allow read: if isAuth();
+    // Restaurants: Publicly readable, but only writable by admins or the assigned owner.
+    match /restaurants/{restaurantId} {
+      allow read: if true; // Allows anyone to see restaurant listings
       allow create: if isAdmin();
-      allow update: if isAdmin() || isUser(userId);
+      allow update: if isAdmin() || (isRestaurantOwner() && getUserData().restaurantId == restaurantId);
       allow delete: if isAdmin();
     }
-    
-    // Restaurants can be read by anyone, but only managed by admins.
-    match /restaurants/{restaurantId} {
-      allow read: if isAuth();
-      allow create, update, delete: if isAdmin();
+
+    // Users: Users can only read/write their own data. Admins can read/write any user data.
+    match /users/{userId} {
+      allow read: if isUser(userId) || isAdmin();
+      allow create: if isUser(userId) || isAdmin();
+      allow update: if isUser(userId) || isAdmin();
+      allow delete: if isAdmin();
     }
-    
+
+    // Orders: Complex rules based on user role
     match /orders/{orderId} {
-      // GET: Who can read a single, specific order document?
-      allow get: if isAuth() && (
+      // Who can read an order?
+      // 1. The customer who placed it.
+      // 2. An admin.
+      // 3. The agent assigned to it.
+      // 4. The restaurant owner it belongs to.
+      // 5. ANY agent can read orders that are "ready_for_pickup" and have no agent assigned yet.
+      allow read: if isSignedIn() && (
         isUser(resource.data.userId) ||
         isAdmin() ||
         (isAgent() && request.auth.uid == resource.data.agentId) ||
-        (isRestaurantOwner() && request.auth.uid == resource.data.ownerId)
+        (isRestaurantOwner() && getUserData().restaurantId == resource.data.restaurantId) ||
+        (isAgent() && resource.data.status == 'ready_for_pickup' && resource.data.agentId == null)
       );
 
-      // LIST: Who can query the orders collection?
-      allow list: if isAuth() && (
-        isAdmin() ||
-        (getRole() == 'customer' && request.query.get('where.userId') == request.auth.uid) ||
-        (isAgent() && (
-            request.query.get('where.agentId') == request.auth.uid ||
-            (request.query.get('where.status') == 'ready_for_pickup' && request.query.get('where.agentId') == null)
-        )) ||
-        (isRestaurantOwner() && request.query.get('where.ownerId') == request.auth.uid)
-      );
+      // Who can create an order? Any signed-in user for themselves.
+      allow create: if isUser(request.resource.data.userId);
 
-      // CREATE: Only authenticated customers can create orders for themselves.
-      allow create: if isAuth() && 
-        request.resource.data.userId == request.auth.uid && 
-        getRole() == 'customer';
-        
-      // UPDATE: Who can update an order?
-      allow update: if isAuth() && (
-        isAdmin() ||
-        (isRestaurantOwner() && request.resource.data.ownerId == request.auth.uid) ||
-        (isAgent() && (
-            // Claiming an unassigned order
-            (request.resource.data.agentId == request.auth.uid && resource.data.agentId == null) ||
-            // Updating an already assigned order
-            (resource.data.agentId == request.auth.uid)
-        ))
-      );
-
-      // DELETE: Only admins can delete orders.
-      allow delete: if isAdmin();
+      // Who can update an order?
+      // This is the most complex rule.
+      allow update: if isAdmin() || // Admins can do anything
+                      (isRestaurantOwner() && getUserData().restaurantId == resource.data.restaurantId) || // Restaurant owners can manage their orders
+                      (isAgent() && request.auth.uid == resource.data.agentId) || // Assigned agent can update status
+                      (isAgent() && resource.data.agentId == null && request.resource.data.agentId == request.auth.uid); // An agent can claim an unassigned order
     }
   }
 }
