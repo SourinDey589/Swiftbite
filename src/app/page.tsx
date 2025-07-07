@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import Image from "next/image";
+import HeroImg from "@/components/Assets/Hero_img.png";
 
 const dynamicTexts = [
   {
@@ -199,7 +200,7 @@ export default function HomePage() {
           </div>
           <div className="hidden lg:flex justify-center">
             <Image
-              src="https://placehold.co/600x600.png"
+              src={HeroImg}
               alt="A vibrant bowl of fresh fruits and juices, representing delicious food delivery"
               width={550}
               height={550}
