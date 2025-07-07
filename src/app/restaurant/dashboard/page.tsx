@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useMemo, useRef } from "react";
@@ -148,11 +149,11 @@ export default function RestaurantDashboardPage() {
 
   // Real-time order fetching
   useEffect(() => {
-    if (!user || !isRestaurantOwner || !restaurant) return;
+    if (!user || !isRestaurantOwner) return;
 
     const q = query(
       collection(firestore, "orders"),
-      where("restaurantId", "==", restaurant.id)
+      where("ownerId", "==", user.uid)
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -176,7 +177,7 @@ export default function RestaurantDashboardPage() {
     });
 
     return () => unsubscribe();
-  }, [user, isRestaurantOwner, restaurant, toast]);
+  }, [user, isRestaurantOwner, toast]);
   
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
     if (!restaurant) return;
