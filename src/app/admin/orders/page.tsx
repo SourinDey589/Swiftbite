@@ -312,7 +312,7 @@ export default function AdminOrdersPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                             {order.status === "ready_for_pickup" && !order.agentId && (
+                             {['confirmed', 'preparing', 'ready_for_pickup'].includes(order.status) && !order.agentId && (
                                 <DropdownMenuItem onClick={() => openAssignAgentDialog(order)}>
                                     <Bike className="mr-2 h-4 w-4" /> Assign Agent
                                 </DropdownMenuItem>
