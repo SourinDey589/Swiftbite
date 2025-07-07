@@ -1,111 +1,180 @@
+"use client";
 
-
-import Link from "next/link";
+import { useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-preview-card";
-import { getRestaurants } from "@/data/db";
-import { Utensils, Search, ChefHat, Bike, Leaf } from "lucide-react";
-import type { Restaurant } from "@/types";
+import {
+  Star,
+  Clock,
+  ShoppingCart,
+  Minus,
+  Plus,
+} from "lucide-react";
+import Link from "next/link";
 
-// This page is a Server Component
-export default async function HomePage() {
-  const allRestaurants = await getRestaurants();
-  // Show first 4 active and approved restaurants as featured
-  const featuredRestaurants: Restaurant[] = allRestaurants.filter(r => r.isActive && r.verificationStatus === 'approved').slice(0, 4); 
+// Mock data based on the design
+const mainFeaturedItem = {
+  name: "Salad",
+  image: "https://img.freepik.com/free-photo/fresh-salad-with-vegetables-herbs-side-view_140725-10815.jpg?w=740",
+  imageHint: "salad bowl",
+  price: 12.15,
+  rating: 4.7,
+  time: "10-18 mins",
+  description:
+    "Fresh and tasty salad with a mix of greens, chickpeas, tomatoes, and mushrooms. A healthy and delicious choice to start your day.",
+};
+
+const carouselItems = [
+  {
+    name: "Burger",
+    image: "https://img.freepik.com/free-photo/front-view-tasty-meat-burger-with-cheese-salad-dark-background_140725-89597.jpg?w=740",
+    imageHint: "burger",
+    price: 8.25,
+  },
+  {
+    name: "Cake",
+    image: "https://img.freepik.com/free-photo/delicious-cake-with-fruits_23-2150747123.jpg?w=740",
+    imageHint: "cake slice",
+    price: 5.25,
+  },
+  {
+    name: "Salad",
+    image: "https://img.freepik.com/free-photo/salad-from-fresh-vegetables-herbs-leftover-turkey-in-bowl-menu_140725-7833.jpg?w=740",
+    imageHint: "salad bowl",
+    price: 6.75,
+  },
+  {
+    name: "Pizza",
+    image: "https://img.freepik.com/free-photo/top-view-pepperoni-pizza-with-mushroom-sausages-bell-pepper-olive-corn-black-wooden_141793-2158.jpg?w=996",
+    imageHint: "pizza",
+    price: 14.50,
+  },
+  {
+    name: "Pasta",
+    image: "https://img.freepik.com/free-photo/penne-pasta-tomato-sauce-with-chicken-tomatoes-wooden-table_2829-19744.jpg?w=996",
+    imageHint: "pasta bowl",
+    price: 11.00,
+  },
+];
+
+export default function HomePage() {
+  const [quantity, setQuantity] = useState(2);
+  const totalOrder = mainFeaturedItem.price * quantity;
+
+  const handleQuantityChange = (amount: number) => {
+    setQuantity((prev) => Math.max(1, prev + amount));
+  };
 
   return (
-    <>
-      {/* Hero Section */}
-      <section className="relative py-20 md:py-32 bg-gradient-to-br from-primary/80 via-primary to-orange-600 text-primary-foreground overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          {/* Decorative background SVGs or images could go here */}
+    <div className="w-full bg-white text-gray-800">
+      <main className="relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="absolute top-0 right-0 h-full w-1/2 bg-gray-800"
+          style={{ borderBottomLeftRadius: '10rem' }}
+        >
+          {/* This is the dark, curved background */}
         </div>
-        <div className="container relative z-10 text-center">
-          <Utensils className="h-16 w-16 md:h-24 md:w-24 mx-auto mb-6 text-yellow-300" />
-          <h1 className="text-4xl md:text-6xl font-bold font-headline mb-6 drop-shadow-lg">
-            Your Cravings, <span className="text-yellow-300">Delivered Fast.</span>
-          </h1>
-          <p className="text-lg md:text-xl mb-10 max-w-2xl mx-auto drop-shadow-sm">
-            Discover local favorites and get them delivered to your doorstep with SwiftBites. Quick, easy, and always delicious!
-          </p>
-          <div className="max-w-xl mx-auto">
+
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <div className="grid lg:grid-cols-2 items-center min-h-[calc(100vh-8rem)] pt-12 pb-4">
+            
+            {/* Left Column */}
+            <div className="pr-0 lg:pr-16 text-center lg:text-left">
+              <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-gray-900">
+                Order your
+                <br />
+                favourite Foods
+              </h1>
+              <p className="mt-6 text-lg text-gray-600 max-w-lg mx-auto lg:mx-0">
+                {mainFeaturedItem.description}
+              </p>
+
+              <div className="mt-10 flex flex-col sm:flex-row items-center gap-8 justify-center lg:justify-start">
+                <div>
+                  <p className="text-sm text-gray-500">Total order</p>
+                  <p className="text-3xl font-bold text-gray-900">
+                    ${totalOrder.toFixed(2)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="icon" className="rounded-full w-12 h-12" onClick={() => handleQuantityChange(-1)}>
+                    <Minus className="h-4 w-4" />
+                  </Button>
+                  <span className="text-2xl font-bold w-12 text-center">{quantity}</span>
+                  <Button variant="outline" size="icon" className="rounded-full w-12 h-12" onClick={() => handleQuantityChange(1)}>
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+              
+              <div className="mt-8">
+                 <Button size="lg" className="bg-gray-900 text-white hover:bg-gray-800 rounded-full w-48 h-14 text-base shadow-lg">
+                    <ShoppingCart className="mr-3 h-5 w-5" />
+                    Buy Now
+                </Button>
+              </div>
+            </div>
+
+            {/* Right Column */}
+            <div className="mt-12 lg:mt-0 lg:pl-16 flex items-center justify-center">
+              <div className="relative">
+                <Image
+                  src={mainFeaturedItem.image}
+                  alt={mainFeaturedItem.name}
+                  width={500}
+                  height={500}
+                  className="rounded-full object-cover aspect-square shadow-2xl"
+                  data-ai-hint={mainFeaturedItem.imageHint}
+                />
+                <div className="absolute -bottom-8 -right-8 bg-primary text-primary-foreground p-4 rounded-2xl shadow-lg w-48">
+                  <h3 className="font-bold text-lg">{mainFeaturedItem.name}</h3>
+                  <div className="flex justify-between items-center mt-1 text-sm">
+                    <div className="flex items-center gap-1">
+                      <Star className="w-4 h-4 text-yellow-300 fill-yellow-300" />
+                      <span>{mainFeaturedItem.rating}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Clock className="w-4 h-4" />
+                      <span>{mainFeaturedItem.time}</span>
+                    </div>
+                  </div>
+                </div>
+                {/* Decorative elements */}
+                 <div className="absolute top-1/4 -right-10 w-3 h-3 bg-yellow-400 rounded-full animate-pulse"></div>
+                 <div className="absolute bottom-1/4 -left-12 w-4 h-4 bg-red-500/80 rounded-full animate-pulse delay-500"></div>
+                 <div className="absolute top-1/2 -left-20 w-2 h-2 bg-green-500 rounded-full animate-pulse delay-1000"></div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+        
+         {/* Carousel Section */}
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-16">
             <div className="relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-              <Input 
-                type="search" 
-                placeholder="What are you craving today?" 
-                className="w-full h-14 pl-12 pr-32 rounded-full text-lg text-foreground shadow-lg focus:ring-2 focus:ring-yellow-300"
-              />
-              <Button size="lg" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-accent hover:bg-accent/90 text-accent-foreground" asChild>
-                <Link href="/restaurants">Find Food</Link>
-              </Button>
+                <div className="flex gap-6 overflow-x-auto pb-4 no-scrollbar">
+                    {carouselItems.map((item, index) => (
+                        <div key={index} className="flex-shrink-0 w-40 text-center bg-gray-50 rounded-3xl p-4 shadow-sm hover:shadow-xl transition-shadow cursor-pointer">
+                            <Image src={item.image} alt={item.name} width={100} height={100} className="mx-auto rounded-full object-cover aspect-square -mt-12 mb-2" data-ai-hint={item.imageHint}/>
+                            <h4 className="font-bold">{item.name}</h4>
+                            <p className="text-primary font-semibold mt-1">${item.price.toFixed(2)}</p>
+                        </div>
+                    ))}
+                </div>
             </div>
-          </div>
         </div>
-      </section>
 
-      {/* How It Works Section */}
-      <section className="py-16 bg-background">
-        <div className="container">
-          <h2 className="text-3xl font-bold text-center mb-12 font-headline text-primary">
-            Get Your Meal in 3 Simple Steps
-          </h2>
-          <div className="grid md:grid-cols-3 gap-8 text-center">
-            <div className="flex flex-col items-center p-6 bg-card rounded-lg shadow-md">
-              <Search className="h-12 w-12 text-accent mb-4" />
-              <h3 className="text-xl font-semibold mb-2 font-headline">1. Discover</h3>
-              <p className="text-muted-foreground">Explore a wide variety of local restaurants and cuisines.</p>
-            </div>
-            <div className="flex flex-col items-center p-6 bg-card rounded-lg shadow-md">
-              <ChefHat className="h-12 w-12 text-accent mb-4" />
-              <h3 className="text-xl font-semibold mb-2 font-headline">2. Order</h3>
-              <p className="text-muted-foreground">Select your favorite dishes and customize your order with ease.</p>
-            </div>
-            <div className="flex flex-col items-center p-6 bg-card rounded-lg shadow-md">
-              <Bike className="h-12 w-12 text-accent mb-4" />
-              <h3 className="text-xl font-semibold mb-2 font-headline">3. Enjoy</h3>
-              <p className="text-muted-foreground">Get your food delivered quickly to your doorstep and enjoy!</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Featured Restaurants Section */}
-      <section className="py-16 bg-secondary/30">
-        <div className="container">
-          <div className="flex justify-between items-center mb-10">
-            <h2 className="text-3xl font-bold font-headline text-primary">Featured Restaurants</h2>
-            <Button variant="outline" asChild>
-              <Link href="/restaurants">View All</Link>
-            </Button>
-          </div>
-          {featuredRestaurants.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {featuredRestaurants.map((restaurant) => (
-                <RestaurantPreviewCard key={restaurant.id} restaurant={restaurant} />
-              ))}
-            </div>
-          ) : (
-            <p className="text-center text-muted-foreground">No featured restaurants available at the moment. Check back soon!</p>
-          )}
-        </div>
-      </section>
-
-      {/* Call to Action / Special Offer Section */}
-      <section className="py-20 bg-primary text-primary-foreground">
-        <div className="container text-center">
-          <Leaf className="h-16 w-16 mx-auto mb-4 text-yellow-300" />
-          <h2 className="text-3xl md:text-4xl font-bold font-headline mb-4">Fresh & Healthy Options</h2>
-          <p className="text-lg md:text-xl mb-8 max-w-2xl mx-auto">
-            Looking for something light and nutritious? We have a wide range of healthy choices to fuel your day.
-          </p>
-          <Button size="lg" variant="secondary" className="bg-yellow-300 text-primary hover:bg-yellow-400" asChild>
-            <Link href="/restaurants?category=healthy">Explore Healthy Food</Link>
-          </Button>
-        </div>
-      </section>
-    </>
+      </main>
+      <style jsx global>{`
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+      `}</style>
+    </div>
   );
 }

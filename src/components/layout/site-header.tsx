@@ -1,10 +1,9 @@
-
 "use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield, Bike, ChefHat } from "lucide-react";
+import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield, Bike, ChefHat, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -20,7 +19,7 @@ import { useCart } from "@/hooks/use-cart";
 import { Badge } from "@/components/ui/badge";
 
 export function SiteHeader() {
-  const { user, isLoggedIn, loading, isAdmin, isAgent, isRestaurantOwner } = useAuth(); // Use isAgent from context
+  const { user, isLoggedIn, loading, isAdmin, isAgent, isRestaurantOwner } = useAuth();
   const { totalItems } = useCart();
   const router = useRouter();
 
@@ -67,6 +66,10 @@ export function SiteHeader() {
               <Shield className="h-4 w-4" /> Admin
             </Link>
           )}
+           <Button variant="ghost" size="icon" className="hidden md:inline-flex">
+            <Search className="h-5 w-5" />
+            <span className="sr-only">Search</span>
+          </Button>
           <Link href="/cart" className="relative">
             <Button variant="ghost" size="icon">
               <ShoppingBasket className="h-5 w-5" />
@@ -79,7 +82,7 @@ export function SiteHeader() {
             )}
           </Link>
           {loading ? (
-            <div className="h-8 w-20 animate-pulse rounded-md bg-muted" />
+            <div className="h-9 w-20 animate-pulse rounded-full bg-muted" />
           ) : isLoggedIn && user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -123,10 +126,10 @@ export function SiteHeader() {
             </DropdownMenu>
           ) : (
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" asChild>
+              <Button variant="outline" size="sm" asChild className="rounded-full">
                 <Link href="/login">Log In</Link>
               </Button>
-              <Button size="sm" asChild>
+              <Button size="sm" asChild className="rounded-full">
                 <Link href="/signup">Sign Up</Link>
               </Button>
             </div>
