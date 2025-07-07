@@ -39,7 +39,10 @@ export default function LoginPage() {
 
   return (
     <AnimatedAuthLayout>
-      <Card className="w-full max-w-md shadow-2xl bg-card/80 backdrop-blur-sm border-white/20 animate-fade-in-up">
+      <Card 
+        className="w-full max-w-md shadow-2xl bg-card/80 backdrop-blur-sm border-white/20 animate-fade-in-up"
+        style={{ animationDelay: '300ms', animationFillMode: 'backwards' }}
+      >
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
             <Utensils className="h-12 w-12 text-primary" />

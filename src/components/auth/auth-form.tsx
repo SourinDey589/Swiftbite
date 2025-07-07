@@ -14,7 +14,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Loader2, User, Mail, Lock, Phone } from "lucide-react";
+import { Loader2, ChefHat, Mail, KeyRound, Phone } from "lucide-react";
 
 // Base schema for login
 const baseSchema = z.object({
@@ -73,8 +73,8 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
                   <FormLabel>Full Name</FormLabel>
                   <FormControl>
                     <div className="relative">
-                      <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input placeholder="John Doe" {...field} className="pl-10" />
+                      <ChefHat className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input placeholder="Chef John Doe" {...field} className="pl-10" />
                     </div>
                   </FormControl>
                   <FormMessage />
@@ -123,8 +123,8 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
               <FormLabel>Password</FormLabel>
               <FormControl>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input placeholder="••••••••" {...field} type="password" className="pl-10" />
+                  <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input placeholder="Your Secret Ingredient" {...field} type="password" className="pl-10" />
                 </div>
               </FormControl>
               <FormMessage />
