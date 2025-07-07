@@ -132,7 +132,7 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
           )}
         />
         {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-        <Button type="submit" className="w-full" disabled={loading}>
+        <Button type="submit" className="w-full transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-primary/30" disabled={loading}>
           {loading ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
