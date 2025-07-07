@@ -16,6 +16,11 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
+  const subtitleText = "Get your favorite meals from the best local restaurants, delivered fast and fresh right to your door.";
+  const [typedSubtitle, setTypedSubtitle] = useState('');
+  const [isTyping, setIsTyping] = useState(true);
+
+  // Effect for restaurant fetching
   useEffect(() => {
     const fetchRestaurants = async () => {
       setLoading(true);
@@ -33,16 +38,36 @@ export default function HomePage() {
     fetchRestaurants();
   }, []);
 
+  // Effect for typewriter
+  useEffect(() => {
+    // A delay before starting the typing effect
+    const startTypingTimeout = setTimeout(() => {
+      if (typedSubtitle.length < subtitleText.length) {
+        // Typing logic
+        const typingTimeout = setTimeout(() => {
+          setTypedSubtitle(subtitleText.slice(0, typedSubtitle.length + 1));
+        }, 40); // Adjust typing speed here
+        return () => clearTimeout(typingTimeout);
+      } else {
+        setIsTyping(false);
+      }
+    }, 600); // Delay before typing starts
+
+    return () => clearTimeout(startTypingTimeout);
+  }, [typedSubtitle, subtitleText]);
+
   return (
     <>
       {/* Hero Section */}
-      <section className="py-20 md:py-28 bg-gradient-to-br from-primary/10 via-background to-background text-center relative overflow-hidden">
+      <section className="py-20 md:py-28 bg-background text-center relative overflow-hidden">
+        <div className="absolute inset-0 -z-10 bg-gradient-radial from-primary/10 to-background" />
         <div className="container relative z-10">
           <h1 className="text-5xl md:text-6xl font-bold font-headline text-primary tracking-tight animate-fade-in-down">
             Craving something delicious?
           </h1>
-          <p className="mt-4 text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
-            Get your favorite meals from the best local restaurants, delivered fast and fresh right to your door.
+          <p className="mt-4 text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto min-h-[56px] md:min-h-[28px]">
+            {typedSubtitle}
+            {isTyping && <span className="animate-pulse ml-0.5">|</span>}
           </p>
           <div className="mt-8 max-w-lg mx-auto animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
             <div className="relative">
