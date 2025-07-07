@@ -10,6 +10,7 @@ import { Loader2, Search, Utensils, Rocket, Bike, ArrowRight } from "lucide-reac
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import Image from "next/image";
 
 const dynamicTexts = [
   {
@@ -164,43 +165,54 @@ export default function HomePage() {
   return (
     <>
       {/* Hero Section */}
-      <section className="py-20 md:py-28 bg-primary text-primary-foreground text-center relative overflow-hidden">
-         <div className="absolute inset-0 bg-gradient-to-br from-primary via-orange-500 to-amber-500 opacity-90"></div>
-         <div className="container relative z-10">
-            <Utensils className="h-16 w-16 mx-auto mb-6" />
-            <h1 className={`text-5xl md:text-6xl font-bold font-headline tracking-tight transition-opacity duration-700 ${isHeadlineFading ? 'opacity-0' : 'opacity-100'}`}>
-                {dynamicTexts[textIndex].headline}
+      <section className="py-20 md:py-28 bg-secondary/30">
+        <div className="container grid lg:grid-cols-2 gap-12 items-center">
+          <div className="text-center lg:text-left">
+            <h1 className={`text-5xl md:text-6xl font-bold font-headline tracking-tight text-primary transition-opacity duration-700 ${isHeadlineFading ? 'opacity-0' : 'opacity-100'}`}>
+              {dynamicTexts[textIndex].headline}
             </h1>
-            <p className="mt-4 text-lg md:text-xl text-primary-foreground/90 max-w-2xl mx-auto min-h-[56px] md:min-h-[56px]">
-                {displayedSubtitle}
-                <span className={`inline-block ml-1 transition-opacity duration-300 ${isTyping ? 'animate-pulse opacity-100' : 'opacity-0'}`}>|</span>
+            <p className="mt-4 text-lg md:text-xl text-muted-foreground max-w-xl mx-auto lg:mx-0 min-h-[56px] md:min-h-[56px]">
+              {displayedSubtitle}
+              <span className={`inline-block ml-1 transition-opacity duration-300 ${isTyping ? 'animate-pulse opacity-100' : 'opacity-0'}`}>|</span>
             </p>
-            <div className="mt-8 max-w-lg mx-auto animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
-                <div className="relative">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input
-                        type="search"
-                        placeholder={displayedPlaceholder ? `${displayedPlaceholder}|` : '|'}
-                        className="w-full h-14 pl-12 pr-32 rounded-full shadow-lg text-card-foreground placeholder:text-muted-foreground placeholder:transition-opacity placeholder:duration-300"
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                                router.push('/restaurants');
-                            }
-                        }}
-                    />
-                    <Button 
-                        className="absolute right-2 top-1/2 -translate-y-1/2 h-10 rounded-full px-6 bg-accent text-accent-foreground hover:bg-accent/90 animate-subtle-bounce"
-                        onClick={() => router.push('/restaurants')}
-                    >
-                        Find Food
-                    </Button>
-                </div>
+            <div className="mt-8 max-w-lg mx-auto lg:mx-0 animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
+              <div className="relative">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <Input
+                  type="search"
+                  placeholder={displayedPlaceholder ? `${displayedPlaceholder}|` : '|'}
+                  className="w-full h-14 pl-12 pr-32 rounded-full shadow-lg text-card-foreground placeholder:text-muted-foreground placeholder:transition-opacity placeholder:duration-300"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      router.push('/restaurants');
+                    }
+                  }}
+                />
+                <Button
+                  className="absolute right-2 top-1/2 -translate-y-1/2 h-10 rounded-full px-6 bg-accent text-accent-foreground hover:bg-accent/90 animate-subtle-bounce"
+                  onClick={() => router.push('/restaurants')}
+                >
+                  Find Food
+                </Button>
+              </div>
             </div>
+          </div>
+          <div className="hidden lg:flex justify-center">
+            <Image
+              src="https://placehold.co/600x600.png"
+              alt="A vibrant bowl of fresh fruits and juices, representing delicious food delivery"
+              width={550}
+              height={550}
+              className="object-contain"
+              data-ai-hint="food bowl illustration"
+              priority
+            />
+          </div>
         </div>
       </section>
 
       {/* How It Works Section */}
-      <section className="py-20 bg-secondary/30">
+      <section className="py-20 bg-background">
         <div className="container">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <h2 className="text-3xl font-bold font-headline text-primary">Dinner in just a few clicks</h2>
@@ -234,7 +246,7 @@ export default function HomePage() {
 
 
       {/* Featured Restaurants Section */}
-      <section className="py-20">
+      <section className="py-20 bg-secondary/30">
         <div className="container">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <h2 className="text-3xl font-bold font-headline text-primary">Featured Restaurants</h2>
