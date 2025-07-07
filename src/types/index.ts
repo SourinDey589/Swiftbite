@@ -1,4 +1,5 @@
 
+
 export type UserRole = 'customer' | 'admin' | 'agent' | 'restaurant';
 export type AgentAvailabilityStatus = 'available' | 'on_delivery' | 'offline';
 export type VerificationStatus = 'pending' | 'approved' | 'rejected';
@@ -158,3 +159,19 @@ export const foodCategories: string[] = [
 
 export const userRolesList: UserRole[] = ['customer', 'agent', 'admin', 'restaurant'];
 export const agentAvailabilityStatusList: AgentAvailabilityStatus[] = ['available', 'on_delivery', 'offline'];
+
+// New type for restaurant partnership applications
+export interface RestaurantApplication {
+  id?: string;
+  ownerName: string;
+  restaurantName: string;
+  email: string;
+  phone: string;
+  city: string;
+  cuisineType: string;
+  hasFssai: boolean;
+  status: 'pending' | 'reviewed' | 'rejected';
+  createdAt: Date;
+}
+
+    

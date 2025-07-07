@@ -3,79 +3,105 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // =================================
-    // Helper Functions
-    // =================================
-    
+
+    // Helper functions
     function isAuth() {
       return request.auth != null;
     }
     
-    function getRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    function isUser(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+
+    function isAdmin() {
+      return isAuth() && getUserData(request.auth.uid).role == 'admin';
+    }
+
+    function isAgent() {
+        return isAuth() && getUserData(request.auth.uid).role == 'agent';
+    }
+
+    function isRestaurantOwner() {
+        return isAuth() && getUserData(request.auth.uid).role == 'restaurant';
     }
     
-    function hasRole(role) {
-      return isAuth() && getRole() == role;
+    function isRestaurantOwnerOf(restaurantId) {
+       return isRestaurantOwner() && get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.ownerId == request.auth.uid;
     }
     
-    function isOwner(userId) {
-      return isAuth() && request.auth.uid == userId;
+    function isOrderOwner(orderId) {
+      let order = get(/databases/$(database)/documents/orders/$(orderId)).data;
+      return isUser(order.userId);
     }
     
-    // =================================
-    // Collection Rules
-    // =================================
+    function isAssignedAgent(orderId) {
+      let order = get(/databases/$(database)/documents/orders/$(orderId)).data;
+      return isAgent() && request.auth.uid == order.agentId;
+    }
+
+    // --- Rules Start Here ---
 
     match /users/{userId} {
-      // Admins can read/write any user document.
-      // Users can read/write their own document.
-      allow read, write: if hasRole('admin') || isOwner(userId);
+      // Admins can manage any user. Users can only manage their own data.
+      allow read, update: if isAdmin() || isUser(userId);
+      // New users are created via a separate function, so direct create is disallowed.
+      allow create: if isAdmin();
+      // Delete is a complex operation, disabled for now.
+      allow delete: if false;
     }
-
+    
     match /restaurants/{restaurantId} {
-      // Anyone, including unauthenticated users, can read restaurant data.
-      allow read: if true;
-      // Only admins can create, update, or delete restaurants.
-      allow write: if hasRole('admin');
+      // Anyone can view restaurant listings.
+      allow get, list: if true;
+      // Only admins can create, delete, or modify restaurants.
+      allow create, update, delete: if isAdmin();
     }
-
+    
     match /orders/{orderId} {
-      // READ: Who can see an order?
-      allow read: if
-                  // Admins
-                  hasRole('admin')
-                  // The customer who placed the order
-                  || isOwner(resource.data.userId)
-                  // The restaurant owner for the order
-                  || isOwner(resource.data.ownerId)
-                  // The agent assigned to the order
-                  || isOwner(resource.data.agentId)
-                  // ***FIX***: Any agent can see an order if it's available for pickup
-                  || (hasRole('agent') && resource.data.status == 'ready_for_pickup');
+      // Create is allowed only for authenticated users (customers).
+      allow create: if isAuth();
 
-      // CREATE: Who can create an order?
-      allow create: if isAuth(); // Any authenticated user can place an order.
+      // Read is allowed for the order owner, the assigned agent, or any admin.
+      allow get: if isAuth() && (isOrderOwner(orderId) || isAssignedAgent(orderId) || isAdmin() || isRestaurantOwnerOf(resource.data.restaurantId));
+      
+      // Agents can query for available orders.
+      allow list: if isAgent() || isAdmin();
+      
+      // Update has complex rules based on role and status
+      allow update: if 
+        // Admin has full override power
+        isAdmin() || 
+        
+        // Restaurant owner can confirm/prepare/cancel
+        (isRestaurantOwnerOf(resource.data.restaurantId) && (
+            request.resource.data.status == 'confirmed' || 
+            request.resource.data.status == 'preparing' || 
+            request.resource.data.status == 'ready_for_pickup' || 
+            request.resource.data.status == 'cancelled'
+        )) ||
+        
+        // Assigned agent can mark out for delivery or delivered
+        (isAssignedAgent(orderId) && (
+            request.resource.data.status == 'out_for_delivery' ||
+            request.resource.data.status == 'delivered'
+        )) ||
 
-      // UPDATE: Who can change an order?
-      allow update: if
-                  // Admins can do anything.
-                  hasRole('admin')
-                  
-                  // The restaurant owner can update it (e.g. to 'preparing', 'ready_for_pickup').
-                  || (hasRole('restaurant') && isOwner(resource.data.ownerId))
-                  
-                  // The assigned agent can update it (e.g. to 'out_for_delivery', 'delivered').
-                  || (hasRole('agent') && isOwner(resource.data.agentId))
-                  
-                  // ***FIX***: Any agent can CLAIM an available order.
-                  || (
-                    hasRole('agent') && 
-                    resource.data.status == 'ready_for_pickup' &&
-                    resource.data.agentId == null &&
-                    request.resource.data.agentId == request.auth.uid
-                  );
+        // Any agent can claim an available order
+        (isAgent() && resource.data.agentId == null && request.resource.data.agentId == request.auth.uid);
     }
+    
+    match /restaurant_applications/{applicationId} {
+        // Anyone can create a new application
+        allow create: if true;
+        // Only admins can view, update, or delete applications
+        allow read, update, delete: if isAdmin();
+    }
+    
   }
 }
+
+    

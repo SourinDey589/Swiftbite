@@ -1,5 +1,6 @@
 
-import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus } from '@/types';
+
+import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication } from '@/types';
 import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
 import { initializeApp, deleteApp } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
@@ -673,15 +674,8 @@ export const restaurantUpdateOrderStatus = async (orderId: string, restaurantId:
   
   const orderDocRef = doc(firestore, 'orders', orderId);
 
-  // The client-side pre-check is removed. We will rely on Firestore's security rules 
-  // as the single source of truth for authorizing this update. The rules will ensure 
-  // that only the legitimate owner of the restaurant can modify the order's status.
-  // If the update fails, the catch block in the component will receive a specific
-  // 'permission-denied' error from Firestore, which is more accurate.
-  
   const orderSnap = await getDoc(orderDocRef);
   if (!orderSnap.exists()) {
-    // This check is still valid to ensure we're not trying to update a non-existent document.
     throw new Error("Order not found.");
   }
   
@@ -690,3 +684,26 @@ export const restaurantUpdateOrderStatus = async (orderId: string, restaurantId:
     updatedAt: Timestamp.now(),
   });
 };
+
+export const createRestaurantApplication = async (applicationData: Omit<RestaurantApplication, 'id' | 'status' | 'createdAt'>): Promise<void> => {
+  if (!firestore) {
+    throw new Error('Firestore not initialized');
+  }
+  
+  const newApplication: Omit<RestaurantApplication, 'id'> = {
+    ...applicationData,
+    status: 'pending',
+    createdAt: new Date(),
+  };
+
+  try {
+    const applicationsCol = collection(firestore, 'restaurant_applications');
+    await addDoc(applicationsCol, newApplication);
+    console.log("[DB] Successfully submitted restaurant application.");
+  } catch (error) {
+    console.error("[DB] Error submitting restaurant application:", error);
+    throw error;
+  }
+};
+
+    
