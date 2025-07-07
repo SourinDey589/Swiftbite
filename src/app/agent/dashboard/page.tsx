@@ -25,7 +25,28 @@ import { firestore } from "@/lib/firebase-config";
 import Image from "next/image";
 import AgentHero from "@/components/Assets/delivery-agent-hero-section.png";
 
+const FADE_DURATION_MS = 700;
 const TYPEWRITER_SPEED = 50;
+const PAUSE_DURATION = 3500;
+
+const dynamicTexts = [
+    {
+        headline: "Your Mission Control",
+        subtitle: "Welcome back! Every delivery you make helps local businesses thrive. Let's hit the road!",
+    },
+    {
+        headline: "On the Road to Success",
+        subtitle: "Each trip is a step forward. Keep moving, keep earning, and keep making a difference in your community.",
+    },
+    {
+        headline: "The Heartbeat of the City",
+        subtitle: "You navigate the streets with skill and purpose, keeping the city's hunger at bay. Ride on!",
+    },
+    {
+        headline: "Master of the Last Mile",
+        subtitle: "From the restaurant's kitchen to the customer's door, you are the final, crucial link. Thank you for your work.",
+    },
+];
 
 
 export default function AgentDashboardPage() {
@@ -40,39 +61,51 @@ export default function AgentDashboardPage() {
   const [loadingAvailable, setLoadingAvailable] = useState(true);
   
   // Typewriter effect state
+  const [textIndex, setTextIndex] = useState(0);
   const [displayedSubtitle, setDisplayedSubtitle] = useState('');
-  const typingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const [isHeadlineFading, setIsHeadlineFading] = useState(false);
   
-  const fullSubtitle = useMemo(() => 
-      `Welcome, ${user?.fullName || user?.email}! Every delivery you make helps local businesses thrive. Let's hit the road!`
-  , [user]);
-
+  const typingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const cycleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  
   useEffect(() => {
-    if (!user) return;
-
     const startTypewriter = () => {
-        if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
-        let charIndex = 0;
-        setDisplayedSubtitle('');
+      if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+      const targetSubtitle = dynamicTexts[textIndex].subtitle;
+      let charIndex = 0;
+      setDisplayedSubtitle('');
 
-        typingIntervalRef.current = setInterval(() => {
-            if (charIndex < fullSubtitle.length) {
-                setDisplayedSubtitle((prev) => prev + fullSubtitle.charAt(charIndex));
-                charIndex++;
-            } else {
-                if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
-            }
-        }, TYPEWRITER_SPEED);
+      typingIntervalRef.current = setInterval(() => {
+        if (charIndex < targetSubtitle.length) {
+          setDisplayedSubtitle((prev) => prev + targetSubtitle.charAt(charIndex));
+          charIndex++;
+        } else {
+          if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+          cycleTimeoutRef.current = setTimeout(startNextCycle, PAUSE_DURATION);
+        }
+      }, TYPEWRITER_SPEED);
+    };
+
+    const startNextCycle = () => {
+      setIsHeadlineFading(true);
+      setTimeout(() => {
+        setTextIndex((prevIndex) => (prevIndex + 1) % dynamicTexts.length);
+        setIsHeadlineFading(false);
+      }, FADE_DURATION_MS);
     };
 
     startTypewriter();
 
     return () => {
-        if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+      if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+      if (cycleTimeoutRef.current) clearTimeout(cycleTimeoutRef.current);
     };
-  }, [fullSubtitle, user]);
+  }, [textIndex]);
 
-  const isTyping = useMemo(() => displayedSubtitle.length < fullSubtitle.length, [displayedSubtitle, fullSubtitle]);
+  const isTyping = useMemo(() => {
+    if (!dynamicTexts[textIndex]) return false;
+    return displayedSubtitle.length < dynamicTexts[textIndex].subtitle.length;
+  }, [displayedSubtitle, textIndex]);
 
 
   useEffect(() => {
@@ -229,7 +262,9 @@ export default function AgentDashboardPage() {
       <section className="bg-gradient-to-r from-gray-900 to-gray-700 text-white">
         <div className="container grid md:grid-cols-2 gap-8 items-center py-12 md:py-20">
           <div className="text-center md:text-left">
-             <h1 className="text-4xl md:text-5xl font-bold font-headline mb-4 text-secondary">Your Mission Control</h1>
+             <h1 className={`text-4xl md:text-5xl font-bold font-headline mb-4 text-secondary transition-opacity duration-700 ${isHeadlineFading ? 'opacity-0' : 'opacity-100'}`}>
+               {dynamicTexts[textIndex].headline}
+             </h1>
              <p className="text-lg md:text-xl text-gray-200 mb-6 min-h-[84px]">
                {displayedSubtitle}
                <span className={`inline-block ml-1 transition-opacity duration-300 ${isTyping ? 'animate-pulse opacity-100' : 'opacity-0'}`}>|</span>
