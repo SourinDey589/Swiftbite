@@ -197,7 +197,7 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
                   <FormField control={loginForm.control} name="email" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Email" type="email" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   <FormField control={loginForm.control} name="password" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Password" type="password" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   {error && <p className="text-sm font-medium text-destructive text-center">{error}</p>}
-                  <Button type="submit" className="w-full bg-primary hover:brightness-95 text-primary-foreground font-semibold" disabled={loading}>
+                  <Button type="submit" className="w-full font-semibold" variant="secondary" disabled={loading}>
                      {loading ? <Loader2 className="animate-spin" /> : "Log In"}
                   </Button>
                 </form>
@@ -209,7 +209,7 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
                   <FormField control={signupForm.control} name="email" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Email" type="email" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   <FormField control={signupForm.control} name="password" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Password" type="password" {...field} /></FormControl><FormMessage /></FormItem> )} />
                    {error && <p className="text-sm font-medium text-destructive text-center">{error}</p>}
-                  <Button type="submit" className="w-full bg-primary hover:brightness-95 text-primary-foreground font-semibold" disabled={loading}>
+                  <Button type="submit" className="w-full font-semibold" variant="secondary" disabled={loading}>
                     {loading ? <Loader2 className="animate-spin" /> : "Sign Up"}
                   </Button>
                 </form>
