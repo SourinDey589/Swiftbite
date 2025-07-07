@@ -19,12 +19,6 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'img.freepik.com',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
         hostname: 'retaildesignblog.net',
         port: '',
         pathname: '/**',
@@ -64,5 +58,3 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
-
-    

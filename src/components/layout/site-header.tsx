@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -126,10 +127,10 @@ export function SiteHeader() {
             </DropdownMenu>
           ) : (
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" asChild className="rounded-full">
+              <Button variant="outline" size="sm" asChild>
                 <Link href="/login">Log In</Link>
               </Button>
-              <Button size="sm" asChild className="rounded-full">
+              <Button size="sm" asChild>
                 <Link href="/signup">Sign Up</Link>
               </Button>
             </div>
