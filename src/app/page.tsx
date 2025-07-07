@@ -165,7 +165,7 @@ export default function HomePage() {
   return (
     <>
       {/* Hero Section */}
-      <section className="py-20 md:py-28 bg-gradient-to-br from-accent via-primary to-yellow-400">
+      <section className="py-20 md:py-28 bg-gradient-to-br from-accent via-primary to-secondary">
         <div className="container grid lg:grid-cols-2 gap-12 items-center">
           <div className="text-center lg:text-left">
             <h1 className={`text-5xl md:text-6xl font-bold font-headline tracking-tight text-white transition-opacity duration-700 ${isHeadlineFading ? 'opacity-0' : 'opacity-100'}`}>
@@ -189,7 +189,7 @@ export default function HomePage() {
                   }}
                 />
                 <Button
-                  className="absolute right-2 top-1/2 -translate-y-1/2 h-10 rounded-full px-6 bg-accent text-accent-foreground hover:bg-accent/90 animate-subtle-bounce"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 h-10 rounded-full px-6 bg-primary text-primary-foreground hover:bg-primary/90 animate-subtle-bounce"
                   onClick={() => router.push('/restaurants')}
                 >
                   Find Food

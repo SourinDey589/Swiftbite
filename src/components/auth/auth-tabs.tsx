@@ -20,7 +20,6 @@ import {
   Form,
   FormControl,
   FormField,
-  FormItem,
   FormMessage,
 } from "@/components/ui/form";
 
@@ -133,7 +132,7 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-primary to-yellow-400 relative overflow-hidden">
+    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-accent via-primary to-secondary relative overflow-hidden">
       {/* Background food icons */}
       <div className="absolute w-full h-full top-0 left-0 z-0 overflow-hidden pointer-events-none">
         <motion.div
@@ -164,7 +163,7 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ duration: 0.5, ease: "backOut" }}
-        className="z-10 bg-background/60 rounded-2xl shadow-xl p-8 w-full max-w-md backdrop-blur-md border border-accent/30"
+        className="z-10 bg-background/60 rounded-2xl shadow-xl p-8 w-full max-w-md backdrop-blur-md border border-primary/30"
       >
         <div className="flex justify-center mb-6 space-x-4">
           {Object.entries(TABS).map(([key, label]) => (
@@ -172,7 +171,7 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
               key={key}
               onClick={() => onTabChange(key as 'login' | 'signup')}
               className={`px-4 py-2 text-sm font-semibold rounded-full transition-all duration-300 ${
-                activeTab === key ? "bg-accent text-accent-foreground shadow-md" : "text-accent hover:bg-accent/10"
+                activeTab === key ? "bg-primary text-primary-foreground shadow-md" : "text-foreground hover:bg-primary/10"
               }`}
             >
               {label}
@@ -197,7 +196,7 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
                   <FormField control={loginForm.control} name="email" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Email" type="email" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   <FormField control={loginForm.control} name="password" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Password" type="password" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   {error && <p className="text-sm font-medium text-destructive text-center">{error}</p>}
-                  <Button type="submit" className="w-full bg-accent hover:brightness-95 text-accent-foreground font-semibold" disabled={loading}>
+                  <Button type="submit" className="w-full bg-primary hover:brightness-95 text-primary-foreground font-semibold" disabled={loading}>
                      {loading ? <Loader2 className="animate-spin" /> : "Log In"}
                   </Button>
                 </form>
@@ -209,7 +208,7 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
                   <FormField control={signupForm.control} name="email" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Email" type="email" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   <FormField control={signupForm.control} name="password" render={({ field }) => ( <FormItem><FormControl><Input placeholder="Password" type="password" {...field} /></FormControl><FormMessage /></FormItem> )} />
                    {error && <p className="text-sm font-medium text-destructive text-center">{error}</p>}
-                  <Button type="submit" className="w-full bg-accent hover:brightness-95 text-accent-foreground font-semibold" disabled={loading}>
+                  <Button type="submit" className="w-full bg-primary hover:brightness-95 text-primary-foreground font-semibold" disabled={loading}>
                     {loading ? <Loader2 className="animate-spin" /> : "Sign Up"}
                   </Button>
                 </form>
