@@ -16,9 +16,39 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  const subtitleText = "Get your favorite meals from the best local restaurants, delivered fast and fresh right to your door.";
+  // Looping typewriter effect logic
+  const subtitleText = "Discover local favorites and get them delivered to your doorstep. Quick, easy, and always delicious!";
   const [typedSubtitle, setTypedSubtitle] = useState('');
-  const [isTyping, setIsTyping] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    const handleTyping = () => {
+      const fullText = subtitleText;
+      
+      if (isDeleting) {
+        // Handle deleting
+        if (typedSubtitle.length > 0) {
+          setTypedSubtitle(prev => prev.slice(0, -1));
+        } else {
+          // Finished deleting, start typing again
+          setIsDeleting(false);
+        }
+      } else {
+        // Handle typing
+        if (typedSubtitle.length < fullText.length) {
+          setTypedSubtitle(prev => fullText.slice(0, prev.length + 1));
+        } else {
+          // Finished typing, pause and then start deleting
+          setTimeout(() => setIsDeleting(true), 2500);
+        }
+      }
+    };
+
+    const typingSpeed = isDeleting ? 30 : 60; // Faster typing speed
+    const typingTimeout = setTimeout(handleTyping, typingSpeed);
+
+    return () => clearTimeout(typingTimeout);
+  }, [typedSubtitle, isDeleting, subtitleText]);
 
   // Effect for restaurant fetching
   useEffect(() => {
@@ -38,58 +68,41 @@ export default function HomePage() {
     fetchRestaurants();
   }, []);
 
-  // Effect for typewriter
-  useEffect(() => {
-    // A delay before starting the typing effect
-    const startTypingTimeout = setTimeout(() => {
-      if (typedSubtitle.length < subtitleText.length) {
-        // Typing logic
-        const typingTimeout = setTimeout(() => {
-          setTypedSubtitle(subtitleText.slice(0, typedSubtitle.length + 1));
-        }, 40); // Adjust typing speed here
-        return () => clearTimeout(typingTimeout);
-      } else {
-        setIsTyping(false);
-      }
-    }, 600); // Delay before typing starts
-
-    return () => clearTimeout(startTypingTimeout);
-  }, [typedSubtitle, subtitleText]);
-
   return (
     <>
       {/* Hero Section */}
-      <section className="py-20 md:py-28 bg-background text-center relative overflow-hidden">
-        <div className="absolute inset-0 -z-10 bg-gradient-radial from-primary/10 to-background" />
-        <div className="container relative z-10">
-          <h1 className="text-5xl md:text-6xl font-bold font-headline text-primary tracking-tight animate-fade-in-down">
-            Craving something delicious?
-          </h1>
-          <p className="mt-4 text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto min-h-[56px] md:min-h-[28px]">
-            {typedSubtitle}
-            {isTyping && <span className="animate-pulse ml-0.5">|</span>}
-          </p>
-          <div className="mt-8 max-w-lg mx-auto animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
-            <div className="relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                <Input
-                    type="search"
-                    placeholder="Find a restaurant or cuisine..."
-                    className="w-full h-14 pl-12 pr-32 rounded-full shadow-lg"
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                            router.push('/restaurants');
-                        }
-                    }}
-                />
-                <Button 
-                    className="absolute right-2 top-1/2 -translate-y-1/2 h-10 rounded-full px-6"
-                    onClick={() => router.push('/restaurants')}
-                >
-                    Find Food
-                </Button>
+      <section className="py-20 md:py-28 bg-primary text-primary-foreground text-center relative overflow-hidden">
+         <div className="absolute inset-0 bg-gradient-to-br from-primary via-orange-500 to-amber-500 opacity-90"></div>
+         <div className="container relative z-10">
+            <Utensils className="h-16 w-16 mx-auto mb-6" />
+            <h1 className="text-5xl md:text-6xl font-bold font-headline tracking-tight animate-fade-in-down">
+                Your Cravings, Delivered Fast.
+            </h1>
+            <p className="mt-4 text-lg md:text-xl text-primary-foreground/90 max-w-2xl mx-auto min-h-[56px] md:min-h-[56px]">
+                {typedSubtitle}
+                <span className="animate-pulse ml-0.5">|</span>
+            </p>
+            <div className="mt-8 max-w-lg mx-auto animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
+                <div className="relative">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input
+                        type="search"
+                        placeholder="What are you craving today?"
+                        className="w-full h-14 pl-12 pr-32 rounded-full shadow-lg text-card-foreground placeholder:text-muted-foreground"
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                router.push('/restaurants');
+                            }
+                        }}
+                    />
+                    <Button 
+                        className="absolute right-2 top-1/2 -translate-y-1/2 h-10 rounded-full px-6 bg-accent text-accent-foreground hover:bg-accent/90"
+                        onClick={() => router.push('/restaurants')}
+                    >
+                        Find Food
+                    </Button>
+                </div>
             </div>
-          </div>
         </div>
       </section>
 
