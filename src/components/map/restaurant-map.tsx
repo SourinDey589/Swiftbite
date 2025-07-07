@@ -3,7 +3,7 @@
 
 import { GoogleMap, LoadScript, MarkerF } from "@react-google-maps/api";
 import { useMemo } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, AlertTriangle } from "lucide-react";
 
 interface RestaurantMapProps {
   latitude?: number;
@@ -18,9 +18,10 @@ const mapContainerStyle = {
   boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)", // Soft shadow
 };
 
+// Default center changed to Rome, Italy.
 const defaultCenter = {
-  lat: 37.7749, // San Francisco
-  lng: -122.4194,
+  lat: 41.9028,
+  lng: 12.4964,
 };
 
 export function RestaurantMap({ latitude, longitude, restaurantName }: RestaurantMapProps) {
@@ -33,13 +34,20 @@ export function RestaurantMap({ latitude, longitude, restaurantName }: Restauran
     return defaultCenter; // Fallback center if no coordinates
   }, [latitude, longitude]);
 
-  if (!apiKey || apiKey === "YOUR_GOOGLE_MAPS_API_KEY_HERE") {
+  if (!apiKey || apiKey.includes("YOUR_KEY_HERE") || apiKey === "GOOGLE_API_KEY") {
     return (
       <div className="flex flex-col items-center justify-center h-[400px] bg-muted/50 rounded-lg p-4 text-center border border-dashed border-destructive">
+        <AlertTriangle className="h-8 w-8 text-destructive mb-3" />
         <p className="text-destructive font-semibold">Google Maps Configuration Error</p>
-        <p className="text-sm text-muted-foreground mt-1">
-          Please add a valid `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` to the `.env` file and ensure billing is enabled for the Google Cloud project.
-        </p>
+        <div className="text-sm text-muted-foreground mt-2 text-left space-y-1">
+          <p>The map cannot be displayed. Please check the following in your Google Cloud Console:</p>
+          <ul className="list-disc list-inside mt-1">
+             <li>A valid `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is in the `.env` file.</li>
+             <li>The "Maps JavaScript API" is enabled for your project.</li>
+             <li>Billing is enabled for your Google Cloud project.</li>
+             <li>The API key has no restrictions, or the referrer URLs are correctly set up for this domain.</li>
+          </ul>
+        </div>
       </div>
     );
   }
