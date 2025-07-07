@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { agentAcceptOrder, agentRejectOrder, agentUpdateOrderStatus, agentClaimOrder } from "@/data/db";
@@ -25,6 +25,8 @@ import { firestore } from "@/lib/firebase-config";
 import Image from "next/image";
 import AgentHero from "@/components/Assets/delivery-agent-hero-section.png";
 
+const TYPEWRITER_SPEED = 50;
+
 
 export default function AgentDashboardPage() {
   const { user, isLoggedIn, loading: authLoading, isAgent } = useAuth();
@@ -36,6 +38,42 @@ export default function AgentDashboardPage() {
   
   const [loadingAssigned, setLoadingAssigned] = useState(true);
   const [loadingAvailable, setLoadingAvailable] = useState(true);
+  
+  // Typewriter effect state
+  const [displayedSubtitle, setDisplayedSubtitle] = useState('');
+  const typingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const fullSubtitle = useMemo(() => 
+      `Welcome, ${user?.fullName || user?.email}! Every delivery you make helps local businesses thrive. Let's hit the road!`
+  , [user]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const startTypewriter = () => {
+        if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+        let charIndex = 0;
+        setDisplayedSubtitle('');
+
+        typingIntervalRef.current = setInterval(() => {
+            if (charIndex < fullSubtitle.length) {
+                setDisplayedSubtitle((prev) => prev + fullSubtitle.charAt(charIndex));
+                charIndex++;
+            } else {
+                if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+            }
+        }, TYPEWRITER_SPEED);
+    };
+
+    startTypewriter();
+
+    return () => {
+        if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+    };
+  }, [fullSubtitle, user]);
+
+  const isTyping = useMemo(() => displayedSubtitle.length < fullSubtitle.length, [displayedSubtitle, fullSubtitle]);
+
 
   useEffect(() => {
     if (!authLoading) {
@@ -191,11 +229,12 @@ export default function AgentDashboardPage() {
       <section className="bg-gradient-to-r from-gray-900 to-gray-700 text-white">
         <div className="container grid md:grid-cols-2 gap-8 items-center py-12 md:py-20">
           <div className="text-center md:text-left">
-             <h1 className="text-4xl md:text-5xl font-bold font-headline mb-4">Your Mission Control</h1>
-             <p className="text-lg md:text-xl text-muted-foreground mb-6">
-               Welcome, {user?.fullName || user?.email}! Every delivery you make helps local businesses thrive. Let's hit the road!
+             <h1 className="text-4xl md:text-5xl font-bold font-headline mb-4 text-secondary">Your Mission Control</h1>
+             <p className="text-lg md:text-xl text-gray-200 mb-6 min-h-[84px]">
+               {displayedSubtitle}
+               <span className={`inline-block ml-1 transition-opacity duration-300 ${isTyping ? 'animate-pulse opacity-100' : 'opacity-0'}`}>|</span>
              </p>
-             <blockquote className="border-l-4 border-primary pl-4 italic">
+             <blockquote className="border-l-4 border-primary pl-4 italic text-primary">
                 "Speed, safety, and a smile. That's the SwiftBites way."
              </blockquote>
           </div>
