@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useMemo, useRef } from "react";
@@ -18,6 +17,7 @@ import { format } from "date-fns";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Image from "next/image";
+import ChefHeroImage from "@/components/Assets/chief_hero_section.png";
 
 
 const FADE_DURATION_MS = 700;
@@ -292,10 +292,10 @@ export default function RestaurantDashboardPage() {
           </div>
           <div className="hidden md:flex justify-center">
              <Image 
-                src="https://media.gettyimages.com/id/1363800318/photo/male-chef-garnishing-food-in-kitchen.jpg?s=612x612&w=gi&k=20&c=2G_f9b0z654uX1wE0pgeX-uO_l4o4pLdM4xO4cWf2sI="
+                src={ChefHeroImage}
                 alt="A professional chef preparing a dish in a modern kitchen"
-                width={450}
-                height={450}
+                width={500}
+                height={500}
                 className="object-contain rounded-lg shadow-2xl"
                 priority
                 data-ai-hint="chef cooking"
