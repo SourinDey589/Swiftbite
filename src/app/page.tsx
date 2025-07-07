@@ -11,44 +11,51 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
+const dynamicTexts = [
+  {
+    headline: "Your Cravings, Delivered Fast.",
+    subtitle: "Discover local favorites and get them delivered to your doorstep. Quick, easy, and always delicious!",
+  },
+  {
+    headline: "Late Night? We've Got You.",
+    subtitle: "From pizza to pasta, satisfy your midnight munchies with our extensive late-night menu options.",
+  },
+  {
+    headline: "Explore a World of Flavor.",
+    subtitle: "Journey through different cuisines without leaving your home. Authentic tastes from every corner of the globe.",
+  },
+  {
+    headline: "Dinner, Solved.",
+    subtitle: "Too busy to cook? Let us handle dinner. Order from top-rated restaurants and enjoy a hassle-free meal.",
+  },
+];
+
+
 export default function HomePage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  // Looping typewriter effect logic
-  const subtitleText = "Discover local favorites and get them delivered to your doorstep. Quick, easy, and always delicious!";
-  const [typedSubtitle, setTypedSubtitle] = useState('');
-  const [isDeleting, setIsDeleting] = useState(false);
+  // Dynamic text animation logic
+  const [textIndex, setTextIndex] = useState(0);
+  const [isFading, setIsFading] = useState(false);
 
   useEffect(() => {
-    const handleTyping = () => {
-      const fullText = subtitleText;
-      
-      if (isDeleting) {
-        // Handle deleting
-        if (typedSubtitle.length > 0) {
-          setTypedSubtitle(prev => prev.slice(0, -1));
-        } else {
-          // Finished deleting, start typing again
-          setIsDeleting(false);
-        }
-      } else {
-        // Handle typing
-        if (typedSubtitle.length < fullText.length) {
-          setTypedSubtitle(prev => fullText.slice(0, prev.length + 1));
-        } else {
-          // Finished typing, pause and then start deleting
-          setTimeout(() => setIsDeleting(true), 2500);
-        }
-      }
-    };
+    const textChangeInterval = setInterval(() => {
+      setIsFading(true); // Trigger fade-out
 
-    const typingSpeed = isDeleting ? 30 : 60; // Faster typing speed
-    const typingTimeout = setTimeout(handleTyping, typingSpeed);
+      // Wait for the fade-out transition to complete before changing the text
+      const changeTextTimeout = setTimeout(() => {
+        setTextIndex((prevIndex) => (prevIndex + 1) % dynamicTexts.length);
+        setIsFading(false); // Trigger fade-in
+      }, 500); // Duration should match the CSS transition duration
 
-    return () => clearTimeout(typingTimeout);
-  }, [typedSubtitle, isDeleting, subtitleText]);
+      return () => clearTimeout(changeTextTimeout);
+    }, 5000); // Change text every 5 seconds
+
+    return () => clearInterval(textChangeInterval);
+  }, []);
+
 
   // Effect for restaurant fetching
   useEffect(() => {
@@ -75,12 +82,11 @@ export default function HomePage() {
          <div className="absolute inset-0 bg-gradient-to-br from-primary via-orange-500 to-amber-500 opacity-90"></div>
          <div className="container relative z-10">
             <Utensils className="h-16 w-16 mx-auto mb-6" />
-            <h1 className="text-5xl md:text-6xl font-bold font-headline tracking-tight animate-fade-in-down">
-                Your Cravings, Delivered Fast.
+            <h1 className={`text-5xl md:text-6xl font-bold font-headline tracking-tight transition-opacity duration-500 ${isFading ? 'opacity-0' : 'opacity-100'}`}>
+                {dynamicTexts[textIndex].headline}
             </h1>
-            <p className="mt-4 text-lg md:text-xl text-primary-foreground/90 max-w-2xl mx-auto min-h-[56px] md:min-h-[56px]">
-                {typedSubtitle}
-                <span className="animate-pulse ml-0.5">|</span>
+            <p className={`mt-4 text-lg md:text-xl text-primary-foreground/90 max-w-2xl mx-auto min-h-[56px] md:min-h-[56px] transition-opacity duration-500 ${isFading ? 'opacity-0' : 'opacity-100'}`}>
+                {dynamicTexts[textIndex].subtitle}
             </p>
             <div className="mt-8 max-w-lg mx-auto animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
                 <div className="relative">
