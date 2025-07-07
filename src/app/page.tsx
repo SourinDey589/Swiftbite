@@ -139,7 +139,7 @@ export default function HomePage() {
                         }}
                     />
                     <Button 
-                        className="absolute right-2 top-1/2 -translate-y-1/2 h-10 rounded-full px-6 bg-accent text-accent-foreground hover:bg-accent/90"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 h-10 rounded-full px-6 bg-accent text-accent-foreground hover:bg-accent/90 animate-subtle-bounce"
                         onClick={() => router.push('/restaurants')}
                     >
                         Find Food
