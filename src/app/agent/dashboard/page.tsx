@@ -29,26 +29,6 @@ const FADE_DURATION_MS = 700;
 const TYPEWRITER_SPEED = 50;
 const PAUSE_DURATION = 3500;
 
-const dynamicTexts = [
-    {
-        headline: "Your Mission Control",
-        subtitle: "Welcome back! Every delivery you make helps local businesses thrive. Let's hit the road!",
-    },
-    {
-        headline: "On the Road to Success",
-        subtitle: "Each trip is a step forward. Keep moving, keep earning, and keep making a difference in your community.",
-    },
-    {
-        headline: "The Heartbeat of the City",
-        subtitle: "You navigate the streets with skill and purpose, keeping the city's hunger at bay. Ride on!",
-    },
-    {
-        headline: "Master of the Last Mile",
-        subtitle: "From the restaurant's kitchen to the customer's door, you are the final, crucial link. Thank you for your work.",
-    },
-];
-
-
 export default function AgentDashboardPage() {
   const { user, isLoggedIn, loading: authLoading, isAgent } = useAuth();
   const router = useRouter();
@@ -67,6 +47,25 @@ export default function AgentDashboardPage() {
   
   const typingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const cycleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const dynamicTexts = useMemo(() => [
+    {
+        headline: `Welcome, ${user?.fullName || 'Agent'}!`,
+        subtitle: "This is your mission control. Every delivery you make helps local businesses thrive. Let's hit the road!",
+    },
+    {
+        headline: "On the Road to Success",
+        subtitle: "Each trip is a step forward. Keep moving, keep earning, and keep making a difference in your community.",
+    },
+    {
+        headline: "The Heartbeat of the City",
+        subtitle: "You navigate the streets with skill and purpose, keeping the city's hunger at bay. Ride on!",
+    },
+    {
+        headline: "Master of the Last Mile",
+        subtitle: "From the restaurant's kitchen to the customer's door, you are the final, crucial link. Thank you for your work.",
+    },
+  ], [user]);
   
   useEffect(() => {
     const startTypewriter = () => {
@@ -100,12 +99,12 @@ export default function AgentDashboardPage() {
       if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
       if (cycleTimeoutRef.current) clearTimeout(cycleTimeoutRef.current);
     };
-  }, [textIndex]);
+  }, [textIndex, dynamicTexts]);
 
   const isTyping = useMemo(() => {
     if (!dynamicTexts[textIndex]) return false;
     return displayedSubtitle.length < dynamicTexts[textIndex].subtitle.length;
-  }, [displayedSubtitle, textIndex]);
+  }, [displayedSubtitle, textIndex, dynamicTexts]);
 
 
   useEffect(() => {
