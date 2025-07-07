@@ -4,25 +4,25 @@
 
 @layer base {
   :root {
-    --background: 30 50% 98%; /* Light Cream */
-    --foreground: 195 50% 15%; /* Dark Teal/Blue */
-    --card: 30 50% 98%;
-    --card-foreground: 195 50% 15%;
-    --popover: 30 50% 98%;
-    --popover-foreground: 195 50% 15%;
-    --primary: 17 91% 54%; /* Burnt Orange */
-    --primary-foreground: 30 50% 98%; /* Light Cream for text on primary */
-    --secondary: 22 89% 90%; /* Lighter shade of primary */
-    --secondary-foreground: 17 91% 54%; /* Burnt Orange text on secondary */
-    --muted: 30 50% 94%; /* Muted version of background */
-    --muted-foreground: 195 50% 35%; /* Lighter dark teal for muted text */
-    --accent: 195 53% 25%; /* Dark Teal */
-    --accent-foreground: 30 50% 98%; /* Light Cream for text on accent */
+    --background: 36 100% 94%; /* Light orange - #FFF3E0 */
+    --foreground: 24 20% 15%; /* Dark Brown */
+    --card: 36 100% 94%;
+    --card-foreground: 24 20% 15%;
+    --popover: 36 100% 94%;
+    --popover-foreground: 24 20% 15%;
+    --primary: 33 100% 50%; /* Saturated Orange - #FF8C00 */
+    --primary-foreground: 36 100% 98%; 
+    --secondary: 33 100% 90%; /* Lighter Orange */
+    --secondary-foreground: 33 100% 50%; /* Orange on lighter orange */
+    --muted: 36 20% 94%; /* Muted version of background */
+    --muted-foreground: 24 20% 35%; 
+    --accent: 47 90% 41%; /* Yellow - #D4AC0D */
+    --accent-foreground: 24 20% 15%; /* Dark Brown on Yellow */
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 30 50% 90%; /* Light cream border */
-    --input: 30 50% 92%; /* Light cream for input background */
-    --ring: 17 91% 54%; /* Primary orange for focus rings */
+    --border: 36 20% 90%;
+    --input: 36 20% 92%;
+    --ring: 33 100% 50%;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
@@ -42,25 +42,25 @@
   }
 
   .dark {
-    --background: 195 50% 10%; /* Dark Teal */
-    --foreground: 30 50% 98%; /* Light Cream for text */
-    --card: 195 50% 15%; /* Slightly lighter dark teal for cards */
-    --card-foreground: 30 50% 98%;
-    --popover: 195 50% 10%;
-    --popover-foreground: 30 50% 98%;
-    --primary: 17 91% 54%; /* Burnt Orange */
-    --primary-foreground: 195 50% 10%; /* Dark Teal text on primary */
-    --secondary: 17 91% 30%; /* Darker shade of primary */
-    --secondary-foreground: 30 50% 98%; /* Light Cream text on secondary */
-    --muted: 195 50% 20%; /* Muted version of dark background */
-    --muted-foreground: 30 50% 80%; /* Lighter cream for muted text */
-    --accent: 17 91% 54%; /* Burnt Orange for accent in dark mode */
-    --accent-foreground: 195 50% 10%; /* Dark Teal text on accent */
+    --background: 24 20% 10%;
+    --foreground: 36 100% 94%;
+    --card: 24 20% 15%;
+    --card-foreground: 36 100% 94%;
+    --popover: 24 20% 10%;
+    --popover-foreground: 36 100% 94%;
+    --primary: 33 100% 50%;
+    --primary-foreground: 24 20% 10%;
+    --secondary: 33 100% 30%;
+    --secondary-foreground: 36 100% 94%;
+    --muted: 24 20% 20%;
+    --muted-foreground: 36 20% 80%;
+    --accent: 47 90% 41%;
+    --accent-foreground: 24 20% 10%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 195 50% 25%; /* Darker teal for borders */
-    --input: 195 50% 22%; /* Darker teal for input background */
-    --ring: 17 91% 54%;
+    --border: 24 20% 25%;
+    --input: 24 20% 22%;
+    --ring: 33 100% 50%;
 
     /* Dark Sidebar variables */
     --sidebar-background: 195 50% 12%;
