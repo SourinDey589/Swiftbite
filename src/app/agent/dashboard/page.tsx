@@ -94,7 +94,7 @@ export default function AgentDashboardPage() {
         setLoadingAvailable(false);
       }, (error) => {
         console.error("Error fetching available orders:", error);
-        toast({ title: "Failed to load available orders", description: "This could be a permissions issue.", variant: "destructive" });
+        toast({ title: "Failed to load available orders", description: String(error), variant: "destructive" });
         setLoadingAvailable(false);
       });
       return () => unsubscribe();
