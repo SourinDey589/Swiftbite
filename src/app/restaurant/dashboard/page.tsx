@@ -5,7 +5,7 @@ import { useEffect, useState, useMemo } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { firestore, Timestamp } from "@/lib/firebase-config";
-import { collection, onSnapshot, query, where, orderBy } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import type { Order, Restaurant, OrderStatus } from "@/types";
 import { getRestaurantByOwnerId, restaurantUpdateOrderStatus } from "@/data/db";
 import { useToast } from "@/hooks/use-toast";
@@ -76,10 +76,11 @@ export default function RestaurantDashboardPage() {
 
     setLoadingData(true);
     const ordersCol = collection(firestore, "orders");
+    // The orderBy clause was removed from the query to avoid the composite index requirement.
+    // Sorting will now be handled on the client side.
     const q = query(
       ordersCol,
-      where("restaurantId", "==", restaurant.id),
-      orderBy("orderDate", "desc")
+      where("restaurantId", "==", restaurant.id)
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -92,7 +93,9 @@ export default function RestaurantDashboardPage() {
           updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined,
         } as Order;
       });
-      setOrders(fetchedOrders);
+      // Sort orders by date on the client, as it's no longer done in the query.
+      const sortedOrders = fetchedOrders.sort((a,b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+      setOrders(sortedOrders);
       setLoadingData(false);
     }, (error) => {
       console.error("Error fetching real-time orders:", error);
