@@ -165,13 +165,13 @@ export default function HomePage() {
   return (
     <>
       {/* Hero Section */}
-      <section className="py-20 md:py-28 bg-secondary/30">
+      <section className="py-20 md:py-28 bg-gradient-to-br from-accent via-primary to-yellow-400">
         <div className="container grid lg:grid-cols-2 gap-12 items-center">
           <div className="text-center lg:text-left">
-            <h1 className={`text-5xl md:text-6xl font-bold font-headline tracking-tight text-primary transition-opacity duration-700 ${isHeadlineFading ? 'opacity-0' : 'opacity-100'}`}>
+            <h1 className={`text-5xl md:text-6xl font-bold font-headline tracking-tight text-white transition-opacity duration-700 ${isHeadlineFading ? 'opacity-0' : 'opacity-100'}`}>
               {dynamicTexts[textIndex].headline}
             </h1>
-            <p className="mt-4 text-lg md:text-xl text-muted-foreground max-w-xl mx-auto lg:mx-0 min-h-[56px] md:min-h-[56px]">
+            <p className="mt-4 text-lg md:text-xl text-gray-200 max-w-xl mx-auto lg:mx-0 min-h-[56px] md:min-h-[56px]">
               {displayedSubtitle}
               <span className={`inline-block ml-1 transition-opacity duration-300 ${isTyping ? 'animate-pulse opacity-100' : 'opacity-0'}`}>|</span>
             </p>
