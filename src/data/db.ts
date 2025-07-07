@@ -679,6 +679,11 @@ export const restaurantUpdateOrderStatus = async (orderId: string, restaurantId:
     throw new Error("Order not found.");
   }
   
+  // Security check: Ensure the order belongs to the restaurant trying to update it.
+  if (orderSnap.data().restaurantId !== restaurantId) {
+      throw new Error("Permission denied: You cannot update an order that does not belong to your restaurant.");
+  }
+  
   await updateDoc(orderDocRef, {
     status: newStatus,
     updatedAt: Timestamp.now(),
