@@ -204,7 +204,7 @@ export default function HomePage() {
               alt="A vibrant bowl of fresh fruits and juices, representing delicious food delivery"
               width={700}
               height={700}
-              className="object-contain"
+              className="object-contain animate-float"
               data-ai-hint="food bowl illustration"
               priority
             />
