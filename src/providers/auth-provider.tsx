@@ -6,16 +6,16 @@ import { onAuthStateChanged } from "firebase/auth";
 import type { ReactNode } from "react";
 import React, { createContext, useEffect, useState } from "react";
 import { auth } from "@/lib/firebase-config";
-import type { User, UserRole, AgentAvailabilityStatus } from "@/types"; // Updated import
+import type { User } from "@/types";
 import { getUserDocument } from "@/data/db";
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   isLoggedIn: boolean;
-  isAdmin: boolean; // Derived property for convenience
-  isAgent: boolean; // Derived property
-  isRestaurantOwner: boolean; // Derived property
+  isAdmin: boolean;
+  isAgent: boolean;
+  isRestaurantOwner: boolean;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -26,6 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
+      setLoading(true); // Set loading to true whenever auth state might change
       if (firebaseUser) {
         try {
           const firestoreUser = await getUserDocument(firebaseUser.uid);
@@ -34,32 +35,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               ...firestoreUser,
               email: firebaseUser.email, 
               displayName: firebaseUser.displayName || firestoreUser.fullName || '',
-              // Ensure role is correctly typed if coming from Firestore
-              role: firestoreUser.role || 'customer', // Default to customer if role is somehow missing
+              role: firestoreUser.role || 'customer',
               availabilityStatus: firestoreUser.availabilityStatus || (firestoreUser.role === 'agent' ? 'offline' : undefined),
             });
           } else {
-            console.warn(`User ${firebaseUser.uid} authenticated but no Firestore profile found. Defaulting to basic customer profile.`);
-            setUser({
-              uid: firebaseUser.uid,
-              email: firebaseUser.email,
-              displayName: firebaseUser.displayName,
-              fullName: '',
-              phone: '',
-              role: 'customer', // Default role
-              // availabilityStatus will be undefined
-            });
+            // This case might happen if a user is created in Auth but the Firestore doc fails.
+            // It's safer to treat them as logged out or having a minimal profile.
+            console.warn(`User ${firebaseUser.uid} authenticated but no Firestore profile found.`);
+            setUser(null);
           }
         } catch (error) {
           console.error("AuthProvider: Error fetching user document from Firestore:", error);
-          setUser({
-            uid: firebaseUser.uid,
-            email: firebaseUser.email,
-            displayName: firebaseUser.displayName,
-            fullName: '',
-            phone: '',
-            role: 'customer', // Default role on error
-          });
+          setUser(null); // Log out user on error to prevent inconsistent state
         }
       } else {
         setUser(null);
