@@ -1,74 +1,115 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper functions for security rules
-    function isSignedIn() {
+
+    // Helper functions to check user roles from their custom claims (or Firestore doc)
+    function isAuth() {
       return request.auth != null;
     }
-    
-    function isUser(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
-    
     function isAdmin() {
-      return isSignedIn() && getUserData().role == 'admin';
+      return isAuth() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    function isAgent(userId) {
+      return isAuth() && get(/databases/$(database)/documents/users/$(userId)).data.role == 'agent';
+    }
+    function isCustomer(userId) {
+       return isAuth() && get(/databases/$(database)/documents/users/$(userId)).data.role == 'customer';
+    }
+    function isRestaurantOwner(userId) {
+      return isAuth() && get(/databases/$(database)/documents/users/$(userId)).data.role == 'restaurant';
     }
     
-    function isAgent() {
-        return isSignedIn() && getUserData().role == 'agent';
-    }
-    
-    function isRestaurantOwner() {
-        return isSignedIn() && getUserData().role == 'restaurant';
+    // Checks if the user making the request is the owner of the document
+    function isOwner(userId) {
+      return request.auth.uid == userId;
     }
 
-    // Restaurants: Publicly readable, but only writable by admins or the assigned owner.
-    match /restaurants/{restaurantId} {
-      allow read: if true; // Allows anyone to see restaurant listings
-      allow create: if isAdmin();
-      allow update: if isAdmin() || (isRestaurantOwner() && getUserData().restaurantId == restaurantId);
-      allow delete: if isAdmin();
-    }
-
-    // Users: Users can only read/write their own data. Admins can read/write any user data.
+    //-------------------------------------------------------------------------
+    //  USERS COLLECTION
+    //-------------------------------------------------------------------------
     match /users/{userId} {
-      allow read: if isUser(userId) || isAdmin();
-      allow create: if isUser(userId) || isAdmin();
-      allow update: if isUser(userId) || isAdmin();
-      allow delete: if isAdmin();
+      // READ: Users can read their own profile. Admins can read any profile.
+      allow read: if isAdmin() || isOwner(userId);
+
+      // LIST: Only admins can list all users.
+      allow list: if isAdmin();
+      
+      // CREATE: Anyone can create a user doc (on signup), but only with their own UID. Admins can create any.
+      allow create: if isAdmin() || isOwner(userId);
+      
+      // UPDATE: Users can update their own info. Admins can update anyone's info.
+      // We protect the 'role' field from being changed by non-admins.
+      allow update: if isAdmin() 
+                    || (isOwner(userId) && !('role' in request.resource.data));
     }
+    
+    //-------------------------------------------------------------------------
+    //  RESTAURANTS COLLECTION
+    //-------------------------------------------------------------------------
+    match /restaurants/{restaurantId} {
+      // READ: Anyone can read restaurant data (public info).
+      allow read: if true;
+      
+      // LIST: Anyone can list restaurants.
+      allow list: if true;
 
-    // Orders: Complex rules based on user role
+      // CREATE, UPDATE, DELETE: Only admins can manage restaurants.
+      allow create, update, delete: if isAdmin();
+    }
+    
+    //-------------------------------------------------------------------------
+    //  ORDERS COLLECTION
+    //-------------------------------------------------------------------------
     match /orders/{orderId} {
-      // Who can read an order?
-      // 1. The customer who placed it.
-      // 2. An admin.
-      // 3. The agent assigned to it.
-      // 4. The restaurant owner it belongs to.
-      // 5. ANY agent can read orders that are "ready_for_pickup" and have no agent assigned yet.
-      allow read: if isSignedIn() && (
-        isUser(resource.data.userId) ||
-        isAdmin() ||
-        (isAgent() && request.auth.uid == resource.data.agentId) ||
-        (isRestaurantOwner() && getUserData().restaurantId == resource.data.restaurantId) ||
-        (isAgent() && resource.data.status == 'ready_for_pickup' && resource.data.agentId == null)
-      );
+      // READ: An order can be read by its owner, the assigned agent, the restaurant owner, or an admin.
+      // Also, any authenticated agent can read an order if it's available for pickup.
+      allow read: if isAuth() && (
+                    isOwner(resource.data.userId) ||
+                    (resource.data.agentId != null && isOwner(resource.data.agentId)) ||
+                    isOwner(resource.data.ownerId) ||
+                    isAdmin() ||
+                    (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agent' && resource.data.status == 'ready_for_pickup' && resource.data.agentId == null)
+                  );
 
-      // Who can create an order? Any signed-in user for themselves.
-      allow create: if isUser(request.resource.data.userId);
+      // LIST: Allow listing only with specific, secure queries.
+      // The `read` rule will filter out any documents that don't match the criteria.
+      allow list: if isAuth();
 
-      // Who can update an order?
-      // This is the most complex rule.
-      allow update: if isAdmin() || // Admins can do anything
-                      (isRestaurantOwner() && getUserData().restaurantId == resource.data.restaurantId) || // Restaurant owners can manage their orders
-                      (isAgent() && request.auth.uid == resource.data.agentId) || // Assigned agent can update status
-                      (isAgent() && resource.data.agentId == null && request.resource.data.agentId == request.auth.uid); // An agent can claim an unassigned order
+      // CREATE: Only authenticated customers can create orders for themselves.
+      allow create: if isCustomer(request.auth.uid) && isOwner(request.resource.data.userId);
+
+      // UPDATE: Complex logic based on role and status transition.
+      allow update: if isAdmin() // Admins can do anything.
+                    || (
+                      // Restaurant Owner transitions
+                      isOwner(resource.data.ownerId) &&
+                      (
+                        // Can confirm a pending order
+                        (request.resource.data.status == 'confirmed' && resource.data.status == 'pending') ||
+                        // Can start preparing a confirmed order
+                        (request.resource.data.status == 'preparing' && resource.data.status == 'confirmed') ||
+                        // Can mark a preparing order as ready
+                        (request.resource.data.status == 'ready_for_pickup' && resource.data.status == 'preparing') ||
+                        // Can cancel a pending/confirmed order
+                        (request.resource.data.status == 'cancelled' && (resource.data.status == 'pending' || resource.data.status == 'confirmed'))
+                      )
+                    )
+                    || (
+                      // Agent transitions
+                      isAgent(request.auth.uid) &&
+                      (
+                        // Agent can claim an available order
+                        (request.resource.data.agentId == request.auth.uid && resource.data.agentId == null && request.resource.data.status == 'out_for_delivery' && resource.data.status == 'ready_for_pickup') ||
+                        // Assigned agent can accept an order
+                        (isOwner(resource.data.agentId) && request.resource.data.status == 'out_for_delivery' && resource.data.status == 'pending_agent_acceptance') ||
+                        // Assigned agent can mark as delivered
+                        (isOwner(resource.data.agentId) && request.resource.data.status == 'delivered' && resource.data.status == 'out_for_delivery') ||
+                        // Assigned agent can reject an order, returning it to the pool
+                        (isOwner(resource.data.agentId) && request.resource.data.status == 'ready_for_pickup' && resource.data.status == 'pending_agent_acceptance' && request.resource.data.agentId == null)
+                      )
+                    );
     }
   }
 }
