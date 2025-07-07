@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -10,13 +9,13 @@ export function AnimatedAuthLayout({ children }: { children: ReactNode }) {
     // The main container must not use the 'container' class to allow full-width background
     <div className="relative min-h-[calc(100vh-4rem)] w-full overflow-hidden">
       <Image
-        src="https://images.pexels.com/photos/3220617/pexels-photo-3220617.jpeg"
+        src="https://mir-s3-cdn-cf.behance.net/projects/404/24c2fe100927027.Y3JvcCw4NjIsNjc1LDE1MSww.jpg"
         alt="Kitchen background"
         layout="fill"
         objectFit="cover"
         className="z-0"
         priority
-        data-ai-hint="kitchen background"
+        data-ai-hint="food preparation"
       />
       <div className="absolute inset-0 bg-black/50 z-10" />
 
