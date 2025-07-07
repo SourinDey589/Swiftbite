@@ -14,7 +14,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Loader2 } from "lucide-react";
+import { Loader2, User, Mail, Lock, Phone } from "lucide-react";
 
 // Base schema for login
 const baseSchema = z.object({
@@ -72,7 +72,10 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
                 <FormItem>
                   <FormLabel>Full Name</FormLabel>
                   <FormControl>
-                    <Input placeholder="John Doe" {...field} />
+                    <div className="relative">
+                      <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input placeholder="John Doe" {...field} className="pl-10" />
+                    </div>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -85,7 +88,10 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
                 <FormItem>
                   <FormLabel>Phone Number</FormLabel>
                   <FormControl>
-                    <Input placeholder="+1234567890" {...field} type="tel" />
+                    <div className="relative">
+                       <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                       <Input placeholder="+1234567890" {...field} type="tel" className="pl-10" />
+                    </div>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -100,7 +106,10 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
             <FormItem>
               <FormLabel>Email</FormLabel>
               <FormControl>
-                <Input placeholder="you@example.com" {...field} type="email" />
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input placeholder="you@example.com" {...field} type="email" className="pl-10" />
+                </div>
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -113,7 +122,10 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
             <FormItem>
               <FormLabel>Password</FormLabel>
               <FormControl>
-                <Input placeholder="••••••••" {...field} type="password" />
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input placeholder="••••••••" {...field} type="password" className="pl-10" />
+                </div>
               </FormControl>
               <FormMessage />
             </FormItem>

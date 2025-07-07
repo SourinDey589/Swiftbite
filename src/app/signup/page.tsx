@@ -12,6 +12,7 @@ import { Utensils } from "lucide-react";
 import { createUserDocument } from "@/data/db";
 import type { User } from "@/types";
 import { useToast } from "@/hooks/use-toast";
+import { AnimatedAuthLayout } from "@/components/auth/animated-auth-layout";
 
 // Matches the updated AuthFormValues which includes optional fullName and phone
 interface SignupFormValues {
@@ -48,7 +49,7 @@ export default function SignupPage() {
         await createUserDocument(newUserForDb);
         toast({
           title: "Signup Successful!",
-          description: "Your account has been created and your user profile saved.",
+          description: "Your account has been created. Welcome aboard!",
           variant: "default",
         });
       } catch (dbError: any) {
@@ -74,19 +75,14 @@ export default function SignupPage() {
       }
 
       setError(userFriendlyError);
-      toast({
-        title: "Signup Failed",
-        description: userFriendlyError,
-        variant: "destructive",
-      });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="container flex min-h-[calc(100vh-8rem)] items-center justify-center py-12">
-      <Card className="w-full max-w-md shadow-xl">
+    <AnimatedAuthLayout>
+      <Card className="w-full max-w-md shadow-2xl bg-card/80 backdrop-blur-sm border-white/20 animate-fade-in-up">
         <CardHeader className="text-center">
            <div className="flex justify-center mb-4">
             <Utensils className="h-12 w-12 text-primary" />
@@ -104,6 +100,6 @@ export default function SignupPage() {
           </p>
         </CardContent>
       </Card>
-    </div>
+    </AnimatedAuthLayout>
   );
 }
