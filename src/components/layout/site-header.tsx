@@ -126,14 +126,9 @@ export function SiteHeader() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/login">Log In</Link>
-              </Button>
-              <Button size="sm" asChild>
-                <Link href="/signup">Sign Up</Link>
-              </Button>
-            </div>
+            <Button size="sm" asChild>
+              <Link href="/login">Join Us</Link>
+            </Button>
           )}
         </nav>
       </div>
