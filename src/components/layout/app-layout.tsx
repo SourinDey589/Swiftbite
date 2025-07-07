@@ -8,12 +8,14 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { AgentHeader } from "@/components/layout/agent-header";
 import { AgentFooter } from "@/components/layout/agent-footer";
+import { RestaurantHeader } from "@/components/layout/restaurant-header";
+import { RestaurantFooter } from "@/components/layout/restaurant-footer";
 import { Loader2 } from "lucide-react";
 
 
 // A new client component to handle the conditional logic
 export function AppLayout({ children }: { children: ReactNode }) {
-  const { isAgent, loading } = useAuth();
+  const { isAgent, isRestaurantOwner, loading } = useAuth();
   const pathname = usePathname();
 
   // Pages that have their own full-screen layout and should not be wrapped
@@ -39,6 +41,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
             {children}
         </main>
         <AgentFooter />
+      </div>
+    );
+  }
+
+  if (isRestaurantOwner) {
+    return (
+      <div className="flex flex-col min-h-screen">
+        <RestaurantHeader />
+        <main className="flex-grow flex flex-col bg-muted/20">
+            {children}
+        </main>
+        <RestaurantFooter />
       </div>
     );
   }

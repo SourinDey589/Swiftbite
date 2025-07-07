@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { firestore, Timestamp } from "@/lib/firebase-config";
@@ -17,6 +17,12 @@ import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import Image from "next/image";
+
+
+const FADE_DURATION_MS = 700;
+const TYPEWRITER_SPEED = 50;
+const PAUSE_DURATION = 3500;
 
 
 const getBadgeVariant = (status: OrderStatus) => {
@@ -44,6 +50,73 @@ export default function RestaurantDashboardPage() {
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingData, setLoadingData] = useState(true);
+  
+  const [textIndex, setTextIndex] = useState(0);
+  const [displayedSubtitle, setDisplayedSubtitle] = useState('');
+  const [isHeadlineFading, setIsHeadlineFading] = useState(false);
+  
+  const typingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const cycleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const dynamicTexts = useMemo(() => [
+    {
+        headline: `Welcome to your Command Center!`,
+        subtitle: "Here you can manage live orders, update your menu, and watch your business grow. Let's make today a delicious success.",
+    },
+    {
+        headline: "The Heart of Your Kitchen",
+        subtitle: "Every order that comes through is a new opportunity to delight a customer. You're not just cooking, you're creating experiences.",
+    },
+    {
+        headline: "Your Daily Snapshot",
+        subtitle: "Track your performance, see which dishes are trending, and make data-driven decisions to boost your sales.",
+    },
+    {
+        headline: "Seamless Operations, Happy Customers",
+        subtitle: "From confirmation to 'Ready for Pickup', every step is streamlined so you can focus on what you do best: making incredible food.",
+    },
+  ], []);
+
+  useEffect(() => {
+    const startTypewriter = () => {
+      if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+      const targetSubtitle = dynamicTexts[textIndex].subtitle;
+      let charIndex = 0;
+      setDisplayedSubtitle('');
+
+      typingIntervalRef.current = setInterval(() => {
+        if (charIndex < targetSubtitle.length) {
+          setDisplayedSubtitle((prev) => prev + targetSubtitle.charAt(charIndex));
+          charIndex++;
+        } else {
+          if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+          cycleTimeoutRef.current = setTimeout(startNextCycle, PAUSE_DURATION);
+        }
+      }, TYPEWRITER_SPEED);
+    };
+
+    const startNextCycle = () => {
+      setIsHeadlineFading(true);
+      setTimeout(() => {
+        setTextIndex((prevIndex) => (prevIndex + 1) % dynamicTexts.length);
+        setIsHeadlineFading(false);
+      }, FADE_DURATION_MS);
+    };
+
+    if (!loadingData && restaurant) {
+        startTypewriter();
+    }
+
+    return () => {
+      if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+      if (cycleTimeoutRef.current) clearTimeout(cycleTimeoutRef.current);
+    };
+  }, [textIndex, dynamicTexts, loadingData, restaurant]);
+
+  const isTyping = useMemo(() => {
+    if (!dynamicTexts[textIndex]) return false;
+    return displayedSubtitle.length < dynamicTexts[textIndex].subtitle.length;
+  }, [displayedSubtitle, textIndex, dynamicTexts]);
 
   // Auth and restaurant data fetching
   useEffect(() => {
@@ -75,12 +148,11 @@ export default function RestaurantDashboardPage() {
 
   // Real-time order fetching
   useEffect(() => {
-    if (!user || !isRestaurantOwner) return;
+    if (!user || !isRestaurantOwner || !restaurant) return;
 
-    // This query now correctly uses the owner's UID, which aligns with Firestore security rules.
     const q = query(
       collection(firestore, "orders"),
-      where("ownerId", "==", user.uid)
+      where("restaurantId", "==", restaurant.id)
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -104,7 +176,7 @@ export default function RestaurantDashboardPage() {
     });
 
     return () => unsubscribe();
-  }, [user, isRestaurantOwner, toast]);
+  }, [user, isRestaurantOwner, restaurant, toast]);
   
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
     if (!restaurant) return;
@@ -203,143 +275,172 @@ export default function RestaurantDashboardPage() {
   );
 
   return (
-    <div className="container py-8">
-      <header className="mb-8">
-        <h1 className="text-4xl font-bold font-headline text-primary flex items-center gap-3">
-          <ChefHat className="h-10 w-10" /> {restaurant?.name} Dashboard
-        </h1>
-        <p className="text-lg text-muted-foreground mt-2">
-          Manage your incoming orders and kitchen workflow.
-        </p>
-      </header>
-      
-      {/* Stats and Info Section */}
-      <section className="mb-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        <Card className="lg:col-span-1 shadow-lg">
-            <CardHeader>
-                <CardTitle className="text-lg font-headline flex items-center gap-2">
-                    <Store className="h-6 w-6 text-primary" /> Restaurant Info
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm space-y-2">
-                <p className="font-semibold">{restaurant?.name}</p>
-                <p className="text-muted-foreground text-xs">{restaurant?.address}</p>
-                <Separator className="my-2"/>
-                <p className="text-xs text-muted-foreground">Dashboard for</p>
-                <p>{user?.fullName || user?.email}</p>
-            </CardContent>
-        </Card>
-        <Card className="shadow-lg">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-                <DollarSign className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-                <div className="text-2xl font-bold">${stats.totalRevenue.toFixed(2)}</div>
-                <p className="text-xs text-muted-foreground">From delivered orders</p>
-            </CardContent>
-        </Card>
-        <Card className="shadow-lg">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
-                <ClipboardList className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-                <div className="text-2xl font-bold">{stats.totalOrders}</div>
-                <p className="text-xs text-muted-foreground">All-time orders received</p>
-            </CardContent>
-        </Card>
-        <Card className="shadow-lg">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Pending Orders</CardTitle>
-                <Package className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-                <div className="text-2xl font-bold">{stats.pendingOrders}</div>
-                <p className="text-xs text-muted-foreground">Awaiting confirmation</p>
-            </CardContent>
-        </Card>
+    <>
+      <section className="bg-gradient-to-r from-gray-900 to-gray-700 text-white">
+        <div className="container grid md:grid-cols-2 gap-8 items-center py-12 md:py-16">
+          <div className="text-center md:text-left">
+             <h1 className={`text-4xl md:text-5xl font-bold font-headline mb-4 text-secondary transition-opacity duration-700 ${isHeadlineFading ? 'opacity-0' : 'opacity-100'}`}>
+               {dynamicTexts[textIndex].headline}
+             </h1>
+             <p className="text-lg md:text-xl text-gray-200 mb-6 min-h-[105px]">
+               {displayedSubtitle}
+               <span className={`inline-block ml-1 transition-opacity duration-300 ${isTyping ? 'animate-pulse opacity-100' : 'opacity-0'}`}>|</span>
+             </p>
+             <blockquote className="border-l-4 border-primary pl-4 italic text-primary">
+                "Great food is the foundation of genuine happiness."
+             </blockquote>
+          </div>
+          <div className="hidden md:flex justify-center">
+             <Image 
+                src="https://media.gettyimages.com/id/1363800318/photo/male-chef-garnishing-food-in-kitchen.jpg?s=612x612&w=gi&k=20&c=2G_f9b0z654uX1wE0pgeX-uO_l4o4pLdM4xO4cWf2sI="
+                alt="A professional chef preparing a dish in a modern kitchen"
+                width={450}
+                height={450}
+                className="object-contain rounded-lg shadow-2xl"
+                priority
+                data-ai-hint="chef cooking"
+             />
+          </div>
+        </div>
       </section>
 
-      <Separator className="my-10" />
+      <div className="container py-8">
+        <header className="mb-8">
+          <h1 className="text-4xl font-bold font-headline text-primary flex items-center gap-3">
+            <ChefHat className="h-10 w-10" /> {restaurant?.name} Dashboard
+          </h1>
+          <p className="text-lg text-muted-foreground mt-2">
+            Manage your incoming orders and kitchen workflow.
+          </p>
+        </header>
+        
+        {/* Stats and Info Section */}
+        <section className="mb-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          <Card className="lg:col-span-1 shadow-lg">
+              <CardHeader>
+                  <CardTitle className="text-lg font-headline flex items-center gap-2">
+                      <Store className="h-6 w-6 text-primary" /> Restaurant Info
+                  </CardTitle>
+              </CardHeader>
+              <CardContent className="text-sm space-y-2">
+                  <p className="font-semibold">{restaurant?.name}</p>
+                  <p className="text-muted-foreground text-xs">{restaurant?.address}</p>
+                  <Separator className="my-2"/>
+                  <p className="text-xs text-muted-foreground">Dashboard for</p>
+                  <p>{user?.fullName || user?.email}</p>
+              </CardContent>
+          </Card>
+          <Card className="shadow-lg">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+                  <DollarSign className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                  <div className="text-2xl font-bold">${stats.totalRevenue.toFixed(2)}</div>
+                  <p className="text-xs text-muted-foreground">From delivered orders</p>
+              </CardContent>
+          </Card>
+          <Card className="shadow-lg">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
+                  <ClipboardList className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                  <div className="text-2xl font-bold">{stats.totalOrders}</div>
+                  <p className="text-xs text-muted-foreground">All-time orders received</p>
+              </CardContent>
+          </Card>
+          <Card className="shadow-lg">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Pending Orders</CardTitle>
+                  <Package className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                  <div className="text-2xl font-bold">{stats.pendingOrders}</div>
+                  <p className="text-xs text-muted-foreground">Awaiting confirmation</p>
+              </CardContent>
+          </Card>
+        </section>
 
-      
-      <Tabs defaultValue="kitchen">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="kitchen">Kitchen View</TabsTrigger>
-            <TabsTrigger value="all_orders">All Orders</TabsTrigger>
-          </TabsList>
-          <TabsContent value="kitchen" className="mt-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {/* New Orders Column */}
-                  <div>
-                      <h2 className="text-2xl font-bold font-headline mb-4">New Orders ({newOrders.length})</h2>
-                      {newOrders.length === 0 ? (
-                           <p className="text-muted-foreground text-center py-10 border-2 border-dashed rounded-lg">No new orders.</p>
-                      ) : (
-                          <div className="space-y-4">
-                              {newOrders.map(renderKitchenOrderCard)}
-                          </div>
-                      )}
-                  </div>
-                  {/* Preparing Orders Column */}
-                   <div>
-                      <h2 className="text-2xl font-bold font-headline mb-4">Preparing ({preparingOrders.length})</h2>
-                       {preparingOrders.length === 0 ? (
-                           <p className="text-muted-foreground text-center py-10 border-2 border-dashed rounded-lg">No orders being prepared.</p>
-                      ) : (
-                          <div className="space-y-4">
-                              {preparingOrders.map(renderKitchenOrderCard)}
-                          </div>
-                      )}
-                  </div>
-              </div>
-          </TabsContent>
-          <TabsContent value="all_orders" className="mt-4">
-              <Card>
-                  <CardHeader>
-                      <CardTitle className="text-2xl font-headline flex items-center gap-2">
-                          <ListOrdered className="h-7 w-7"/> Full Order History
-                      </CardTitle>
-                      <CardDescription>Full history of your restaurant's orders.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                       {orders.length === 0 ? (
-                           <div className="text-center py-8">
-                              <Utensils className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-                              <p className="text-muted-foreground">No orders found for this restaurant yet.</p>
-                          </div>
-                       ) : (
-                          <Table>
-                              <TableHeader>
-                                  <TableRow>
-                                      <TableHead>Order ID</TableHead>
-                                      <TableHead>Date</TableHead>
-                                      <TableHead>Status</TableHead>
-                                      <TableHead>Items</TableHead>
-                                      <TableHead>Total</TableHead>
-                                  </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                  {orders.map(order => (
-                                      <TableRow key={order.id}>
-                                          <TableCell className="font-mono text-xs">{order.id}</TableCell>
-                                          <TableCell>{format(new Date(order.orderDate), "PPp")}</TableCell>
-                                          <TableCell>
-                                              <Badge variant={getBadgeVariant(order.status)} className="capitalize">{order.status.replace(/_/g, ' ')}</Badge>
-                                          </TableCell>
-                                          <TableCell>{order.items.reduce((acc, item) => acc + item.quantity, 0)}</TableCell>
-                                          <TableCell>${order.totalAmount.toFixed(2)}</TableCell>
-                                      </TableRow>
-                                  ))}
-                              </TableBody>
-                          </Table>
-                       )}
-                  </CardContent>
-              </Card>
-          </TabsContent>
-      </Tabs>
-      
-    </div>
+        <Separator className="my-10" />
+        
+        <Tabs defaultValue="kitchen">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="kitchen">Kitchen View</TabsTrigger>
+              <TabsTrigger value="all_orders">All Orders</TabsTrigger>
+            </TabsList>
+            <TabsContent value="kitchen" className="mt-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    {/* New Orders Column */}
+                    <div>
+                        <h2 className="text-2xl font-bold font-headline mb-4">New Orders ({newOrders.length})</h2>
+                        {newOrders.length === 0 ? (
+                            <p className="text-muted-foreground text-center py-10 border-2 border-dashed rounded-lg">No new orders.</p>
+                        ) : (
+                            <div className="space-y-4">
+                                {newOrders.map(renderKitchenOrderCard)}
+                            </div>
+                        )}
+                    </div>
+                    {/* Preparing Orders Column */}
+                    <div>
+                        <h2 className="text-2xl font-bold font-headline mb-4">Preparing ({preparingOrders.length})</h2>
+                        {preparingOrders.length === 0 ? (
+                            <p className="text-muted-foreground text-center py-10 border-2 border-dashed rounded-lg">No orders being prepared.</p>
+                        ) : (
+                            <div className="space-y-4">
+                                {preparingOrders.map(renderKitchenOrderCard)}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </TabsContent>
+            <TabsContent value="all_orders" className="mt-4">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-2xl font-headline flex items-center gap-2">
+                            <ListOrdered className="h-7 w-7"/> Full Order History
+                        </CardTitle>
+                        <CardDescription>Full history of your restaurant's orders.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {orders.length === 0 ? (
+                            <div className="text-center py-8">
+                                <Utensils className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+                                <p className="text-muted-foreground">No orders found for this restaurant yet.</p>
+                            </div>
+                        ) : (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Order ID</TableHead>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead>Items</TableHead>
+                                        <TableHead>Total</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {orders.map(order => (
+                                        <TableRow key={order.id}>
+                                            <TableCell className="font-mono text-xs">{order.id}</TableCell>
+                                            <TableCell>{format(new Date(order.orderDate), "PPp")}</TableCell>
+                                            <TableCell>
+                                                <Badge variant={getBadgeVariant(order.status)} className="capitalize">{order.status.replace(/_/g, ' ')}</Badge>
+                                            </TableCell>
+                                            <TableCell>{order.items.reduce((acc, item) => acc + item.quantity, 0)}</TableCell>
+                                            <TableCell>${order.totalAmount.toFixed(2)}</TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        )}
+                    </CardContent>
+                </Card>
+            </TabsContent>
+        </Tabs>
+        
+      </div>
+    </>
   );
 }
