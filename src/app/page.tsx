@@ -30,21 +30,41 @@ const dynamicTexts = [
   },
 ];
 
+const placeholderTexts = [
+  "What are you craving today?",
+  "Search for 'pizza'...",
+  "Try 'sushi' or 'burgers'",
+  "Find the best tacos near you",
+  "Late night ice cream?",
+];
+
 const TYPEWRITER_SPEED = 60; // Faster typing speed in ms
 const PAUSE_DURATION = 3000; // Pause after typing completes in ms
 const FADE_DURATION_MS = 700; // Duration for headline fade in ms
+
+const PLACEHOLDER_TYPE_SPEED = 100;
+const PLACEHOLDER_DELETE_SPEED = 50;
+const PLACEHOLDER_PAUSE = 2500;
+
 
 export default function HomePage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
+  // States for hero text animation
   const [textIndex, setTextIndex] = useState(0);
   const [displayedSubtitle, setDisplayedSubtitle] = useState('');
   const [isHeadlineFading, setIsHeadlineFading] = useState(false);
   
   const typingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const cycleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // States for placeholder animation
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
+  const [displayedPlaceholder, setDisplayedPlaceholder] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const placeholderTypingRef = useRef<NodeJS.Timeout | null>(null);
 
   // This is the core effect that manages the entire animation cycle.
   useEffect(() => {
@@ -91,6 +111,36 @@ export default function HomePage() {
     };
   }, [textIndex]);
 
+  // Effect for placeholder animation
+  useEffect(() => {
+    const handleTyping = () => {
+      const currentPlaceholder = placeholderTexts[placeholderIndex];
+      if (isDeleting) {
+        // Deleting text
+        if (displayedPlaceholder.length > 0) {
+          setDisplayedPlaceholder((prev) => prev.substring(0, prev.length - 1));
+        } else {
+          setIsDeleting(false);
+          setPlaceholderIndex((prev) => (prev + 1) % placeholderTexts.length);
+        }
+      } else {
+        // Typing text
+        if (displayedPlaceholder.length < currentPlaceholder.length) {
+          setDisplayedPlaceholder((prev) => currentPlaceholder.substring(0, prev.length + 1));
+        } else {
+          // Pause before deleting
+          setTimeout(() => setIsDeleting(true), PLACEHOLDER_PAUSE);
+        }
+      }
+    };
+
+    placeholderTypingRef.current = setTimeout(handleTyping, isDeleting ? PLACEHOLDER_DELETE_SPEED : PLACEHOLDER_TYPE_SPEED);
+
+    return () => {
+      if (placeholderTypingRef.current) clearTimeout(placeholderTypingRef.current);
+    };
+  }, [displayedPlaceholder, isDeleting, placeholderIndex]);
+
   // Effect for fetching restaurants (runs only once)
   useEffect(() => {
     const fetchRestaurants = async () => {
@@ -130,8 +180,8 @@ export default function HomePage() {
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input
                         type="search"
-                        placeholder="What are you craving today?"
-                        className="w-full h-14 pl-12 pr-32 rounded-full shadow-lg text-card-foreground placeholder:text-muted-foreground"
+                        placeholder={displayedPlaceholder ? `${displayedPlaceholder}|` : '|'}
+                        className="w-full h-14 pl-12 pr-32 rounded-full shadow-lg text-card-foreground placeholder:text-muted-foreground placeholder:transition-opacity placeholder:duration-300"
                         onKeyDown={(e) => {
                             if (e.key === 'Enter') {
                                 router.push('/restaurants');
