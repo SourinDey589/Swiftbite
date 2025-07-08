@@ -5,8 +5,9 @@ import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
-import { Loader2, ShieldAlert, LayoutDashboard, Users, Store, ClipboardList, UserCog, DollarSign, LineChart, BellRing } from "lucide-react";
+import Image from "next/image";
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { Loader2, ShieldAlert, Users, Store, ClipboardList, UserCog, DollarSign, LineChart, BellRing } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -123,177 +124,187 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="container py-8">
-      <header className="mb-10 text-center">
-        <h1 className="text-4xl font-bold font-headline text-primary flex items-center justify-center gap-3">
-          <LayoutDashboard className="h-10 w-10" /> Admin Dashboard
-        </h1>
-        <p className="text-lg text-muted-foreground mt-2">Welcome, {user?.fullName || user?.email}!</p>
-      </header>
-      
-      {pendingApplicationsCount > 0 && !loadingStats && (
-        <Card className="mb-8 shadow-lg bg-accent/10 border-accent animate-fade-in-down">
-          <CardHeader className="flex flex-row items-center justify-between gap-4 p-4">
-            <div className="flex items-center gap-4">
-               <BellRing className="h-10 w-10 text-accent animate-pulse" />
-               <div>
-                  <CardTitle className="text-xl font-headline">Action Required</CardTitle>
-                  <CardDescription>You have new restaurant partner applications to review.</CardDescription>
-               </div>
-            </div>
-             <div className="flex items-center gap-6">
-                <div className="text-right">
-                    <p className="text-5xl font-bold">{pendingApplicationsCount}</p>
-                    <p className="text-xs text-muted-foreground -mt-1">Pending Application(s)</p>
-                </div>
-                <Button asChild size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90">
-                    <Link href="/admin/restaurants">Review Now</Link>
-                </Button>
-            </div>
-          </CardHeader>
-        </Card>
-      )}
-
-      {loadingStats ? (
-        <div className="flex justify-center items-center py-10">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      ) : (
-        <>
-          {/* Stats Cards Section */}
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mb-8">
-            <Card className="shadow-lg">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-                <DollarSign className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">${stats.totalRevenue.toFixed(2)}</div>
-                <p className="text-xs text-muted-foreground">From all completed orders</p>
-              </CardContent>
-            </Card>
-            <Card className="shadow-lg">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Users</CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.totalUsers}</div>
-                <p className="text-xs text-muted-foreground">All registered users</p>
-              </CardContent>
-            </Card>
-            <Card className="shadow-lg">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Active Restaurants</CardTitle>
-                <Store className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.totalRestaurants}</div>
-                <p className="text-xs text-muted-foreground">Total registered restaurants</p>
-              </CardContent>
-            </Card>
+    <>
+      <section className="bg-gradient-to-r from-gray-900 to-gray-700 text-white">
+        <div className="container grid md:grid-cols-2 gap-8 items-center py-12 md:py-16">
+          <div className="text-center md:text-left">
+            <h1 className="text-4xl md:text-5xl font-bold font-headline mb-4 text-secondary">
+              Welcome, {user?.fullName || 'Admin'}!
+            </h1>
+            <p className="text-lg md:text-xl text-gray-200 mb-6">
+              This is your command center. Monitor platform activity, manage users, and drive growth.
+            </p>
+            <blockquote className="border-l-4 border-primary pl-4 italic text-primary">
+              "The secret of getting ahead is getting started." - Mark Twain
+            </blockquote>
           </div>
+          <div className="hidden md:flex justify-center">
+            <Image
+              src="https://placehold.co/400x400.png"
+              alt="An abstract image representing data and management"
+              width={400}
+              height={400}
+              className="object-contain rounded-lg shadow-2xl"
+              priority
+              data-ai-hint="admin dashboard illustration"
+            />
+          </div>
+        </div>
+      </section>
 
-          {/* Revenue Chart Section */}
-          <Card className="col-span-1 lg:col-span-3 mb-8 shadow-lg">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2"><LineChart className="h-6 w-6" /> Revenue Overview</CardTitle>
-              <CardDescription>Total revenue generated per month this year.</CardDescription>
+      <div className="container py-10">
+        {pendingApplicationsCount > 0 && !loadingStats && (
+          <Card className="mb-8 shadow-lg bg-accent/10 border-accent animate-fade-in-down">
+            <CardHeader className="flex flex-row items-center justify-between gap-4 p-4">
+              <div className="flex items-center gap-4">
+                 <BellRing className="h-10 w-10 text-accent animate-pulse" />
+                 <div>
+                    <CardTitle className="text-xl font-headline">Action Required</CardTitle>
+                    <CardDescription>You have new restaurant partner applications to review.</CardDescription>
+                 </div>
+              </div>
+               <div className="flex items-center gap-6">
+                  <div className="text-right">
+                      <p className="text-5xl font-bold">{pendingApplicationsCount}</p>
+                      <p className="text-xs text-muted-foreground -mt-1">Pending Application(s)</p>
+                  </div>
+                  <Button asChild size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90">
+                      <Link href="/admin/restaurants">Review Now</Link>
+                  </Button>
+              </div>
             </CardHeader>
-            <CardContent className="pl-2">
-              <ChartContainer config={{}} className="h-[250px] w-full">
-                <ResponsiveContainer>
-                  <BarChart data={stats.monthlySales}>
-                    <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `$${value}`} />
-                    <ChartTooltip
-                      cursor={false}
-                      content={<ChartTooltipContent indicator="dot" />}
-                    />
-                    <Bar dataKey="total" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </ChartContainer>
-            </CardContent>
           </Card>
-        </>
-      )}
+        )}
 
+        {loadingStats ? (
+          <div className="flex justify-center items-center py-10">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+        ) : (
+          <>
+            <div className="mb-10">
+              <h2 className="text-2xl font-bold font-headline mb-4">Platform At-a-Glance</h2>
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <Card className="shadow-lg hover:shadow-primary/20 hover:-translate-y-1 transition-all duration-300 bg-gradient-to-br from-primary/10 to-background">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+                    <DollarSign className="h-5 w-5 text-primary" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-3xl font-bold text-primary">${stats.totalRevenue.toFixed(2)}</div>
+                    <p className="text-xs text-muted-foreground">From all completed orders</p>
+                  </CardContent>
+                </Card>
+                <Card className="shadow-lg hover:shadow-secondary/20 hover:-translate-y-1 transition-all duration-300 bg-gradient-to-br from-secondary/10 to-background">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+                    <Users className="h-5 w-5 text-secondary" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-3xl font-bold text-secondary">{stats.totalUsers}</div>
+                    <p className="text-xs text-muted-foreground">All registered users</p>
+                  </CardContent>
+                </Card>
+                <Card className="shadow-lg hover:shadow-accent/20 hover:-translate-y-1 transition-all duration-300 bg-gradient-to-br from-accent/10 to-background">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Active Restaurants</CardTitle>
+                    <Store className="h-5 w-5 text-accent" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-3xl font-bold text-accent">{stats.totalRestaurants}</div>
+                    <p className="text-xs text-muted-foreground">Total registered partners</p>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
 
-      <Separator className="my-8" />
+            <Card className="col-span-1 lg:col-span-3 mb-10 shadow-lg">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><LineChart className="h-6 w-6 text-primary" /> Revenue Overview</CardTitle>
+                <CardDescription>Total revenue generated per month this year.</CardDescription>
+              </CardHeader>
+              <CardContent className="pl-2">
+                <ChartContainer config={{}} className="h-[250px] w-full">
+                  <ResponsiveContainer>
+                    <BarChart data={stats.monthlySales}>
+                      <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
+                      <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `$${value}`} />
+                      <ChartTooltip
+                        cursor={false}
+                        content={<ChartTooltipContent indicator="dot" />}
+                      />
+                      <Bar dataKey="total" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </ChartContainer>
+              </CardContent>
+            </Card>
+          </>
+        )}
 
-      {/* Management Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-        <Card className="shadow-lg hover:shadow-xl transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-lg font-medium font-headline">User Management</CardTitle>
-            <Users className="h-6 w-6 text-primary" />
+        <div>
+          <h2 className="text-2xl font-bold font-headline mb-4">Core Management</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <Link href="/admin/users" className="block group">
+              <Card className="shadow-lg hover:shadow-xl hover:border-primary transition-all duration-300 h-full">
+                <CardHeader>
+                  <CardTitle className="text-xl font-headline flex items-center gap-2">
+                    <Users className="h-6 w-6 text-primary" /> User Management
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">View, edit, and manage user accounts and roles.</p>
+                </CardContent>
+              </Card>
+            </Link>
+            <Link href="/admin/restaurants" className="block group">
+              <Card className="shadow-lg hover:shadow-xl hover:border-primary transition-all duration-300 h-full">
+                <CardHeader>
+                  <CardTitle className="text-xl font-headline flex items-center gap-2">
+                    <Store className="h-6 w-6 text-primary" /> Restaurant Management
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">Add, edit, or remove restaurants and their menus.</p>
+                </CardContent>
+              </Card>
+            </Link>
+            <Link href="/admin/orders" className="block group">
+              <Card className="shadow-lg hover:shadow-xl hover:border-primary transition-all duration-300 h-full">
+                <CardHeader>
+                  <CardTitle className="text-xl font-headline flex items-center gap-2">
+                    <ClipboardList className="h-6 w-6 text-primary" /> Order Management
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">Monitor, manage, and assign delivery agents to orders.</p>
+                </CardContent>
+              </Card>
+            </Link>
+          </div>
+        </div>
+
+        <Separator className="my-10" />
+        
+        <Card className="shadow-lg">
+          <CardHeader>
+            <CardTitle className="text-lg font-headline flex items-center gap-2"><UserCog className="h-6 w-6 text-primary" /> Admin Account Details</CardTitle>
           </CardHeader>
-          <CardContent>
-            <CardDescription className="text-xs text-muted-foreground mb-3">
-              View, edit, and manage user accounts and roles.
-            </CardDescription>
-            <p className="text-sm">Browse user list, search, and perform actions like change role or suspend user.</p>
-            <Button variant="outline" size="sm" className="mt-4" asChild>
-              <Link href="/admin/users">Manage Users</Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="shadow-lg hover:shadow-xl transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-lg font-medium font-headline">Restaurant Management</CardTitle>
-            <Store className="h-6 w-6 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <CardDescription className="text-xs text-muted-foreground mb-3">
-              Add, edit, or remove restaurants and their menus.
-            </CardDescription>
-            <p className="text-sm">Manage restaurant details, menus, and operational settings.</p>
-            <Button variant="outline" size="sm" className="mt-4" asChild>
-              <Link href="/admin/restaurants">Manage Restaurants</Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="shadow-lg hover:shadow-xl transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-lg font-medium font-headline">Order Management</CardTitle>
-            <ClipboardList className="h-6 w-6 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <CardDescription className="text-xs text-muted-foreground mb-3">
-              Monitor, manage, and assign delivery agents to orders.
-            </CardDescription>
-            <p className="text-sm">View all orders, filter by status, assign agents, and update order progress.</p>
-            <Button variant="outline" size="sm" className="mt-4" asChild>
-              <Link href="/admin/orders">Manage Orders</Link>
-            </Button>
+          <CardContent className="pt-4">
+            {user && (
+              <div className="space-y-1 text-sm">
+                <p><strong>Readable ID:</strong> {user.customId || 'N/A'}</p>
+                <p><strong>Auth UID:</strong> {user.uid}</p>
+                <p><strong>Email:</strong> {user.email}</p>
+                <p><strong>Full Name:</strong> {user.fullName || 'Not set'}</p>
+                <p><strong>Phone:</strong> {user.phone || 'Not set'}</p>
+                <p><strong>Role:</strong> <span className="font-semibold text-green-600 capitalize">{user.role}</span></p>
+                <p><strong>Profile Created:</strong> {formattedCreationDate || 'Loading...'}</p>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
-
-      <Separator className="my-8" />
-      
-      <Card className="shadow-lg">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-lg font-medium font-headline">Admin Account Details</CardTitle>
-           <UserCog className="h-6 w-6 text-primary" />
-        </CardHeader>
-        <CardContent className="pt-4">
-          {user && (
-            <div className="space-y-1 text-sm">
-              <p><strong>Readable ID:</strong> {user.customId || 'N/A'}</p>
-              <p><strong>Auth UID:</strong> {user.uid}</p>
-              <p><strong>Email:</strong> {user.email}</p>
-              <p><strong>Full Name:</strong> {user.fullName || 'Not set'}</p>
-              <p><strong>Phone:</strong> {user.phone || 'Not set'}</p>
-              <p><strong>Role:</strong> <span className="font-semibold text-green-600 capitalize">{user.role}</span></p>
-              <p><strong>Profile Created:</strong> {formattedCreationDate || 'Loading...'}</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    </>
   );
 }

@@ -55,6 +55,9 @@ export function SiteHeader() {
       console.error("Logout failed:", error);
     }
   };
+  
+  const isCustomer = isLoggedIn && !isAdmin && !isAgent && !isRestaurantOwner;
+  const isGuestOrCustomer = !isAdmin && !isAgent && !isRestaurantOwner;
 
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -67,14 +70,20 @@ export function SiteHeader() {
           <Link href="/restaurants" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground">
             Restaurants
           </Link>
-          <Link href="/recommendations" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
-             <Brain className="h-4 w-4" /> AI Picks
-          </Link>
-          {isLoggedIn && !isAgent && !isRestaurantOwner && (
-             <Link href="/my-orders" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
-                <History className="h-4 w-4" /> My Orders
-            </Link>
+
+          {/* Customer specific links */}
+          {isCustomer && (
+             <>
+                <Link href="/recommendations" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
+                    <Brain className="h-4 w-4" /> AI Picks
+                </Link>
+                <Link href="/my-orders" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
+                    <History className="h-4 w-4" /> My Orders
+                </Link>
+             </>
           )}
+
+          {/* Role-specific dashboards */}
            {isLoggedIn && isAgent && (
             <Link href="/agent/dashboard" className="text-sm font-medium text-green-600 hover:text-green-700 flex items-center gap-1">
               <Bike className="h-4 w-4" /> Agent Dashboard
@@ -87,7 +96,6 @@ export function SiteHeader() {
           )}
           {isLoggedIn && isAdmin && (
             <>
-              {/* New Notification Bell for Admins */}
               <Link href="/admin/restaurants" className="relative">
                 <Button variant="ghost" size="icon" aria-label="View pending applications">
                   <Bell className="h-5 w-5" />
@@ -103,21 +111,28 @@ export function SiteHeader() {
               </Link>
             </>
           )}
+
            <Button variant="ghost" size="icon" className="hidden md:inline-flex">
             <Search className="h-5 w-5" />
             <span className="sr-only">Search</span>
           </Button>
-          <Link href="/cart" className="relative">
-            <Button variant="ghost" size="icon">
-              <ShoppingBasket className="h-5 w-5" />
-              <span className="sr-only">Shopping Cart</span>
-            </Button>
-            {totalItems > 0 && (
-              <Badge variant="destructive" className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center rounded-full p-0">
-                {totalItems}
-              </Badge>
-            )}
-          </Link>
+
+          {/* Cart for guests and customers */}
+          {isGuestOrCustomer && (
+            <Link href="/cart" className="relative">
+                <Button variant="ghost" size="icon">
+                <ShoppingBasket className="h-5 w-5" />
+                <span className="sr-only">Shopping Cart</span>
+                </Button>
+                {totalItems > 0 && (
+                <Badge variant="destructive" className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center rounded-full p-0">
+                    {totalItems}
+                </Badge>
+                )}
+            </Link>
+          )}
+
+          {/* User Menu */}
           {loading ? (
             <div className="h-9 w-20 animate-pulse rounded-full bg-muted" />
           ) : isLoggedIn && user ? (
@@ -143,7 +158,7 @@ export function SiteHeader() {
                     <span>Restaurant Hub</span>
                   </DropdownMenuItem>
                 )}
-                {!isAgent && !isRestaurantOwner && (
+                {isCustomer && (
                   <DropdownMenuItem onClick={() => router.push('/my-orders')}>
                     <History className="mr-2 h-4 w-4" />
                     <span>My Orders</span>
