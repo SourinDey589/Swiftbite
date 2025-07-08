@@ -711,4 +711,19 @@ export const createRestaurantApplication = async (applicationData: Omit<Restaura
   }
 };
 
+export const getPendingRestaurantApplications = async (): Promise<RestaurantApplication[]> => {
+  if (!firestore) {
+    console.error('[DB] Firestore instance is not available for getPendingRestaurantApplications.');
+    return [];
+  }
+  try {
+    const applicationsCol = collection(firestore, 'restaurant_applications');
+    const q = query(applicationsCol, where('status', '==', 'pending'));
+    const snapshot = await getDocs(q);
+    return transformDocuments<RestaurantApplication>(snapshot.docs);
+  } catch (error) {
+    console.error("Error fetching pending applications:", error);
+    throw error;
+  }
+};
     

@@ -6,11 +6,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
-import { Loader2, ShieldAlert, LayoutDashboard, Users, Store, ClipboardList, UserCog, DollarSign, LineChart } from "lucide-react";
+import { Loader2, ShieldAlert, LayoutDashboard, Users, Store, ClipboardList, UserCog, DollarSign, LineChart, BellRing } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { getAllOrdersForAdmin, getAllUsers, getRestaurants } from "@/data/db";
+import { getAllOrdersForAdmin, getAllUsers, getRestaurants, getPendingRestaurantApplications } from "@/data/db";
 import {
   ChartContainer,
   ChartTooltip,
@@ -34,6 +34,7 @@ export default function AdminDashboardPage() {
   });
   const [loadingStats, setLoadingStats] = useState(true);
   const [formattedCreationDate, setFormattedCreationDate] = useState<string | null>(null);
+  const [pendingApplicationsCount, setPendingApplicationsCount] = useState(0);
 
   useEffect(() => {
     // This will only run on the client, after hydration, preventing a mismatch.
@@ -58,10 +59,11 @@ export default function AdminDashboardPage() {
       const fetchDashboardData = async () => {
         setLoadingStats(true);
         try {
-          const [orders, users, restaurants] = await Promise.all([
+          const [orders, users, restaurants, applications] = await Promise.all([
             getAllOrdersForAdmin(),
             getAllUsers(),
             getRestaurants(),
+            getPendingRestaurantApplications(),
           ]);
 
           const totalRevenue = orders.reduce((acc, order) => acc + order.totalAmount, 0);
@@ -86,6 +88,7 @@ export default function AdminDashboardPage() {
             totalRestaurants: restaurants.length,
             monthlySales: sortedMonthlySales,
           });
+          setPendingApplicationsCount(applications.length);
 
         } catch (error) {
           console.error("Failed to fetch dashboard data:", error);
@@ -128,6 +131,29 @@ export default function AdminDashboardPage() {
         <p className="text-lg text-muted-foreground mt-2">Welcome, {user?.fullName || user?.email}!</p>
       </header>
       
+      {pendingApplicationsCount > 0 && !loadingStats && (
+        <Card className="mb-8 shadow-lg bg-accent/10 border-accent animate-fade-in-down">
+          <CardHeader className="flex flex-row items-center justify-between gap-4 p-4">
+            <div className="flex items-center gap-4">
+               <BellRing className="h-10 w-10 text-accent animate-pulse" />
+               <div>
+                  <CardTitle className="text-xl font-headline">Action Required</CardTitle>
+                  <CardDescription>You have new restaurant partner applications to review.</CardDescription>
+               </div>
+            </div>
+             <div className="flex items-center gap-6">
+                <div className="text-right">
+                    <p className="text-5xl font-bold">{pendingApplicationsCount}</p>
+                    <p className="text-xs text-muted-foreground -mt-1">Pending Application(s)</p>
+                </div>
+                <Button asChild size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90">
+                    <Link href="/admin/restaurants">Review Now</Link>
+                </Button>
+            </div>
+          </CardHeader>
+        </Card>
+      )}
+
       {loadingStats ? (
         <div className="flex justify-center items-center py-10">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
