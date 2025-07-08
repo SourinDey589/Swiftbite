@@ -69,6 +69,7 @@ export default function RestaurantManagementPage() {
     setLoadingApplications(true);
     try {
       const pendingApps = await getPendingRestaurantApplications();
+      // Sort applications client-side to avoid complex query
       setApplications(pendingApps.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
     } catch (error: any) {
       toast({ title: "Failed to load applications", description: String(error), variant: "destructive" });

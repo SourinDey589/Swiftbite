@@ -724,7 +724,8 @@ export const getPendingRestaurantApplications = async (): Promise<RestaurantAppl
   }
   try {
     const applicationsCol = collection(firestore, 'restaurant_applications');
-    const q = query(applicationsCol, where('status', '==', 'pending'), orderBy('createdAt', 'desc'));
+    // Simplified query to avoid needing a composite index. Sorting is now done on the client.
+    const q = query(applicationsCol, where('status', '==', 'pending'));
     const snapshot = await getDocs(q);
     return transformDocuments<RestaurantApplication>(snapshot.docs);
   } catch (error) {
