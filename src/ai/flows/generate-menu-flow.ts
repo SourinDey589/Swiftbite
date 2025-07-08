@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview An AI agent that generates a sample menu for a restaurant.
@@ -9,6 +10,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { foodCategories } from '@/types';
 
 // This schema should match the fields the AI is expected to generate.
 // It's a subset of the full MenuItem type.
@@ -16,7 +18,7 @@ const GeneratedMenuItemSchema = z.object({
   name: z.string().describe("The name of the dish."),
   description: z.string().describe("A brief, appealing description of the dish."),
   price: z.number().describe("A realistic price for the dish in USD. E.g., 14.99."),
-  category: z.string().describe("A suitable category for the dish (e.g., Appetizers, Main Course, Desserts)."),
+  category: z.enum(foodCategories as [string, ...string[]]).describe("A suitable category for the dish from the provided list."),
   imageUrl: z.string().url().describe("A placeholder image URL from placehold.co (e.g., https://placehold.co/400x300.png). Do not add text to the URL."),
   'data-ai-hint': z.string().describe("One or two keywords for a real image search, e.g., 'margherita pizza'."),
   isVegetarian: z.boolean().describe("Whether the dish is vegetarian."),
@@ -55,7 +57,7 @@ Generate a list of 5 to 7 menu items that fit the restaurant's concept. For each
 - The descriptions should be appealing and concise.
 - Prices should be realistic for a typical delivery restaurant.
 - Ratings should be high to make the menu attractive, between 3.5 and 5.0.
-- Use a variety of categories like 'Appetizers', 'Main Course', 'Desserts', 'Sides', etc.
+- For the category, you MUST choose one of the options from the provided list.
 - For image URLs, use placehold.co with appropriate dimensions (e.g., 400x300.png). Do NOT add text to the URL.
 - The 'data-ai-hint' should be 1-2 keywords for finding a real image later.
 
