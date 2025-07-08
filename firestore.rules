@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -24,12 +25,8 @@ service cloud.firestore {
         return isAuth() && getUserData(request.auth.uid).role == 'agent';
     }
 
-    function isRestaurantOwner() {
-        return isAuth() && getUserData(request.auth.uid).role == 'restaurant';
-    }
-    
-    function isRestaurantOwnerOf(restaurantId) {
-       return isRestaurantOwner() && get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.ownerId == request.auth.uid;
+    function isRestaurantOwner(ownerId) {
+        return isAuth() && getUserData(request.auth.uid).role == 'restaurant' && request.auth.uid == ownerId;
     }
     
     function isOrderOwner(orderId) {
@@ -64,35 +61,47 @@ service cloud.firestore {
       // Create is allowed only for authenticated users (customers).
       allow create: if isAuth();
 
-      // Read is allowed for the order owner, the assigned agent, or any admin.
-      allow get: if isAuth() && (isOrderOwner(orderId) || isAssignedAgent(orderId) || isAdmin() || isRestaurantOwnerOf(resource.data.restaurantId));
+      // Read is allowed for the order owner, assigned agent, restaurant owner, or any admin.
+      allow get: if isAuth() && (isOrderOwner(orderId) || isAssignedAgent(orderId) || isAdmin() || isRestaurantOwner(resource.data.ownerId));
       
-      // Admins, Agents and Restaurant Owners can list orders based on their needs.
-      allow list: if isAdmin() || isAgent() || isRestaurantOwner();
+      // List is allowed for admins, agents, or restaurant owners (who filter by ownerId client-side).
+      allow list: if isAdmin() || isAgent() || isRestaurantOwner(request.query.ownerId);
       
-      // Update has complex rules based on role and status
+      // Update has complex rules based on role and status transitions
       allow update: if 
         // Admin has full override power
         isAdmin() || 
         
-        // Restaurant owner can manage the kitchen workflow through specific state transitions.
-        (isRestaurantOwnerOf(resource.data.restaurantId) && (
-            // From pending, can confirm or cancel.
-            (resource.data.status == 'pending' && (request.resource.data.status == 'confirmed' || request.resource.data.status == 'cancelled')) ||
-            // From confirmed, can start preparing.
-            (resource.data.status == 'confirmed' && request.resource.data.status == 'preparing') ||
-            // From preparing, can mark as ready for pickup.
-            (resource.data.status == 'preparing' && request.resource.data.status == 'ready_for_pickup')
+        // Restaurant owner can manage the kitchen workflow.
+        (isRestaurantOwner(resource.data.ownerId) && (
+          (request.resource.data.status == 'confirmed' && resource.data.status == 'pending') ||
+          (request.resource.data.status == 'preparing' && resource.data.status == 'confirmed') ||
+          (request.resource.data.status == 'ready_for_pickup' && resource.data.status == 'preparing') ||
+          (request.resource.data.status == 'cancelled' && resource.data.status == 'pending')
         )) ||
         
-        // Assigned agent can mark out for delivery or delivered
+        // An assigned agent can update the delivery status or reject the assignment.
         (isAssignedAgent(orderId) && (
-            request.resource.data.status == 'out_for_delivery' ||
-            request.resource.data.status == 'delivered'
+          // Accepting an assignment
+          (request.resource.data.status == 'out_for_delivery' && resource.data.status == 'pending_agent_acceptance') || 
+          // Completing a delivery
+          (request.resource.data.status == 'delivered' && resource.data.status == 'out_for_delivery') ||
+           // Rejecting an assignment
+          (
+            request.resource.data.status == 'ready_for_pickup' &&
+            resource.data.status == 'pending_agent_acceptance' &&
+            request.resource.data.agentId == null
+          )
         )) ||
 
-        // Any agent can claim an available order
-        (isAgent() && resource.data.agentId == null && request.resource.data.agentId == request.auth.uid);
+        // Any agent can claim an available order from the public pool.
+        (
+          isAgent() &&
+          resource.data.status == 'ready_for_pickup' &&
+          resource.data.agentId == null &&
+          request.resource.data.agentId == request.auth.uid &&
+          request.resource.data.status == 'out_for_delivery'
+        );
     }
     
     match /restaurant_applications/{applicationId} {
