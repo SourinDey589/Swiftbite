@@ -21,10 +21,12 @@ import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Loader2, ShieldCheck, Lock } from "lucide-react";
-import { createOrder, getRestaurantById } from "@/data/db"; // Updated import
+import { createOrder, getRestaurantById } from "@/data/db";
 import type { OrderItem } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 
 
 const checkoutSchema = z.object({
@@ -47,6 +49,7 @@ export default function CheckoutPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [deliveryFor, setDeliveryFor] = useState<'self' | 'other'>('self');
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -73,6 +76,17 @@ export default function CheckoutPage() {
       specialInstructions: "",
     },
   });
+  
+  useEffect(() => {
+    if (user && deliveryFor === 'self') {
+      form.setValue('name', user.fullName || '');
+      form.setValue('phone', user.phone || '');
+    } else {
+      // Clear fields when switching to "other" to avoid confusion
+      form.setValue('name', '');
+      form.setValue('phone', '');
+    }
+  }, [user, deliveryFor, form]);
 
   const onSubmit = async (values: CheckoutFormValues) => {
     if (!user || cartItems.length === 0) return;
@@ -143,13 +157,32 @@ export default function CheckoutPage() {
               <CardHeader>
                 <CardTitle className="text-xl font-headline">Delivery Information</CardTitle>
               </CardHeader>
-              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormField control={form.control} name="name" render={({ field }) => ( <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={form.control} name="phone" render={({ field }) => ( <FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={form.control} name="address" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Street Address</FormLabel><FormControl><Input placeholder="123 Foodie Lane" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={form.control} name="city" render={({ field }) => ( <FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="Flavor Town" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={form.control} name="postalCode" render={({ field }) => ( <FormItem><FormLabel>Postal Code</FormLabel><FormControl><Input placeholder="12345" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={form.control} name="specialInstructions" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Special Instructions (Optional)</FormLabel><FormControl><Textarea placeholder="e.g., no onions, call upon arrival" {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <CardContent>
+                 <div className="space-y-2 mb-6">
+                    <Label className="text-base font-semibold">This order is for:</Label>
+                    <RadioGroup 
+                        defaultValue="self" 
+                        onValueChange={(value: 'self' | 'other') => setDeliveryFor(value)} 
+                        className="flex gap-4"
+                    >
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="self" id="r1" />
+                            <Label htmlFor="r1" className="cursor-pointer font-normal">Myself</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="other" id="r2" />
+                            <Label htmlFor="r2" className="cursor-pointer font-normal">Someone Else</Label>
+                        </div>
+                    </RadioGroup>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <FormField control={form.control} name="name" render={({ field }) => ( <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={form.control} name="phone" render={({ field }) => ( <FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={form.control} name="address" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Street Address</FormLabel><FormControl><Input placeholder="123 Foodie Lane" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={form.control} name="city" render={({ field }) => ( <FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="Flavor Town" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={form.control} name="postalCode" render={({ field }) => ( <FormItem><FormLabel>Postal Code</FormLabel><FormControl><Input placeholder="12345" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={form.control} name="specialInstructions" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Special Instructions (Optional)</FormLabel><FormControl><Textarea placeholder="e.g., no onions, call upon arrival" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                </div>
               </CardContent>
             </Card>
 
