@@ -169,8 +169,6 @@ export default function RestaurantDashboardPage() {
       return;
     }
 
-    // Query all orders belonging to the logged-in owner.
-    // This is more robust for security rules and fetches data for all their restaurants at once.
     const q = query(collection(firestore, 'orders'), where('ownerId', '==', user.uid));
 
     const unsubscribe = onSnapshot(
@@ -194,7 +192,7 @@ export default function RestaurantDashboardPage() {
     );
 
     return () => unsubscribe();
-  }, [user, isRestaurantOwner, toast]);
+  }, [user, isRestaurantOwner]);
 
   // Derive the orders for the currently selected restaurant from the full list
   const orders = useMemo(() => {
