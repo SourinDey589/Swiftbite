@@ -3,7 +3,7 @@
 
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
@@ -23,6 +23,10 @@ interface MonthlySales {
   total: number;
 }
 
+const FADE_DURATION_MS = 700;
+const TYPEWRITER_SPEED = 50;
+const PAUSE_DURATION = 3500;
+
 export default function AdminDashboardPage() {
   const { user, isLoggedIn, loading, isAdmin } = useAuth();
   const router = useRouter();
@@ -37,8 +41,74 @@ export default function AdminDashboardPage() {
   const [formattedCreationDate, setFormattedCreationDate] = useState<string | null>(null);
   const [pendingApplicationsCount, setPendingApplicationsCount] = useState(0);
 
+  // Typewriter effect state
+  const [textIndex, setTextIndex] = useState(0);
+  const [displayedSubtitle, setDisplayedSubtitle] = useState('');
+  const [isHeadlineFading, setIsHeadlineFading] = useState(false);
+  
+  const typingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const cycleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const dynamicTexts = useMemo(() => [
+    {
+        headline: `Welcome, ${user?.fullName || 'Admin'}!`,
+        subtitle: "This is your command center. Monitor platform activity, manage users, and drive growth.",
+    },
+    {
+        headline: "Visionary Leadership",
+        subtitle: "The best way to predict the future is to create it. Let's build the future of food delivery together.",
+    },
+    {
+        headline: "Data-Driven Decisions",
+        subtitle: "Unlock powerful insights from the platform data to make informed decisions that fuel our success.",
+    },
+    {
+        headline: "Empowering Partners",
+        subtitle: "Every approval, every new restaurant, and every satisfied customer strengthens our entire ecosystem.",
+    },
+  ], [user]);
+
   useEffect(() => {
-    // This will only run on the client, after hydration, preventing a mismatch.
+    const startTypewriter = () => {
+      if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+      const targetSubtitle = dynamicTexts[textIndex].subtitle;
+      let charIndex = 0;
+      setDisplayedSubtitle('');
+
+      typingIntervalRef.current = setInterval(() => {
+        if (charIndex < targetSubtitle.length) {
+          setDisplayedSubtitle((prev) => prev + targetSubtitle.charAt(charIndex));
+          charIndex++;
+        } else {
+          if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+          cycleTimeoutRef.current = setTimeout(startNextCycle, PAUSE_DURATION);
+        }
+      }, TYPEWRITER_SPEED);
+    };
+
+    const startNextCycle = () => {
+      setIsHeadlineFading(true);
+      setTimeout(() => {
+        setTextIndex((prevIndex) => (prevIndex + 1) % dynamicTexts.length);
+        setIsHeadlineFading(false);
+      }, FADE_DURATION_MS);
+    };
+
+    startTypewriter();
+
+    return () => {
+      if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+      if (cycleTimeoutRef.current) clearTimeout(cycleTimeoutRef.current);
+    };
+  }, [textIndex, dynamicTexts]);
+
+  const isTyping = useMemo(() => {
+    if (!dynamicTexts[textIndex]) return false;
+    return displayedSubtitle.length < dynamicTexts[textIndex].subtitle.length;
+  }, [displayedSubtitle, textIndex, dynamicTexts]);
+
+
+  useEffect(() => {
     if (user?.createdAt) {
       setFormattedCreationDate(new Date(user.createdAt).toLocaleString());
     }
@@ -93,7 +163,6 @@ export default function AdminDashboardPage() {
 
         } catch (error) {
           console.error("Failed to fetch dashboard data:", error);
-          // You could add a toast here for the user
         } finally {
           setLoadingStats(false);
         }
@@ -125,16 +194,17 @@ export default function AdminDashboardPage() {
 
   return (
     <>
-      <section className="bg-gradient-to-r from-gray-900 to-gray-700 text-white">
+      <section className="bg-gradient-to-r from-secondary to-primary text-white">
         <div className="container grid md:grid-cols-2 gap-8 items-center py-12 md:py-16">
           <div className="text-center md:text-left">
-            <h1 className="text-4xl md:text-5xl font-bold font-headline mb-4 text-secondary">
-              Welcome, {user?.fullName || 'Admin'}!
+            <h1 className={`text-4xl md:text-5xl font-bold font-headline mb-4 transition-opacity duration-700 ${isHeadlineFading ? 'opacity-0' : 'opacity-100'}`}>
+              {dynamicTexts[textIndex].headline}
             </h1>
-            <p className="text-lg md:text-xl text-gray-200 mb-6">
-              This is your command center. Monitor platform activity, manage users, and drive growth.
+            <p className="text-lg md:text-xl text-gray-200 mb-6 min-h-[56px] md:min-h-[56px]">
+              {displayedSubtitle}
+               <span className={`inline-block ml-1 transition-opacity duration-300 ${isTyping ? 'animate-pulse opacity-100' : 'opacity-0'}`}>|</span>
             </p>
-            <blockquote className="border-l-4 border-primary pl-4 italic text-primary">
+             <blockquote className="border-l-4 border-white/50 pl-4 italic text-white/80">
               "The secret of getting ahead is getting started." - Mark Twain
             </blockquote>
           </div>
