@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -68,20 +67,22 @@ service cloud.firestore {
       // Read is allowed for the order owner, the assigned agent, or any admin.
       allow get: if isAuth() && (isOrderOwner(orderId) || isAssignedAgent(orderId) || isAdmin() || isRestaurantOwnerOf(resource.data.restaurantId));
       
-      // List/Query is allowed for Admins, Agents, and Restaurant Owners (who must filter by their ownerId on the client).
-      allow list: if isAgent() || isAdmin() || isRestaurantOwner();
+      // Admins, Agents and Restaurant Owners can list orders based on their needs.
+      allow list: if isAdmin() || isAgent() || isRestaurantOwner();
       
       // Update has complex rules based on role and status
       allow update: if 
         // Admin has full override power
         isAdmin() || 
         
-        // Restaurant owner can confirm/prepare/cancel
+        // Restaurant owner can manage the kitchen workflow through specific state transitions.
         (isRestaurantOwnerOf(resource.data.restaurantId) && (
-            request.resource.data.status == 'confirmed' || 
-            request.resource.data.status == 'preparing' || 
-            request.resource.data.status == 'ready_for_pickup' || 
-            request.resource.data.status == 'cancelled'
+            // From pending, can confirm or cancel.
+            (resource.data.status == 'pending' && (request.resource.data.status == 'confirmed' || request.resource.data.status == 'cancelled')) ||
+            // From confirmed, can start preparing.
+            (resource.data.status == 'confirmed' && request.resource.data.status == 'preparing') ||
+            // From preparing, can mark as ready for pickup.
+            (resource.data.status == 'preparing' && request.resource.data.status == 'ready_for_pickup')
         )) ||
         
         // Assigned agent can mark out for delivery or delivered
