@@ -7,9 +7,9 @@ import { useRouter } from "next/navigation";
 import { firestore, Timestamp } from "@/lib/firebase-config";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import type { Order, Restaurant, OrderStatus } from "@/types";
-import { getRestaurantByOwnerId, restaurantUpdateOrderStatus } from "@/data/db";
+import { getRestaurantsByOwnerId, restaurantUpdateOrderStatus } from "@/data/db";
 import { useToast } from "@/hooks/use-toast";
-import { ChefHat, Loader2, ShieldAlert, ListOrdered, CheckCircle, XCircle, CookingPot, Bike, Store, DollarSign, ClipboardList, Package, Utensils } from "lucide-react";
+import { ChefHat, Loader2, ShieldAlert, ListOrdered, CheckCircle, XCircle, CookingPot, Bike, Store, DollarSign, ClipboardList, Package, Utensils, ChevronsUpDown } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,13 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Image from "next/image";
 import ChefHeroImage from "@/components/Assets/chief_hero_section.png";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 
 const FADE_DURATION_MS = 700;
@@ -48,7 +55,8 @@ export default function RestaurantDashboardPage() {
   const router = useRouter();
   const { toast } = useToast();
 
-  const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
+  const [allRestaurants, setAllRestaurants] = useState<Restaurant[]>([]);
+  const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   
@@ -104,7 +112,7 @@ export default function RestaurantDashboardPage() {
       }, FADE_DURATION_MS);
     };
 
-    if (!loadingData && restaurant) {
+    if (!loadingData && selectedRestaurant) {
         startTypewriter();
     }
 
@@ -112,7 +120,7 @@ export default function RestaurantDashboardPage() {
       if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
       if (cycleTimeoutRef.current) clearTimeout(cycleTimeoutRef.current);
     };
-  }, [textIndex, dynamicTexts, loadingData, restaurant]);
+  }, [textIndex, dynamicTexts, loadingData, selectedRestaurant]);
 
   const isTyping = useMemo(() => {
     if (!dynamicTexts[textIndex]) return false;
@@ -130,75 +138,64 @@ export default function RestaurantDashboardPage() {
     }
   }, [authLoading, isLoggedIn, isRestaurantOwner, router]);
 
-  // Data fetching for restaurant info and its orders
+  // Fetch all restaurants for the owner
   useEffect(() => {
-    if (!user || !isRestaurantOwner) {
-      setLoadingData(false);
-      return;
-    }
-
-    let unsubscribe: (() => void) | undefined;
-
-    const fetchDataAndListen = async () => {
-      setLoadingData(true);
-      try {
-        // Step 1: Fetch the restaurant details by querying for the owner's ID.
-        // This is more robust than relying on a potentially missing user.restaurantId.
-        const ownedRestaurant = await getRestaurantByOwnerId(user.uid);
-
-        if (ownedRestaurant) {
-          setRestaurant(ownedRestaurant);
-
-          // Step 2: Use the confirmed restaurant's ID to listen for its orders.
-          const q = query(
-            collection(firestore, "orders"),
-            where("restaurantId", "==", ownedRestaurant.id)
-          );
-          
-          unsubscribe = onSnapshot(q, (snapshot) => {
-            const fetchedOrders = snapshot.docs.map((doc) => {
-              const data = doc.data();
-              return {
-                ...data,
-                id: doc.id,
-                orderDate: (data.orderDate as Timestamp).toDate(),
-                updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined,
-              } as Order;
-            });
-            const sortedOrders = fetchedOrders.sort((a,b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
-            setOrders(sortedOrders);
-            setLoadingData(false); // Only set loading to false after everything succeeds
-          }, (error) => {
-            console.error("Error fetching real-time orders:", error);
-            toast({ title: "Failed to load orders", description: `Error: ${error.message}. This is likely a database permissions issue.`, variant: "destructive" });
-            setLoadingData(false);
-          });
-
-        } else {
-          toast({ title: "Restaurant Not Found", description: "Your account is not linked to any restaurant. Please contact an admin.", variant: "destructive" });
+    if (user && isRestaurantOwner) {
+      const fetchRestaurants = async () => {
+        setLoadingData(true);
+        try {
+          const ownedRestaurants = await getRestaurantsByOwnerId(user.uid);
+          if (ownedRestaurants.length > 0) {
+            setAllRestaurants(ownedRestaurants);
+            setSelectedRestaurant(ownedRestaurants[0]);
+          } else {
+            setSelectedRestaurant(null);
+            setAllRestaurants([]);
+          }
+        } catch (error) {
+          toast({ title: "Error loading restaurants", description: String(error), variant: "destructive" });
+        } finally {
           setLoadingData(false);
         }
-      } catch (error) {
-        console.error("Error loading restaurant data:", error);
-        toast({ title: "Error loading restaurant data", description: String(error), variant: "destructive" });
-        setLoadingData(false);
-      }
-    };
-
-    fetchDataAndListen();
-
-    // Cleanup subscription on unmount
-    return () => {
-      if (unsubscribe) {
-        unsubscribe();
-      }
-    };
+      };
+      fetchRestaurants();
+    }
   }, [user, isRestaurantOwner, toast]);
+
+  // Listen for orders for the selected restaurant
+  useEffect(() => {
+    if (!selectedRestaurant) {
+        setOrders([]);
+        return;
+    };
+
+    const q = query(collection(firestore, "orders"), where("restaurantId", "==", selectedRestaurant.id));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        const fetchedOrders = snapshot.docs.map((doc) => {
+            const data = doc.data();
+            return { ...data, id: doc.id, orderDate: (data.orderDate as Timestamp).toDate(), updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined } as Order;
+        });
+        const sortedOrders = fetchedOrders.sort((a,b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+        setOrders(sortedOrders);
+    }, (error) => {
+        console.error("Error fetching real-time orders:", error);
+        toast({ title: "Failed to load orders", description: String(error), variant: "destructive" });
+    });
+
+    return () => unsubscribe();
+  }, [selectedRestaurant, toast]);
+
+  const handleRestaurantChange = (restaurantId: string) => {
+    const newSelected = allRestaurants.find(r => r.id === restaurantId);
+    if (newSelected) {
+      setSelectedRestaurant(newSelected);
+    }
+  };
   
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
-    if (!restaurant) return;
+    if (!selectedRestaurant) return;
     try {
-        await restaurantUpdateOrderStatus(orderId, restaurant.id, newStatus);
+        await restaurantUpdateOrderStatus(orderId, selectedRestaurant.id, newStatus);
         toast({
             title: "Order Updated",
             description: `Status changed to ${newStatus.replace(/_/g, " ")}.`,
@@ -253,7 +250,7 @@ export default function RestaurantDashboardPage() {
     );
   }
   
-  if (!restaurant && !loadingData) {
+  if (!selectedRestaurant && !loadingData) {
      return (
        <div className="container py-12 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] text-center">
         <ChefHat className="h-16 w-16 text-muted-foreground mb-4" />
@@ -322,13 +319,29 @@ export default function RestaurantDashboardPage() {
       </section>
 
       <div className="container py-8">
-        <header className="mb-8">
-          <h1 className="text-4xl font-bold font-headline text-primary flex items-center gap-3">
-            <ChefHat className="h-10 w-10" /> {restaurant?.name} Dashboard
-          </h1>
-          <p className="text-lg text-muted-foreground mt-2">
-            Manage your incoming orders and kitchen workflow.
-          </p>
+        <header className="mb-8 flex flex-col md:flex-row justify-between items-start gap-4">
+          <div>
+            <h1 className="text-4xl font-bold font-headline text-primary flex items-center gap-3">
+              <ChefHat className="h-10 w-10" /> {selectedRestaurant?.name} Dashboard
+            </h1>
+            <p className="text-lg text-muted-foreground mt-2">
+              Manage your incoming orders and kitchen workflow.
+            </p>
+          </div>
+          {allRestaurants.length > 1 && (
+            <div className="w-full md:w-auto md:min-w-[250px]">
+              <Select value={selectedRestaurant?.id} onValueChange={handleRestaurantChange}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Switch Restaurant..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {allRestaurants.map(r => (
+                    <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
         </header>
         
         {/* Stats and Info Section */}
@@ -340,8 +353,8 @@ export default function RestaurantDashboardPage() {
                   </CardTitle>
               </CardHeader>
               <CardContent className="text-sm space-y-2">
-                  <p className="font-semibold">{restaurant?.name}</p>
-                  <p className="text-muted-foreground text-xs">{restaurant?.address}</p>
+                  <p className="font-semibold">{selectedRestaurant?.name}</p>
+                  <p className="text-muted-foreground text-xs">{selectedRestaurant?.address}</p>
                   <Separator className="my-2"/>
                   <p className="text-xs text-muted-foreground">Dashboard for</p>
                   <p>{user?.fullName || user?.email}</p>

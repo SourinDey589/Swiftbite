@@ -1,12 +1,12 @@
 
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { getRestaurants, updateRestaurantStatus, getPendingRestaurantApplications, updateRestaurantApplicationStatus, createOwnerAndApproveApplication } from "@/data/db";
-import type { Restaurant, VerificationStatus, RestaurantApplication } from "@/types";
+import { getRestaurants, updateRestaurantStatus, getPendingRestaurantApplications, updateRestaurantApplicationStatus, createOwnerAndApproveApplication, getAllUsers } from "@/data/db";
+import type { Restaurant, VerificationStatus, RestaurantApplication, User } from "@/types";
 import { Loader2, ShieldAlert, Store, PlusCircle, Search, CheckCircle, XCircle, Clock, Mail, Phone, Home, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,7 +44,8 @@ export default function RestaurantManagementPage() {
   const { toast } = useToast();
   
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
-  const [loadingRestaurants, setLoadingRestaurants] = useState(true);
+  const [users, setUsers] = useState<User[]>([]);
+  const [loadingData, setLoadingData] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
 
   const [applications, setApplications] = useState<RestaurantApplication[]>([]);
@@ -54,32 +55,28 @@ export default function RestaurantManagementPage() {
   const [actionDialog, setActionDialog] = useState<{ open: boolean; restaurant: Restaurant | null; type: ActionType | null }>({ open: false, restaurant: null, type: null });
   const [rejectAppDialog, setRejectAppDialog] = useState<{ open: boolean; application: RestaurantApplication | null; }>({ open: false, application: null });
 
-  const fetchRestaurants = useCallback(async () => {
-    setLoadingRestaurants(true);
-    try {
-      const allRestaurants = await getRestaurants();
-      setRestaurants(allRestaurants.sort((a, b) => (a.createdAt && b.createdAt) ? new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime() : a.name.localeCompare(b.name)));
-    } catch (error: any) {
-      toast({ title: "Failed to load restaurants", description: String(error), variant: "destructive" });
-    } finally {
-      setLoadingRestaurants(false);
-    }
-  }, [toast]);
-  
-  const fetchApplications = useCallback(async () => {
+  const fetchAllData = useCallback(async () => {
+    setLoadingData(true);
     setLoadingApplications(true);
     try {
-      const pendingApps = await getPendingRestaurantApplications();
-      // Sort applications client-side to avoid complex query
+      const [allRestaurants, pendingApps, allUsers] = await Promise.all([
+        getRestaurants(),
+        getPendingRestaurantApplications(),
+        getAllUsers(),
+      ]);
+
+      setRestaurants(allRestaurants.sort((a, b) => (a.createdAt && b.createdAt) ? new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime() : a.name.localeCompare(b.name)));
+      setUsers(allUsers);
       setApplications(pendingApps.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    
     } catch (error: any) {
-      toast({ title: "Failed to load applications", description: String(error), variant: "destructive" });
+      toast({ title: "Failed to load page data", description: String(error), variant: "destructive" });
     } finally {
+      setLoadingData(false);
       setLoadingApplications(false);
     }
   }, [toast]);
-
-
+  
   useEffect(() => {
     if (!authLoading) {
       if (!isLoggedIn) {
@@ -92,10 +89,16 @@ export default function RestaurantManagementPage() {
 
   useEffect(() => {
     if (isAdmin) {
-      fetchRestaurants();
-      fetchApplications();
+      fetchAllData();
     }
-  }, [isAdmin, fetchRestaurants, fetchApplications]);
+  }, [isAdmin, fetchAllData]);
+
+  const userMap = useMemo(() => {
+    return users.reduce((acc, user) => {
+      acc[user.uid] = user.fullName || user.email || 'Unknown';
+      return acc;
+    }, {} as Record<string, string>);
+  }, [users]);
 
   const handleActionConfirm = async () => {
     if (!actionDialog.restaurant || !actionDialog.type) return;
@@ -110,7 +113,7 @@ export default function RestaurantManagementPage() {
         description: `${restaurant.name} has been successfully updated.`,
         variant: "default",
       });
-      fetchRestaurants(); // Refetch to update the list
+      fetchAllData(); // Refetch to update the list
     } catch (error: any) {
       toast({
         title: `Failed to ${type} Restaurant`,
@@ -145,7 +148,7 @@ export default function RestaurantManagementPage() {
       });
 
       router.push(`/admin/restaurants/new?${params.toString()}`);
-      fetchApplications(); // Refetch to remove it from the pending list
+      fetchAllData(); // Refetch to remove it from the pending list
 
     } catch (error: any) {
       toast({
@@ -169,7 +172,7 @@ export default function RestaurantManagementPage() {
             description: `The application for ${application.restaurantName} has been rejected.`,
             variant: "default",
         });
-        fetchApplications(); // Refetch applications
+        fetchAllData(); // Refetch applications
     } catch (error: any) {
         toast({ title: "Failed to Reject Application", description: error.message, variant: "destructive" });
     } finally {
@@ -178,7 +181,7 @@ export default function RestaurantManagementPage() {
   };
   
   const renderRestaurantTable = (data: Restaurant[], status: VerificationStatus) => {
-    if (loadingRestaurants) return <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+    if (loadingData) return <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
     if (data.length === 0) return <p className="text-center text-muted-foreground py-10">No restaurants found in this category.</p>;
 
     return (
@@ -188,7 +191,7 @@ export default function RestaurantManagementPage() {
             <TableRow>
               <TableHead className="w-[80px]">Logo</TableHead>
               <TableHead>Name & Cuisine</TableHead>
-              <TableHead>Owner ID</TableHead>
+              <TableHead>Owner</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
@@ -198,7 +201,7 @@ export default function RestaurantManagementPage() {
               <TableRow key={restaurant.id}>
                 <TableCell><Image src={restaurant.logoUrl || "https://placehold.co/100x100.png"} alt={restaurant.name} width={60} height={60} className="rounded-md object-cover aspect-square"/></TableCell>
                 <TableCell><div className="font-medium">{restaurant.name}</div><div className="text-xs text-muted-foreground">{restaurant.cuisine}</div></TableCell>
-                <TableCell className="font-mono text-xs">{restaurant.ownerId || 'N/A'}</TableCell>
+                <TableCell>{userMap[restaurant.ownerId] || <span className="text-xs text-muted-foreground">ID: {restaurant.ownerId.slice(0, 8)}...</span>}</TableCell>
                 <TableCell><Badge variant={restaurant.verificationStatus === 'approved' ? 'default' : restaurant.verificationStatus === 'pending' ? 'secondary' : 'destructive'} className="capitalize">{restaurant.verificationStatus}</Badge></TableCell>
                 <TableCell className="text-right space-x-2">
                   {restaurant.verificationStatus === 'pending' && (
@@ -273,20 +276,20 @@ export default function RestaurantManagementPage() {
   const filteredRestaurants = restaurants.filter(r => 
     r.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     r.cuisine.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (r.ownerId && r.ownerId.toLowerCase().includes(searchTerm.toLowerCase()))
+    (r.ownerId && (userMap[r.ownerId] || '').toLowerCase().includes(searchTerm.toLowerCase()))
   );
   
   const pendingRestaurants = filteredRestaurants.filter(r => r.verificationStatus === 'pending');
   const approvedRestaurants = filteredRestaurants.filter(r => r.verificationStatus === 'approved');
   const rejectedRestaurants = filteredRestaurants.filter(r => r.verificationStatus === 'rejected');
-  // Filter applications by search term
+  
   const filteredApplications = applications.filter(app => 
       app.restaurantName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       app.ownerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       app.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  if (authLoading || (isLoggedIn && !isAdmin && (loadingRestaurants || loadingApplications))) {
+  if (authLoading || (isLoggedIn && !isAdmin && (loadingData || loadingApplications))) {
     return <div className="container flex items-center justify-center min-h-screen"><Loader2 className="h-16 w-16 animate-spin"/></div>
   }
 
@@ -316,7 +319,7 @@ export default function RestaurantManagementPage() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"/>
             <Input 
               type="search" 
-              placeholder="Search by name, cuisine, or owner ID..." 
+              placeholder="Search by name, cuisine, or owner..." 
               className="w-full md:w-1/3 pl-10"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}

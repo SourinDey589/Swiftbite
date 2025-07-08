@@ -669,6 +669,18 @@ export const getRestaurantByOwnerId = async (ownerId: string): Promise<Restauran
   return transformDocument<Restaurant>(snapshot.docs[0]);
 };
 
+export const getRestaurantsByOwnerId = async (ownerId: string): Promise<Restaurant[]> => {
+  if (!firestore || !ownerId) return [];
+  const restaurantsCol = collection(firestore, 'restaurants');
+  const q = query(restaurantsCol, where('ownerId', '==', ownerId));
+  const snapshot = await getDocs(q);
+  if (snapshot.empty) {
+    return [];
+  }
+  return transformDocuments<Restaurant>(snapshot.docs);
+};
+
+
 export const restaurantUpdateOrderStatus = async (orderId: string, restaurantId: string, newStatus: OrderStatus): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
   
