@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { getRestaurants, updateRestaurantStatus, getPendingRestaurantApplications, updateRestaurantApplicationStatus } from "@/data/db";
+import { getRestaurants, updateRestaurantStatus, getPendingRestaurantApplications, updateRestaurantApplicationStatus, createOwnerAndApproveApplication } from "@/data/db";
 import type { Restaurant, VerificationStatus, RestaurantApplication } from "@/types";
 import { Loader2, ShieldAlert, Store, PlusCircle, Search, CheckCircle, XCircle, Clock, Mail, Phone, Home, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,7 @@ export default function RestaurantManagementPage() {
 
   const [applications, setApplications] = useState<RestaurantApplication[]>([]);
   const [loadingApplications, setLoadingApplications] = useState(true);
+  const [approvingAppId, setApprovingAppId] = useState<string | null>(null);
 
   const [actionDialog, setActionDialog] = useState<{ open: boolean; restaurant: Restaurant | null; type: ActionType | null }>({ open: false, restaurant: null, type: null });
   const [rejectAppDialog, setRejectAppDialog] = useState<{ open: boolean; application: RestaurantApplication | null; }>({ open: false, application: null });
@@ -121,17 +122,41 @@ export default function RestaurantManagementPage() {
     }
   };
 
-  const handleApproveApplication = (application: RestaurantApplication) => {
-    const params = new URLSearchParams({
-      applicationId: application.id!,
-      ownerName: application.ownerName,
-      restaurantName: application.restaurantName,
-      email: application.email,
-      phone: application.phone,
-      city: application.city,
-      cuisineType: application.cuisineType,
-    });
-    router.push(`/admin/restaurants/new?${params.toString()}`);
+  const handleApproveApplication = async (application: RestaurantApplication) => {
+    if (!application.id) return;
+    setApprovingAppId(application.id);
+    try {
+      const newOwnerId = await createOwnerAndApproveApplication(application);
+
+      const params = new URLSearchParams({
+        applicationId: application.id!,
+        ownerId: newOwnerId,
+        ownerName: application.ownerName,
+        restaurantName: application.restaurantName,
+        email: application.email,
+        phone: application.phone,
+        city: application.city,
+        cuisineType: application.cuisineType,
+      });
+
+      toast({
+        title: "User Created & App Approved!",
+        description: `Account for ${application.ownerName} created. Please complete the restaurant setup.`,
+      });
+
+      router.push(`/admin/restaurants/new?${params.toString()}`);
+      fetchApplications(); // Refetch to remove it from the pending list
+
+    } catch (error: any) {
+      toast({
+        title: "Approval Failed",
+        description: error.message || "An unexpected error occurred while creating the owner account.",
+        variant: "destructive",
+        duration: 9000,
+      });
+    } finally {
+      setApprovingAppId(null);
+    }
   };
 
   const handleRejectApplication = async () => {
@@ -218,8 +243,24 @@ export default function RestaurantManagementPage() {
                             <TableCell><div className="flex items-center gap-1.5"><Home className="h-3 w-3"/>{app.city}</div></TableCell>
                             <TableCell>{format(new Date(app.createdAt), 'PP')}</TableCell>
                             <TableCell className="text-right space-x-2">
-                                <Button variant="outline" size="sm" className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700" onClick={() => handleApproveApplication(app)}><CheckCircle className="h-4 w-4 mr-1"/> Approve</Button>
-                                <Button variant="destructive" size="sm" onClick={() => setRejectAppDialog({open: true, application: app})}><XCircle className="h-4 w-4 mr-1"/> Reject</Button>
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700" 
+                                  onClick={() => handleApproveApplication(app)}
+                                  disabled={approvingAppId === app.id}
+                                >
+                                  {approvingAppId === app.id ? <Loader2 className="h-4 w-4 mr-1 animate-spin"/> : <CheckCircle className="h-4 w-4 mr-1"/>}
+                                  Approve
+                                </Button>
+                                <Button 
+                                  variant="destructive" 
+                                  size="sm" 
+                                  onClick={() => setRejectAppDialog({open: true, application: app})}
+                                  disabled={approvingAppId === app.id}
+                                >
+                                  <XCircle className="h-4 w-4 mr-1"/> Reject
+                                </Button>
                             </TableCell>
                         </TableRow>
                     ))}

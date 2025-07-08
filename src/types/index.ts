@@ -173,4 +173,5 @@ export interface RestaurantApplication {
   status: 'pending' | 'approved' | 'rejected';
   createdAt: Date;
   updatedAt?: Date;
+  assignedUserId?: string;
 }

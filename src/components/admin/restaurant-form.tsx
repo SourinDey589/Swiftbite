@@ -59,9 +59,10 @@ interface RestaurantFormProps {
   defaultValues?: Partial<Restaurant>;
   owners: User[];
   supportManagers: User[];
+  predefinedOwnerId?: string | null;
 }
 
-export function RestaurantForm({ onSubmit, isSubmitting, defaultValues, owners, supportManagers }: RestaurantFormProps) {
+export function RestaurantForm({ onSubmit, isSubmitting, defaultValues, owners, supportManagers, predefinedOwnerId }: RestaurantFormProps) {
   const [selectedOwner, setSelectedOwner] = useState<User | null>(null);
 
   const form = useForm<RestaurantFormValues>({
@@ -90,9 +91,12 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues, owners, 
 
   const ownerId = form.watch('ownerId');
   useEffect(() => {
+    if (predefinedOwnerId) {
+        form.setValue('ownerId', predefinedOwnerId);
+    }
     const owner = owners.find(o => o.uid === ownerId);
     setSelectedOwner(owner || null);
-  }, [ownerId, owners]);
+  }, [ownerId, owners, predefinedOwnerId, form]);
 
   return (
     <Form {...form}>
@@ -145,11 +149,19 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues, owners, 
               <FormField control={form.control} name="ownerId" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Restaurant Owner</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select 
+                    onValueChange={field.onChange} 
+                    value={field.value} 
+                    disabled={!!predefinedOwnerId}
+                  >
                     <FormControl><SelectTrigger><SelectValue placeholder="Select an owner" /></SelectTrigger></FormControl>
                     <SelectContent>{owners.map(o => <SelectItem key={o.uid} value={o.uid}>{o.fullName} ({o.email})</SelectItem>)}</SelectContent>
                   </Select>
-                  {selectedOwner && <FormDescription>Selected Owner: {selectedOwner.fullName}</FormDescription>}
+                  {predefinedOwnerId ? (
+                      <FormDescription>Owner assigned automatically from approved application.</FormDescription>
+                  ) : selectedOwner ? (
+                      <FormDescription>Selected Owner: {selectedOwner.fullName}</FormDescription>
+                  ) : null}
                   <FormMessage />
                 </FormItem>
               )}/>

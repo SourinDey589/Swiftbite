@@ -744,4 +744,65 @@ export const updateRestaurantApplicationStatus = async (applicationId: string, s
     updatedAt: Timestamp.now(),
   });
 };
+
+export const createOwnerAndApproveApplication = async (application: RestaurantApplication): Promise<string> => {
+  if (!application.id) {
+    throw new Error("Application ID is missing.");
+  }
+
+  // Use a unique name for the temporary app to avoid conflicts
+  const tempAppName = `new-owner-app-${Date.now()}`;
+  const tempApp = initializeApp(firebaseConfig, tempAppName);
+  const tempAuth = getAuth(tempApp);
+
+  let newUserUid = '';
+
+  try {
+    // 1. Create the user in Firebase Authentication
+    // For security, we'll generate a random password. The user will need to reset it.
+    // In a real app, you'd send a password reset email.
+    const tempPassword = Math.random().toString(36).slice(-10);
+    const userCredential = await createUserWithEmailAndPassword(
+      tempAuth,
+      application.email,
+      tempPassword
+    );
+    const firebaseUser = userCredential.user;
+    newUserUid = firebaseUser.uid;
+
+    // 2. Create the user document in Firestore with the new UID and 'restaurant' role
+    const newUserForDb: User = {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email,
+      fullName: application.ownerName,
+      phone: application.phone,
+      createdAt: new Date(),
+      role: 'restaurant',
+    };
+
+    await createUserDocument(newUserForDb);
+
+    // 3. Update the application status to 'approved'
+    const appDocRef = doc(firestore, 'restaurant_applications', application.id);
+    await updateDoc(appDocRef, {
+      status: 'approved',
+      updatedAt: Timestamp.now(),
+      assignedUserId: newUserUid, // Link the user to the application
+    });
+
+    console.log(`[DB] Successfully created owner ${newUserUid} and approved application ${application.id}`);
     
+    return newUserUid;
+
+  } catch (error: any) {
+    // Re-throw the error so the UI can catch it and display a message
+    console.error("[DB] Error in createOwnerAndApproveApplication:", error);
+    if (error.code === 'auth/email-already-in-use') {
+        throw new Error(`This applicant's email (${application.email}) is already associated with an existing user account. Please handle this case manually.`);
+    }
+    throw error;
+  } finally {
+    // 4. Clean up the temporary app instance
+    await deleteApp(tempApp);
+  }
+};

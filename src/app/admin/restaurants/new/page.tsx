@@ -24,11 +24,22 @@ export default function NewRestaurantPage() {
   const [loadingUsers, setLoadingUsers] = useState(true);
   
   const [applicationId, setApplicationId] = useState<string | null>(null);
+  const [predefinedOwnerId, setPredefinedOwnerId] = useState<string | null>(null);
   const [defaultValues, setDefaultValues] = useState<Partial<Restaurant> | undefined>(undefined);
 
   useEffect(() => {
-    // Pre-populate form from URL search params if an application is being approved
-    const appData: Partial<Restaurant> = {
+    const ownerIdFromParams = searchParams.get('ownerId');
+    const appIdFromParams = searchParams.get('applicationId');
+    
+    if (ownerIdFromParams) {
+        setPredefinedOwnerId(ownerIdFromParams);
+    }
+    if (appIdFromParams) {
+        setApplicationId(appIdFromParams);
+    }
+
+    // Pre-populate form from URL search params
+    const appData: Partial<Restaurant> & {ownerId?: string} = {
         name: searchParams.get('restaurantName') || '',
         cuisine: searchParams.get('cuisineType') || '',
         contactEmail: searchParams.get('email') || '',
@@ -36,13 +47,14 @@ export default function NewRestaurantPage() {
         address: searchParams.get('city') || '', // Using city as the start of an address
         verificationStatus: 'pending', // Start as pending, admin can change
         isActive: true,
+        ownerId: ownerIdFromParams || undefined,
     };
 
     if(appData.name) {
         setDefaultValues(appData);
     }
-    setApplicationId(searchParams.get('applicationId'));
   }, [searchParams]);
+
 
   useEffect(() => {
     if (!authLoading) {
@@ -79,7 +91,8 @@ export default function NewRestaurantPage() {
     setIsSubmitting(true);
     
     const owner = owners.find(o => o.uid === data.ownerId);
-    if (!owner) {
+    // If a predefined owner ID was passed, and they're not in the list yet, we trust the ID.
+    if (!owner && !predefinedOwnerId) {
         toast({ title: "Owner not found", description: "The selected owner ID is invalid.", variant: "destructive" });
         setIsSubmitting(false);
         return;
@@ -97,11 +110,12 @@ export default function NewRestaurantPage() {
     };
     
     try {
-      await addRestaurant(restaurantData);
+      const newRestaurant = await addRestaurant(restaurantData);
       
-      // If this came from an application, update the application status
+      // If this came from an application that we just approved.
       if (applicationId) {
-        await updateRestaurantApplicationStatus(applicationId, 'approved');
+         // The status update now happens when the user is created, but this is a fallback.
+         // await updateRestaurantApplicationStatus(applicationId, 'approved');
       }
 
       toast({
@@ -109,7 +123,7 @@ export default function NewRestaurantPage() {
         description: `${data.name} has been added and is ready for final configuration.`,
         variant: "default",
       });
-      router.push("/admin/restaurants");
+      router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
     } catch (error: any) {
       toast({
         title: "Failed to Add Restaurant",
@@ -158,6 +172,7 @@ export default function NewRestaurantPage() {
             owners={owners}
             supportManagers={supportManagers}
             defaultValues={defaultValues}
+            predefinedOwnerId={predefinedOwnerId}
           />
         </CardContent>
       </Card>
