@@ -5,9 +5,9 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { getRestaurants, updateRestaurantStatus } from "@/data/db";
-import type { Restaurant, VerificationStatus } from "@/types";
-import { Loader2, ShieldAlert, Store, PlusCircle, Search, CheckCircle, XCircle, Clock } from "lucide-react";
+import { getRestaurants, updateRestaurantStatus, getPendingRestaurantApplications, updateRestaurantApplicationStatus } from "@/data/db";
+import type { Restaurant, VerificationStatus, RestaurantApplication } from "@/types";
+import { Loader2, ShieldAlert, Store, PlusCircle, Search, CheckCircle, XCircle, Clock, Mail, Phone, Home, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -33,6 +33,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { format } from "date-fns";
+
 
 type ActionType = 'approve' | 'reject';
 
@@ -44,7 +46,12 @@ export default function RestaurantManagementPage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loadingRestaurants, setLoadingRestaurants] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+
+  const [applications, setApplications] = useState<RestaurantApplication[]>([]);
+  const [loadingApplications, setLoadingApplications] = useState(true);
+
   const [actionDialog, setActionDialog] = useState<{ open: boolean; restaurant: Restaurant | null; type: ActionType | null }>({ open: false, restaurant: null, type: null });
+  const [rejectAppDialog, setRejectAppDialog] = useState<{ open: boolean; application: RestaurantApplication | null; }>({ open: false, application: null });
 
   const fetchRestaurants = useCallback(async () => {
     setLoadingRestaurants(true);
@@ -57,6 +64,19 @@ export default function RestaurantManagementPage() {
       setLoadingRestaurants(false);
     }
   }, [toast]);
+  
+  const fetchApplications = useCallback(async () => {
+    setLoadingApplications(true);
+    try {
+      const pendingApps = await getPendingRestaurantApplications();
+      setApplications(pendingApps.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    } catch (error: any) {
+      toast({ title: "Failed to load applications", description: String(error), variant: "destructive" });
+    } finally {
+      setLoadingApplications(false);
+    }
+  }, [toast]);
+
 
   useEffect(() => {
     if (!authLoading) {
@@ -71,8 +91,9 @@ export default function RestaurantManagementPage() {
   useEffect(() => {
     if (isAdmin) {
       fetchRestaurants();
+      fetchApplications();
     }
-  }, [isAdmin, fetchRestaurants]);
+  }, [isAdmin, fetchRestaurants, fetchApplications]);
 
   const handleActionConfirm = async () => {
     if (!actionDialog.restaurant || !actionDialog.type) return;
@@ -87,7 +108,7 @@ export default function RestaurantManagementPage() {
         description: `${restaurant.name} has been successfully updated.`,
         variant: "default",
       });
-      fetchRestaurants();
+      fetchRestaurants(); // Refetch to update the list
     } catch (error: any) {
       toast({
         title: `Failed to ${type} Restaurant`,
@@ -98,22 +119,42 @@ export default function RestaurantManagementPage() {
       setActionDialog({ open: false, restaurant: null, type: null });
     }
   };
+
+  const handleApproveApplication = (application: RestaurantApplication) => {
+    const params = new URLSearchParams({
+      applicationId: application.id!,
+      ownerName: application.ownerName,
+      restaurantName: application.restaurantName,
+      email: application.email,
+      phone: application.phone,
+      city: application.city,
+      cuisineType: application.cuisineType,
+    });
+    router.push(`/admin/restaurants/new?${params.toString()}`);
+  };
+
+  const handleRejectApplication = async () => {
+    if (!rejectAppDialog.application) return;
+    const { application } = rejectAppDialog;
+    try {
+        await updateRestaurantApplicationStatus(application.id!, 'rejected');
+        toast({
+            title: "Application Rejected",
+            description: `The application for ${application.restaurantName} has been rejected.`,
+            variant: "default",
+        });
+        fetchApplications(); // Refetch applications
+    } catch (error: any) {
+        toast({ title: "Failed to Reject Application", description: error.message, variant: "destructive" });
+    } finally {
+        setRejectAppDialog({ open: false, application: null });
+    }
+  };
   
-  const renderRestaurantTable = (data: Restaurant[]) => {
-    if (loadingRestaurants) {
-      return (
-        <div className="flex justify-center items-center py-10">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      );
-    }
-    if (data.length === 0) {
-      return (
-        <p className="text-center text-muted-foreground py-10">
-          No restaurants found in this category.
-        </p>
-      );
-    }
+  const renderRestaurantTable = (data: Restaurant[], status: VerificationStatus) => {
+    if (loadingRestaurants) return <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+    if (data.length === 0) return <p className="text-center text-muted-foreground py-10">No restaurants found in this category.</p>;
+
     return (
       <div className="overflow-x-auto">
         <Table>
@@ -129,39 +170,18 @@ export default function RestaurantManagementPage() {
           <TableBody>
             {data.map((restaurant) => (
               <TableRow key={restaurant.id}>
-                <TableCell>
-                  <Image 
-                    src={restaurant.logoUrl || "https://placehold.co/100x100.png"} 
-                    alt={restaurant.name}
-                    width={60}
-                    height={60}
-                    className="rounded-md object-cover aspect-square"
-                  />
-                </TableCell>
-                <TableCell>
-                  <div className="font-medium">{restaurant.name}</div>
-                  <div className="text-xs text-muted-foreground">{restaurant.cuisine}</div>
-                </TableCell>
+                <TableCell><Image src={restaurant.logoUrl || "https://placehold.co/100x100.png"} alt={restaurant.name} width={60} height={60} className="rounded-md object-cover aspect-square"/></TableCell>
+                <TableCell><div className="font-medium">{restaurant.name}</div><div className="text-xs text-muted-foreground">{restaurant.cuisine}</div></TableCell>
                 <TableCell className="font-mono text-xs">{restaurant.ownerId || 'N/A'}</TableCell>
-                <TableCell>
-                  <Badge variant={restaurant.verificationStatus === 'approved' ? 'default' : restaurant.verificationStatus === 'pending' ? 'secondary' : 'destructive'} className="capitalize">
-                    {restaurant.verificationStatus}
-                  </Badge>
-                </TableCell>
+                <TableCell><Badge variant={restaurant.verificationStatus === 'approved' ? 'default' : restaurant.verificationStatus === 'pending' ? 'secondary' : 'destructive'} className="capitalize">{restaurant.verificationStatus}</Badge></TableCell>
                 <TableCell className="text-right space-x-2">
                   {restaurant.verificationStatus === 'pending' && (
                     <>
-                      <Button variant="outline" size="sm" className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700" onClick={() => setActionDialog({ open: true, restaurant, type: 'approve' })}>
-                        <CheckCircle className="h-4 w-4 mr-1"/> Approve
-                      </Button>
-                      <Button variant="destructive" size="sm" onClick={() => setActionDialog({ open: true, restaurant, type: 'reject' })}>
-                        <XCircle className="h-4 w-4 mr-1"/> Reject
-                      </Button>
+                      <Button variant="outline" size="sm" className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700" onClick={() => setActionDialog({ open: true, restaurant, type: 'approve' })}><CheckCircle className="h-4 w-4 mr-1"/> Approve</Button>
+                      <Button variant="destructive" size="sm" onClick={() => setActionDialog({ open: true, restaurant, type: 'reject' })}><XCircle className="h-4 w-4 mr-1"/> Reject</Button>
                     </>
                   )}
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/admin/restaurants/${restaurant.id}/edit`}>Edit</Link>
-                  </Button>
+                  <Button variant="outline" size="sm" asChild><Link href={`/admin/restaurants/${restaurant.id}/edit`}>Edit</Link></Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -170,18 +190,61 @@ export default function RestaurantManagementPage() {
       </div>
     );
   };
+  
+  const renderApplicationsTable = (data: RestaurantApplication[]) => {
+    if (loadingApplications) return <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+    if (data.length === 0) return <p className="text-center text-muted-foreground py-10">No new applications to review.</p>;
+
+    return (
+        <div className="overflow-x-auto">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Restaurant Name</TableHead>
+                        <TableHead>Applicant</TableHead>
+                        <TableHead>Contact</TableHead>
+                        <TableHead>Location</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {data.map((app) => (
+                        <TableRow key={app.id}>
+                            <TableCell><div className="font-medium">{app.restaurantName}</div><div className="text-xs text-muted-foreground flex items-center gap-1"><Utensils className="h-3 w-3" />{app.cuisineType}</div></TableCell>
+                            <TableCell>{app.ownerName}</TableCell>
+                            <TableCell className="text-xs"><div className="flex items-center gap-1.5"><Mail className="h-3 w-3"/>{app.email}</div><div className="flex items-center gap-1.5"><Phone className="h-3 w-3"/>{app.phone}</div></TableCell>
+                            <TableCell><div className="flex items-center gap-1.5"><Home className="h-3 w-3"/>{app.city}</div></TableCell>
+                            <TableCell>{format(new Date(app.createdAt), 'PP')}</TableCell>
+                            <TableCell className="text-right space-x-2">
+                                <Button variant="outline" size="sm" className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700" onClick={() => handleApproveApplication(app)}><CheckCircle className="h-4 w-4 mr-1"/> Approve</Button>
+                                <Button variant="destructive" size="sm" onClick={() => setRejectAppDialog({open: true, application: app})}><XCircle className="h-4 w-4 mr-1"/> Reject</Button>
+                            </TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+        </div>
+    );
+  };
 
   const filteredRestaurants = restaurants.filter(r => 
     r.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     r.cuisine.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.ownerId.toLowerCase().includes(searchTerm.toLowerCase())
+    (r.ownerId && r.ownerId.toLowerCase().includes(searchTerm.toLowerCase()))
   );
   
   const pendingRestaurants = filteredRestaurants.filter(r => r.verificationStatus === 'pending');
   const approvedRestaurants = filteredRestaurants.filter(r => r.verificationStatus === 'approved');
   const rejectedRestaurants = filteredRestaurants.filter(r => r.verificationStatus === 'rejected');
+  // Filter applications by search term
+  const filteredApplications = applications.filter(app => 
+      app.restaurantName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      app.ownerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      app.email.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
-  if (authLoading || (isLoggedIn && !isAdmin && loadingRestaurants)) {
+  if (authLoading || (isLoggedIn && !isAdmin && (loadingRestaurants || loadingApplications))) {
     return <div className="container flex items-center justify-center min-h-screen"><Loader2 className="h-16 w-16 animate-spin"/></div>
   }
 
@@ -221,18 +284,18 @@ export default function RestaurantManagementPage() {
         <CardContent>
           <Tabs defaultValue="pending">
             <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="pending">Pending Review <Badge variant="secondary" className="ml-2">{pendingRestaurants.length}</Badge></TabsTrigger>
-              <TabsTrigger value="approved">Approved <Badge variant="secondary" className="ml-2">{approvedRestaurants.length}</Badge></TabsTrigger>
+              <TabsTrigger value="pending">Pending Applications <Badge variant="secondary" className="ml-2">{filteredApplications.length}</Badge></TabsTrigger>
+              <TabsTrigger value="approved">Approved Restaurants <Badge variant="secondary" className="ml-2">{approvedRestaurants.length}</Badge></TabsTrigger>
               <TabsTrigger value="rejected">Rejected <Badge variant="secondary" className="ml-2">{rejectedRestaurants.length}</Badge></TabsTrigger>
             </TabsList>
             <TabsContent value="pending" className="mt-4">
-              {renderRestaurantTable(pendingRestaurants)}
+              {renderApplicationsTable(filteredApplications)}
             </TabsContent>
             <TabsContent value="approved" className="mt-4">
-              {renderRestaurantTable(approvedRestaurants)}
+              {renderRestaurantTable(approvedRestaurants, 'approved')}
             </TabsContent>
             <TabsContent value="rejected" className="mt-4">
-              {renderRestaurantTable(rejectedRestaurants)}
+              {renderRestaurantTable(rejectedRestaurants, 'rejected')}
             </TabsContent>
           </Tabs>
         </CardContent>
@@ -252,6 +315,21 @@ export default function RestaurantManagementPage() {
               Yes, {actionDialog.type}
             </AlertDialogAction>
           </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={rejectAppDialog.open} onOpenChange={(open) => !open && setRejectAppDialog({ open: false, application: null })}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Are you sure you want to reject this application?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    This will mark the application for "{rejectAppDialog.application?.restaurantName}" as rejected. This action cannot be undone.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleRejectApplication} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Yes, Reject</AlertDialogAction>
+            </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>

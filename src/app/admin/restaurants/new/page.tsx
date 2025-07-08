@@ -3,9 +3,9 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { useRouter } from "next/navigation";
-import { addRestaurant, getUsersByRole } from "@/data/db";
-import type { Restaurant, User } from "@/types";
+import { useRouter, useSearchParams } from "next/navigation";
+import { addRestaurant, getUsersByRole, updateRestaurantApplicationStatus } from "@/data/db";
+import type { Restaurant, User, RestaurantApplication } from "@/types";
 import { RestaurantForm, RestaurantFormValues } from "@/components/admin/restaurant-form";
 import { Loader2, ShieldAlert, ArrowLeft, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,12 +15,34 @@ import { useToast } from "@/hooks/use-toast";
 export default function NewRestaurantPage() {
   const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [owners, setOwners] = useState<User[]>([]);
   const [supportManagers, setSupportManagers] = useState<User[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
+  
+  const [applicationId, setApplicationId] = useState<string | null>(null);
+  const [defaultValues, setDefaultValues] = useState<Partial<Restaurant> | undefined>(undefined);
+
+  useEffect(() => {
+    // Pre-populate form from URL search params if an application is being approved
+    const appData: Partial<Restaurant> = {
+        name: searchParams.get('restaurantName') || '',
+        cuisine: searchParams.get('cuisineType') || '',
+        contactEmail: searchParams.get('email') || '',
+        contactPhone: searchParams.get('phone') || '',
+        address: searchParams.get('city') || '', // Using city as the start of an address
+        verificationStatus: 'pending', // Start as pending, admin can change
+        isActive: true,
+    };
+
+    if(appData.name) {
+        setDefaultValues(appData);
+    }
+    setApplicationId(searchParams.get('applicationId'));
+  }, [searchParams]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -76,9 +98,15 @@ export default function NewRestaurantPage() {
     
     try {
       await addRestaurant(restaurantData);
+      
+      // If this came from an application, update the application status
+      if (applicationId) {
+        await updateRestaurantApplicationStatus(applicationId, 'approved');
+      }
+
       toast({
-        title: "Restaurant Submitted for Review!",
-        description: `${data.name} has been added and is pending approval.`,
+        title: "Restaurant Added!",
+        description: `${data.name} has been added and is ready for final configuration.`,
         variant: "default",
       });
       router.push("/admin/restaurants");
@@ -129,11 +157,10 @@ export default function NewRestaurantPage() {
             isSubmitting={isSubmitting} 
             owners={owners}
             supportManagers={supportManagers}
+            defaultValues={defaultValues}
           />
         </CardContent>
       </Card>
     </div>
   );
 }
-
-    

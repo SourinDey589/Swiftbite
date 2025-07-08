@@ -674,21 +674,27 @@ export const restaurantUpdateOrderStatus = async (orderId: string, restaurantId:
   
   const orderDocRef = doc(firestore, 'orders', orderId);
 
-  const orderSnap = await getDoc(orderDocRef);
-  if (!orderSnap.exists()) {
-    throw new Error("Order not found.");
+  try {
+      const orderSnap = await getDoc(orderDocRef);
+      if (!orderSnap.exists()) {
+        throw new Error("Order not found.");
+      }
+      
+      // Security check: Ensure the order belongs to the restaurant trying to update it.
+      if (orderSnap.data().restaurantId !== restaurantId) {
+          throw new Error("Permission denied: You cannot update an order that does not belong to your restaurant.");
+      }
+      
+      await updateDoc(orderDocRef, {
+        status: newStatus,
+        updatedAt: Timestamp.now(),
+      });
+  } catch (error) {
+      console.error(`[DB] Error updating order ${orderId} by restaurant ${restaurantId}:`, error);
+      throw error;
   }
-  
-  // Security check: Ensure the order belongs to the restaurant trying to update it.
-  if (orderSnap.data().restaurantId !== restaurantId) {
-      throw new Error("Permission denied: You cannot update an order that does not belong to your restaurant.");
-  }
-  
-  await updateDoc(orderDocRef, {
-    status: newStatus,
-    updatedAt: Timestamp.now(),
-  });
 };
+
 
 export const createRestaurantApplication = async (applicationData: Omit<RestaurantApplication, 'id' | 'status' | 'createdAt'>): Promise<void> => {
   if (!firestore) {
@@ -718,12 +724,23 @@ export const getPendingRestaurantApplications = async (): Promise<RestaurantAppl
   }
   try {
     const applicationsCol = collection(firestore, 'restaurant_applications');
-    const q = query(applicationsCol, where('status', '==', 'pending'));
+    const q = query(applicationsCol, where('status', '==', 'pending'), orderBy('createdAt', 'desc'));
     const snapshot = await getDocs(q);
     return transformDocuments<RestaurantApplication>(snapshot.docs);
   } catch (error) {
     console.error("Error fetching pending applications:", error);
     throw error;
   }
+};
+
+export const updateRestaurantApplicationStatus = async (applicationId: string, status: 'approved' | 'rejected'): Promise<void> => {
+  if (!firestore) throw new Error('Firestore not initialized');
+  if (!applicationId) throw new Error('Application ID is required.');
+  
+  const appDocRef = doc(firestore, 'restaurant_applications', applicationId);
+  await updateDoc(appDocRef, {
+    status: status,
+    updatedAt: Timestamp.now(),
+  });
 };
     

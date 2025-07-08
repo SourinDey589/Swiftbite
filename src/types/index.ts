@@ -170,8 +170,7 @@ export interface RestaurantApplication {
   city: string;
   cuisineType: string;
   hasFssai: boolean;
-  status: 'pending' | 'reviewed' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected';
   createdAt: Date;
+  updatedAt?: Date;
 }
-
-    
