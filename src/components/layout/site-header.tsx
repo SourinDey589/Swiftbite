@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield, Bike, ChefHat, Search } from "lucide-react";
+import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield, Bike, ChefHat, Search, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,11 +18,34 @@ import { useAuth } from "@/hooks/use-auth";
 import { auth } from "@/lib/firebase-config";
 import { useCart } from "@/hooks/use-cart";
 import { Badge } from "@/components/ui/badge";
+import { useState, useEffect } from "react";
+import { getPendingRestaurantApplications } from "@/data/db";
 
 export function SiteHeader() {
   const { user, isLoggedIn, loading, isAdmin, isAgent, isRestaurantOwner } = useAuth();
   const { totalItems } = useCart();
   const router = useRouter();
+  const [pendingApplicationsCount, setPendingApplicationsCount] = useState(0);
+
+  useEffect(() => {
+    // Only admins need to see this count
+    if (isAdmin) {
+      const fetchPendingApps = async () => {
+        try {
+          // This function now specifically gets pending applications
+          const apps = await getPendingRestaurantApplications();
+          setPendingApplicationsCount(apps.length);
+        } catch (error) {
+          console.error("Failed to fetch pending applications for header:", error);
+        }
+      };
+      
+      fetchPendingApps();
+      
+      // Note: For a production app, you might want to use a real-time listener 
+      // or periodic refetching here to keep the count updated without a page reload.
+    }
+  }, [isAdmin]);
 
   const handleLogout = async () => {
     try {
@@ -63,9 +86,22 @@ export function SiteHeader() {
             </Link>
           )}
           {isLoggedIn && isAdmin && (
-            <Link href="/admin/dashboard" className="text-sm font-medium text-accent hover:text-accent/80 flex items-center gap-1">
-              <Shield className="h-4 w-4" /> Admin
-            </Link>
+            <>
+              {/* New Notification Bell for Admins */}
+              <Link href="/admin/restaurants" className="relative">
+                <Button variant="ghost" size="icon" aria-label="View pending applications">
+                  <Bell className="h-5 w-5" />
+                </Button>
+                {pendingApplicationsCount > 0 && (
+                  <Badge variant="destructive" className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center rounded-full p-0 pointer-events-none">
+                    {pendingApplicationsCount}
+                  </Badge>
+                )}
+              </Link>
+              <Link href="/admin/dashboard" className="text-sm font-medium text-accent hover:text-accent/80 flex items-center gap-1">
+                <Shield className="h-4 w-4" /> Admin
+              </Link>
+            </>
           )}
            <Button variant="ghost" size="icon" className="hidden md:inline-flex">
             <Search className="h-5 w-5" />
