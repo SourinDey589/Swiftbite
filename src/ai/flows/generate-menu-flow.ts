@@ -15,16 +15,16 @@ import { foodCategories } from '@/types';
 // This schema should match the fields the AI is expected to generate.
 // It's a subset of the full MenuItem type.
 const GeneratedMenuItemSchema = z.object({
-  name: z.string().describe("The name of the dish."),
-  description: z.string().describe("A brief, appealing description of the dish."),
+  name: z.string(),
+  description: z.string(),
   price: z.number().describe("A realistic price for the dish in USD. E.g., 14.99."),
   category: z.enum(foodCategories as [string, ...string[]]).describe("A suitable category for the dish from the provided list."),
-  imageUrl: z.string().url().describe("A placeholder image URL from placehold.co (e.g., https://placehold.co/400x300.png). Do not add text to the URL."),
-  'data-ai-hint': z.string().describe("One or two keywords for a real image search, e.g., 'margherita pizza'."),
+  imageUrl: z.string().url(),
+  'data-ai-hint': z.string(),
   isVegetarian: z.boolean().describe("Whether the dish is vegetarian."),
   rating: z.number().min(3.5).max(5).describe("A plausible high rating between 3.5 and 5."),
-  portionSize: z.string().describe("A typical portion size, e.g., 'Serves 1' or '12-inch'."),
-  flavorProfile: z.string().describe("A short description of the flavors, e.g., 'Spicy & Tangy' or 'Rich & Creamy'."),
+  portionSize: z.string(),
+  flavorProfile: z.string(),
 });
 
 const GenerateMenuInputSchema = z.object({
@@ -54,12 +54,14 @@ Restaurant Name: {{{restaurantName}}}
 Cuisine: {{{cuisine}}}
 
 Generate a list of 5 to 7 menu items that fit the restaurant's concept. For each item, provide all the required fields in the output schema.
-- The descriptions should be appealing and concise.
-- Prices should be realistic for a typical delivery restaurant.
-- Ratings should be high to make the menu attractive, between 3.5 and 5.0.
-- For the category, you MUST choose one of the options from the provided list.
-- For image URLs, use placehold.co with appropriate dimensions (e.g., 400x300.png). Do NOT add text to the URL.
-- The 'data-ai-hint' should be 1-2 keywords for finding a real image later.
+- The 'name' and 'description' should be appealing and concise.
+- 'price' should be a realistic number for a typical delivery restaurant.
+- 'rating' should be a high number to make the menu attractive, between 3.5 and 5.0.
+- For 'category', you MUST choose one of the options from the provided list.
+- For 'imageUrl', use placehold.co with appropriate dimensions (e.g., 400x300.png). Do NOT add text to the URL.
+- The 'data-ai-hint' should be 1-2 keywords for finding a real image later (e.g., 'margherita pizza').
+- The 'portionSize' should be a typical serving size, like 'Serves 1' or '12-inch'.
+- The 'flavorProfile' should be a short, descriptive phrase like 'Spicy & Tangy' or 'Rich & Creamy'.
 
 Please provide the response in the required JSON format.
 `,
