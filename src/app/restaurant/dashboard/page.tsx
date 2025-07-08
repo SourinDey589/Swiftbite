@@ -57,8 +57,9 @@ export default function RestaurantDashboardPage() {
 
   const [allRestaurants, setAllRestaurants] = useState<Restaurant[]>([]);
   const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
-  const [allOwnerOrders, setAllOwnerOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [loadingData, setLoadingData] = useState(true);
+  const [loadingOrders, setLoadingOrders] = useState(true);
   
   const [textIndex, setTextIndex] = useState(0);
   const [displayedSubtitle, setDisplayedSubtitle] = useState('');
@@ -162,14 +163,16 @@ export default function RestaurantDashboardPage() {
     }
   }, [user, isRestaurantOwner, toast]);
 
-  // Listen for ALL orders for this owner
+  // Listen for orders for the SELECTED restaurant
   useEffect(() => {
-    if (!user || !isRestaurantOwner) {
-      setAllOwnerOrders([]);
+    if (!selectedRestaurant) {
+      setOrders([]);
+      setLoadingOrders(false);
       return;
     }
-
-    const q = query(collection(firestore, 'orders'), where('ownerId', '==', user.uid));
+    
+    setLoadingOrders(true);
+    const q = query(collection(firestore, 'orders'), where('restaurantId', '==', selectedRestaurant.id));
 
     const unsubscribe = onSnapshot(
       q,
@@ -182,25 +185,19 @@ export default function RestaurantDashboardPage() {
             orderDate: (data.orderDate as Timestamp).toDate(),
             updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined,
           } as Order;
-        });
-        setAllOwnerOrders(fetchedOrders);
+        }).sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+        setOrders(fetchedOrders);
+        setLoadingOrders(false);
       },
       (error) => {
-        console.error('Error fetching real-time orders:', error);
-        toast({ title: 'Failed to load orders', description: String(error), variant: 'destructive' });
+        console.error(`Error fetching real-time orders for restaurant ${selectedRestaurant.id}:`, error);
+        toast({ title: 'Failed to load orders', description: 'You may not have permission to view these orders. Check security rules.', variant: 'destructive' });
+        setLoadingOrders(false);
       }
     );
 
     return () => unsubscribe();
-  }, [user, isRestaurantOwner]);
-
-  // Derive the orders for the currently selected restaurant from the full list
-  const orders = useMemo(() => {
-    if (!selectedRestaurant) return [];
-    return allOwnerOrders
-      .filter(order => order.restaurantId === selectedRestaurant.id)
-      .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
-  }, [allOwnerOrders, selectedRestaurant]);
+  }, [selectedRestaurant, toast]);
 
 
   const handleRestaurantChange = (restaurantId: string) => {
@@ -362,7 +359,6 @@ export default function RestaurantDashboardPage() {
           )}
         </header>
         
-        {/* Stats and Info Section */}
         <section className="mb-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           <Card className="lg:col-span-1 shadow-lg">
               <CardHeader>
@@ -418,30 +414,32 @@ export default function RestaurantDashboardPage() {
               <TabsTrigger value="all_orders">All Orders</TabsTrigger>
             </TabsList>
             <TabsContent value="kitchen" className="mt-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    {/* New Orders Column */}
-                    <div>
-                        <h2 className="text-2xl font-bold font-headline mb-4">New Orders ({newOrders.length})</h2>
-                        {newOrders.length === 0 ? (
-                            <p className="text-muted-foreground text-center py-10 border-2 border-dashed rounded-lg">No new orders.</p>
-                        ) : (
-                            <div className="space-y-4">
-                                {newOrders.map(renderKitchenOrderCard)}
-                            </div>
-                        )}
+                {loadingOrders ? (
+                    <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div>
+                            <h2 className="text-2xl font-bold font-headline mb-4">New Orders ({newOrders.length})</h2>
+                            {newOrders.length === 0 ? (
+                                <p className="text-muted-foreground text-center py-10 border-2 border-dashed rounded-lg">No new orders.</p>
+                            ) : (
+                                <div className="space-y-4">
+                                    {newOrders.map(renderKitchenOrderCard)}
+                                </div>
+                            )}
+                        </div>
+                        <div>
+                            <h2 className="text-2xl font-bold font-headline mb-4">Preparing ({preparingOrders.length})</h2>
+                            {preparingOrders.length === 0 ? (
+                                <p className="text-muted-foreground text-center py-10 border-2 border-dashed rounded-lg">No orders being prepared.</p>
+                            ) : (
+                                <div className="space-y-4">
+                                    {preparingOrders.map(renderKitchenOrderCard)}
+                                </div>
+                            )}
+                        </div>
                     </div>
-                    {/* Preparing Orders Column */}
-                    <div>
-                        <h2 className="text-2xl font-bold font-headline mb-4">Preparing ({preparingOrders.length})</h2>
-                        {preparingOrders.length === 0 ? (
-                            <p className="text-muted-foreground text-center py-10 border-2 border-dashed rounded-lg">No orders being prepared.</p>
-                        ) : (
-                            <div className="space-y-4">
-                                {preparingOrders.map(renderKitchenOrderCard)}
-                            </div>
-                        )}
-                    </div>
-                </div>
+                )}
             </TabsContent>
             <TabsContent value="all_orders" className="mt-4">
                 <Card>
@@ -452,7 +450,9 @@ export default function RestaurantDashboardPage() {
                         <CardDescription>Full history of your restaurant's orders.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {orders.length === 0 ? (
+                        {loadingOrders ? (
+                            <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                        ) : orders.length === 0 ? (
                             <div className="text-center py-8">
                                 <Utensils className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
                                 <p className="text-muted-foreground">No orders found for this restaurant yet.</p>
@@ -492,3 +492,4 @@ export default function RestaurantDashboardPage() {
     </>
   );
 }
+
