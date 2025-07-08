@@ -166,7 +166,7 @@ export default function HomePage() {
   return (
     <>
       {/* Hero Section */}
-      <section className="py-20 md:py-28 bg-gradient-to-br from-accent via-primary to-secondary">
+      <section className="py-20 md:py-28 bg-gradient-to-br from-secondary to-primary">
         <div className="container grid lg:grid-cols-2 gap-12 items-center">
           <div className="text-center lg:text-left">
             <h1 className={`text-5xl md:text-6xl font-bold font-headline tracking-tight text-white transition-opacity duration-700 ${isHeadlineFading ? 'opacity-0' : 'opacity-100'}`}>
