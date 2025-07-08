@@ -8,7 +8,7 @@ import { getRestaurantById, updateRestaurant, getUsersByRole } from "@/data/db";
 import type { Restaurant, MenuItem as MenuItemType, User } from "@/types";
 import { RestaurantForm, type RestaurantFormValues } from "@/components/admin/restaurant-form";
 import { MenuItemForm, type MenuItemFormValues } from "@/components/admin/menu-item-form";
-import { Loader2, ShieldAlert, ArrowLeft, Store, Utensils, PlusCircle, Edit2, Trash2, ShoppingBag } from "lucide-react";
+import { Loader2, ShieldAlert, ArrowLeft, Store, Utensils, PlusCircle, Edit2, Trash2, ShoppingBag, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -41,6 +41,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { generateMenuForRestaurant } from "@/ai/flows/generate-menu-flow";
 
 
 export default function EditRestaurantPage() {
@@ -64,6 +65,8 @@ export default function EditRestaurantPage() {
   const [isEditMenuItemDialogOpen, setIsEditMenuItemDialogOpen] = useState(false);
   const [menuItemToDelete, setMenuItemToDelete] = useState<MenuItemType | null>(null);
   const [isDeleteMenuItemDialogOpen, setIsDeleteMenuItemDialogOpen] = useState(false);
+  const [isGeneratingMenu, setIsGeneratingMenu] = useState(false);
+
 
   useEffect(() => {
     if (!authLoading) {
@@ -233,6 +236,43 @@ export default function EditRestaurantPage() {
     }
   };
 
+  const handleGenerateMenu = async () => {
+    if (!restaurant) return;
+    setIsGeneratingMenu(true);
+    try {
+        const result = await generateMenuForRestaurant({
+            restaurantName: restaurant.name,
+            cuisine: restaurant.cuisine,
+        });
+
+        if (result && result.menuItems.length > 0) {
+            const newMenuItems: MenuItemType[] = result.menuItems.map(item => ({
+                ...item,
+                id: `menu-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+                restaurantId: restaurant.id,
+            }));
+
+            await updateRestaurant(restaurant.id, { menu: newMenuItems });
+            setRestaurant(prev => prev ? { ...prev, menu: newMenuItems } : null);
+            toast({
+                title: "Menu Generated!",
+                description: `${newMenuItems.length} items have been added to the menu.`,
+                variant: "default",
+            });
+        } else {
+            throw new Error("The AI was unable to generate a menu. Please try again.");
+        }
+    } catch (error: any) {
+        toast({
+            title: "Failed to Generate Menu",
+            description: error.message || "An unexpected error occurred.",
+            variant: "destructive",
+        });
+    } finally {
+        setIsGeneratingMenu(false);
+    }
+  };
+
 
   if (authLoading || loadingData) {
     return (
@@ -300,24 +340,36 @@ export default function EditRestaurantPage() {
                 </CardTitle>
                 <CardDescription>Add, edit, or remove menu items for {restaurant?.name}.</CardDescription>
             </div>
-            <Dialog open={isAddMenuItemDialogOpen} onOpenChange={setIsAddMenuItemDialogOpen}>
-              <DialogTrigger asChild>
-                <Button variant="default" size="sm">
-                    <PlusCircle className="mr-2 h-4 w-4" /> Add New Menu Item
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[525px]">
-                <DialogHeader>
-                  <DialogTitle className="font-headline text-xl">Add New Menu Item</DialogTitle>
-                </DialogHeader>
-                <MenuItemForm 
-                  onSubmit={handleAddNewMenuItem} 
-                  isSubmitting={isSubmittingMenuItem}
-                  onClose={() => setIsAddMenuItemDialogOpen(false)}
-                  mode="add"
-                />
-              </DialogContent>
-            </Dialog>
+             <div className="flex items-center gap-2">
+                {(!restaurant?.menu || restaurant.menu.length === 0) && (
+                    <Button variant="outline" size="sm" onClick={handleGenerateMenu} disabled={isGeneratingMenu}>
+                        {isGeneratingMenu ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                            <Wand2 className="mr-2 h-4 w-4" />
+                        )}
+                        Generate with AI
+                    </Button>
+                )}
+                <Dialog open={isAddMenuItemDialogOpen} onOpenChange={setIsAddMenuItemDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button variant="default" size="sm">
+                        <PlusCircle className="mr-2 h-4 w-4" /> Add New Menu Item
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[525px]">
+                    <DialogHeader>
+                      <DialogTitle className="font-headline text-xl">Add New Menu Item</DialogTitle>
+                    </DialogHeader>
+                    <MenuItemForm 
+                      onSubmit={handleAddNewMenuItem} 
+                      isSubmitting={isSubmittingMenuItem}
+                      onClose={() => setIsAddMenuItemDialogOpen(false)}
+                      mode="add"
+                    />
+                  </DialogContent>
+                </Dialog>
+            </div>
         </CardHeader>
         <CardContent>
           {(restaurant?.menu && restaurant.menu.length > 0) ? (
