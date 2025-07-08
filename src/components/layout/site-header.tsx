@@ -106,7 +106,7 @@ export function SiteHeader() {
                   </Badge>
                 )}
               </Link>
-              <Link href="/admin/dashboard" className="text-sm font-medium text-accent hover:text-accent/80 flex items-center gap-1">
+              <Link href="/admin/dashboard" className="text-sm font-medium text-primary hover:text-primary/80 flex items-center gap-1">
                 <Shield className="h-4 w-4" /> Admin
               </Link>
             </>
