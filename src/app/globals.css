@@ -29,16 +29,6 @@
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
     --radius: 0.5rem;
-
-    /* Sidebar variables for consistency, themed with app colors */
-    --sidebar-background: 222 47% 11%; /* Dark Blue */
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 2 91% 64%; /* Red */
-    --sidebar-primary-foreground: 355 100% 97%;
-    --sidebar-accent: 2 91% 64%; /* Red */
-    --sidebar-accent-foreground: 355 100% 97%;
-    --sidebar-border: 215.4 16.3% 30%;
-    --sidebar-ring: 2 91% 64%;
   }
 
   .dark {
@@ -61,17 +51,33 @@
     --border: 215.4 16.3% 24%;
     --input: 215.4 16.3% 24%;
     --ring: 2 91% 64%;
-
-    /* Dark Sidebar variables */
-    --sidebar-background: 222 47% 11%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 2 91% 64%;
-    --sidebar-primary-foreground: 355 100% 97%;
-    --sidebar-accent: 2 91% 64%;
-    --sidebar-accent-foreground: 355 100% 97%;
-    --sidebar-border: 215.4 16.3% 30%;
-    --sidebar-ring: 2 91% 64%;
   }
+
+  /* Admin Theme Override */
+  .theme-admin {
+    --background: 222 47% 11%;
+    --foreground: 210 40% 98%;
+    --card: 222 47% 11%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 47% 11%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 217 91% 60%; /* Bright Blue */
+    --primary-foreground: 210 40% 98%;
+    --secondary: 340 82% 52%; /* Bright Red/Pink */
+    --secondary-foreground: 210 40% 98%;
+    --muted: 215.4 16.3% 18%;
+    --muted-foreground: 215.4 16.3% 56.9%;
+    --accent: 215.4 16.3% 18%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 215.4 16.3% 24%;
+    --input: 215.4 16.3% 24%;
+    --ring: 217 91% 60%;
+    --chart-1: 217 91% 60%;
+    --chart-2: 340 82% 52%;
+  }
+
 }
 
 @layer base {

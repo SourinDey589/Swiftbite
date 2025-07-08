@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import AdminHeroImage from "@/components/Assets/Admin_Hero_Section.png";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { Loader2, ShieldAlert, Users, Store, ClipboardList, UserCog, DollarSign, LineChart, BellRing } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -194,13 +195,13 @@ export default function AdminDashboardPage() {
 
   return (
     <>
-      <section className="bg-gradient-to-r from-secondary to-primary text-white">
+      <section className="bg-gradient-to-r from-secondary to-primary text-primary-foreground">
         <div className="container grid md:grid-cols-2 gap-8 items-center py-12 md:py-16">
           <div className="text-center md:text-left">
             <h1 className={`text-4xl md:text-5xl font-bold font-headline mb-4 transition-opacity duration-700 ${isHeadlineFading ? 'opacity-0' : 'opacity-100'}`}>
               {dynamicTexts[textIndex].headline}
             </h1>
-            <p className="text-lg md:text-xl text-gray-200 mb-6 min-h-[56px] md:min-h-[56px]">
+            <p className="text-lg md:text-xl text-primary-foreground/80 mb-6 min-h-[56px] md:min-h-[56px]">
               {displayedSubtitle}
                <span className={`inline-block ml-1 transition-opacity duration-300 ${isTyping ? 'animate-pulse opacity-100' : 'opacity-0'}`}>|</span>
             </p>
@@ -210,7 +211,7 @@ export default function AdminDashboardPage() {
           </div>
           <div className="hidden md:flex justify-center">
             <Image
-              src="https://placehold.co/400x400.png"
+              src={AdminHeroImage}
               alt="An abstract image representing data and management"
               width={400}
               height={400}
@@ -297,8 +298,8 @@ export default function AdminDashboardPage() {
                 <ChartContainer config={{}} className="h-[250px] w-full">
                   <ResponsiveContainer>
                     <BarChart data={stats.monthlySales}>
-                      <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                      <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `$${value}`} />
+                      <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                      <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `$${value}`} />
                       <ChartTooltip
                         cursor={false}
                         content={<ChartTooltipContent indicator="dot" />}

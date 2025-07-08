@@ -1,7 +1,7 @@
 
 "use client";
 
-import type { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { usePathname } from "next/navigation";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -17,6 +17,13 @@ import { Loader2 } from "lucide-react";
 export function AppLayout({ children }: { children: ReactNode }) {
   const { isAgent, isRestaurantOwner, loading } = useAuth();
   const pathname = usePathname();
+
+  useEffect(() => {
+    document.body.classList.remove('theme-admin');
+    if (pathname.startsWith('/admin')) {
+      document.body.classList.add('theme-admin');
+    }
+  }, [pathname]);
 
   // Pages that have their own full-screen layout and should not be wrapped
   const standalonePages = ['/login', '/signup'];
@@ -57,7 +64,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  // Default layout for customers and non-logged-in users
+  // Default layout for customers and admins
   return (
     <div className="flex flex-col min-h-screen">
       <SiteHeader />
