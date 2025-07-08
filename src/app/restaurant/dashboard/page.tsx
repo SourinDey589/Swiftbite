@@ -163,16 +163,16 @@ export default function RestaurantDashboardPage() {
     }
   }, [user, isRestaurantOwner, toast]);
 
-  // Listen for orders for the SELECTED restaurant
+  // Listen for ALL orders for the owner, then filter on the client.
   useEffect(() => {
-    if (!selectedRestaurant) {
+    if (!user || !isRestaurantOwner) {
       setOrders([]);
       setLoadingOrders(false);
       return;
     }
     
     setLoadingOrders(true);
-    const q = query(collection(firestore, 'orders'), where('restaurantId', '==', selectedRestaurant.id));
+    const q = query(collection(firestore, 'orders'), where('ownerId', '==', user.uid));
 
     const unsubscribe = onSnapshot(
       q,
@@ -185,19 +185,19 @@ export default function RestaurantDashboardPage() {
             orderDate: (data.orderDate as Timestamp).toDate(),
             updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined,
           } as Order;
-        }).sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+        });
         setOrders(fetchedOrders);
         setLoadingOrders(false);
       },
       (error) => {
-        console.error(`Error fetching real-time orders for restaurant ${selectedRestaurant.id}:`, error);
+        console.error(`Error fetching real-time orders for owner ${user.uid}:`, error);
         toast({ title: 'Failed to load orders', description: 'You may not have permission to view these orders. Check security rules.', variant: 'destructive' });
         setLoadingOrders(false);
       }
     );
 
     return () => unsubscribe();
-  }, [selectedRestaurant, toast]);
+  }, [user, isRestaurantOwner, toast]);
 
 
   const handleRestaurantChange = (restaurantId: string) => {
@@ -221,29 +221,35 @@ export default function RestaurantDashboardPage() {
     }
   };
 
+  const filteredOrdersForSelectedRestaurant = useMemo(() => {
+    if (!selectedRestaurant) return [];
+    return orders.filter(o => o.restaurantId === selectedRestaurant.id)
+                 .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+  }, [orders, selectedRestaurant]);
+
   const { newOrders, preparingOrders, activeOrders, completedOrders } = useMemo(() => {
-    const newOrders = orders.filter(o => o.status === 'pending');
-    const preparingOrders = orders.filter(o => ['confirmed', 'preparing'].includes(o.status));
-    const activeOrders = orders.filter(o => ['pending', 'confirmed', 'preparing', 'ready_for_pickup', 'pending_agent_acceptance', 'out_for_delivery'].includes(o.status));
-    const completedOrders = orders.filter(o => ['delivered', 'cancelled'].includes(o.status));
+    const newOrders = filteredOrdersForSelectedRestaurant.filter(o => o.status === 'pending');
+    const preparingOrders = filteredOrdersForSelectedRestaurant.filter(o => ['confirmed', 'preparing'].includes(o.status));
+    const activeOrders = filteredOrdersForSelectedRestaurant.filter(o => ['pending', 'confirmed', 'preparing', 'ready_for_pickup', 'pending_agent_acceptance', 'out_for_delivery'].includes(o.status));
+    const completedOrders = filteredOrdersForSelectedRestaurant.filter(o => ['delivered', 'cancelled'].includes(o.status));
     return { newOrders, preparingOrders, activeOrders, completedOrders };
-  }, [orders]);
+  }, [filteredOrdersForSelectedRestaurant]);
 
   const stats = useMemo(() => {
-    if (!orders) {
+    if (!filteredOrdersForSelectedRestaurant) {
       return { totalRevenue: 0, totalOrders: 0, pendingOrders: 0 };
     }
-    const deliveredOrders = orders.filter((o) => o.status === 'delivered');
+    const deliveredOrders = filteredOrdersForSelectedRestaurant.filter((o) => o.status === 'delivered');
     const totalRevenue = deliveredOrders.reduce((sum, order) => sum + order.totalAmount, 0);
-    const totalOrders = orders.length;
-    const pendingOrdersCount = orders.filter(o => o.status === 'pending').length;
+    const totalOrders = filteredOrdersForSelectedRestaurant.length;
+    const pendingOrdersCount = filteredOrdersForSelectedRestaurant.filter(o => o.status === 'pending').length;
 
     return {
       totalRevenue,
       totalOrders,
       pendingOrders: pendingOrdersCount,
     };
-  }, [orders]);
+  }, [filteredOrdersForSelectedRestaurant]);
 
   if (authLoading || loadingData) {
     return (
@@ -452,7 +458,7 @@ export default function RestaurantDashboardPage() {
                     <CardContent>
                         {loadingOrders ? (
                             <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                        ) : orders.length === 0 ? (
+                        ) : filteredOrdersForSelectedRestaurant.length === 0 ? (
                             <div className="text-center py-8">
                                 <Utensils className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
                                 <p className="text-muted-foreground">No orders found for this restaurant yet.</p>
@@ -469,7 +475,7 @@ export default function RestaurantDashboardPage() {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {orders.map(order => (
+                                    {filteredOrdersForSelectedRestaurant.map(order => (
                                         <TableRow key={order.id}>
                                             <TableCell className="font-mono text-xs">{order.id}</TableCell>
                                             <TableCell>{format(new Date(order.orderDate), "PPp")}</TableCell>
@@ -492,4 +498,3 @@ export default function RestaurantDashboardPage() {
     </>
   );
 }
-
