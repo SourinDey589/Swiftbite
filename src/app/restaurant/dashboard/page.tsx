@@ -57,7 +57,7 @@ export default function RestaurantDashboardPage() {
 
   const [allRestaurants, setAllRestaurants] = useState<Restaurant[]>([]);
   const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [allOwnerOrders, setAllOwnerOrders] = useState<Order[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   
   const [textIndex, setTextIndex] = useState(0);
@@ -162,28 +162,48 @@ export default function RestaurantDashboardPage() {
     }
   }, [user, isRestaurantOwner, toast]);
 
-  // Listen for orders for the selected restaurant
+  // Listen for ALL orders for this owner
   useEffect(() => {
-    if (!selectedRestaurant) {
-        setOrders([]);
-        return;
-    };
+    if (!user || !isRestaurantOwner) {
+      setAllOwnerOrders([]);
+      return;
+    }
 
-    const q = query(collection(firestore, "orders"), where("restaurantId", "==", selectedRestaurant.id));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    // Query all orders belonging to the logged-in owner.
+    // This is more robust for security rules and fetches data for all their restaurants at once.
+    const q = query(collection(firestore, 'orders'), where('ownerId', '==', user.uid));
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
         const fetchedOrders = snapshot.docs.map((doc) => {
-            const data = doc.data();
-            return { ...data, id: doc.id, orderDate: (data.orderDate as Timestamp).toDate(), updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined } as Order;
+          const data = doc.data();
+          return {
+            ...data,
+            id: doc.id,
+            orderDate: (data.orderDate as Timestamp).toDate(),
+            updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined,
+          } as Order;
         });
-        const sortedOrders = fetchedOrders.sort((a,b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
-        setOrders(sortedOrders);
-    }, (error) => {
-        console.error("Error fetching real-time orders:", error);
-        toast({ title: "Failed to load orders", description: String(error), variant: "destructive" });
-    });
+        setAllOwnerOrders(fetchedOrders);
+      },
+      (error) => {
+        console.error('Error fetching real-time orders:', error);
+        toast({ title: 'Failed to load orders', description: String(error), variant: 'destructive' });
+      }
+    );
 
     return () => unsubscribe();
-  }, [selectedRestaurant, toast]);
+  }, [user, isRestaurantOwner, toast]);
+
+  // Derive the orders for the currently selected restaurant from the full list
+  const orders = useMemo(() => {
+    if (!selectedRestaurant) return [];
+    return allOwnerOrders
+      .filter(order => order.restaurantId === selectedRestaurant.id)
+      .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+  }, [allOwnerOrders, selectedRestaurant]);
+
 
   const handleRestaurantChange = (restaurantId: string) => {
     const newSelected = allRestaurants.find(r => r.id === restaurantId);
