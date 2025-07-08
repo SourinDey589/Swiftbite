@@ -68,8 +68,8 @@ service cloud.firestore {
       // Read is allowed for the order owner, the assigned agent, or any admin.
       allow get: if isAuth() && (isOrderOwner(orderId) || isAssignedAgent(orderId) || isAdmin() || isRestaurantOwnerOf(resource.data.restaurantId));
       
-      // Agents can query for available orders.
-      allow list: if isAgent() || isAdmin();
+      // List/Query is allowed for Admins, Agents, and Restaurant Owners (who must filter by their ownerId on the client).
+      allow list: if isAgent() || isAdmin() || isRestaurantOwner();
       
       // Update has complex rules based on role and status
       allow update: if 
@@ -103,5 +103,3 @@ service cloud.firestore {
     
   }
 }
-
-    
