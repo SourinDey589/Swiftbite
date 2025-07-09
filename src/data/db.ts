@@ -523,7 +523,7 @@ export const getAllUsers = async (): Promise<User[]> => {
     return transformDocuments<User>(usersSnapshot.docs);
   } catch (error) {
     console.error("[DB] Error fetching all users:", error);
-    return [];
+    throw new Error(`Failed to fetch users: ${error}`);
   }
 };
 
@@ -789,38 +789,35 @@ export const approveApplicationAndCreateRestaurant = async (
   if (!application.id || !application.email) {
     throw new Error("Application ID and email are required for approval.");
   }
-  
-  // A robust way to check for an existing user without Admin SDK.
-  // This relies on the `users` collection being a mirror of Auth users.
+
+  // This is the most reliable way to check for a user without the Admin SDK,
+  // assuming the firestore.rules allow the admin to `list` users.
   const allUsers = await getAllUsers();
   const existingUser = allUsers.find(u => u.email === application.email);
 
   const batch = writeBatch(firestore);
   let ownerId: string;
-  let isNewUser = false;
+  let isNewUser = !existingUser;
 
   if (existingUser) {
     console.log(`[DB] Found existing user for email ${application.email}. UID: ${existingUser.uid}`);
     ownerId = existingUser.uid;
   } else {
-    // No user found in our database, so we'll try to create a new one.
-    console.log(`[DB] No existing user found for email ${application.email}. Creating new Auth user.`);
-    isNewUser = true;
-
-    // Use a temporary Firebase app instance to create the user.
+    // If user profile is not in Firestore, we must try to create a new Auth user.
+    // This part can fail if the user is a "ghost" (in Auth, but not Firestore).
     const tempAppName = `approval-app-${Date.now()}`;
     const tempApp = initializeApp(firebaseConfig, tempAppName);
     const tempAuth = getAuth(tempApp);
     
     try {
-      // For a real app, this password should be securely generated and communicated.
+      console.log("[DB] No user profile found. Attempting to create new Auth user for:", application.email);
+      // For a real app, this password should be securely generated and sent to the user.
       const tempPassword = Math.random().toString(36).slice(-8); 
       const userCredential = await createUserWithEmailAndPassword(tempAuth, application.email, tempPassword);
       ownerId = userCredential.user.uid;
     } catch (error: any) {
+      // This is the critical error case.
       if (error.code === 'auth/email-already-in-use') {
-        // This is the "ghost user" case: they exist in Auth but not our `users` collection.
-        // This is a data inconsistency that must be resolved manually.
         throw new Error("This applicant's email is already in use by an authenticated account, but their user profile could not be found. Please create the user profile manually in the 'Users' section before approving.");
       }
       // Re-throw other creation errors
@@ -832,7 +829,6 @@ export const approveApplicationAndCreateRestaurant = async (
   }
 
   // --- ATOMIC BATCH WRITE ---
-  // Define document references
   const restaurantDocRef = doc(collection(firestore, 'restaurants'));
   const userDocRef = doc(firestore, 'users', ownerId);
   const appDocRef = doc(firestore, 'restaurant_applications', application.id);
@@ -883,6 +879,6 @@ export const approveApplicationAndCreateRestaurant = async (
     return newRestaurant;
   } catch (error) {
     console.error("[DB] Final batch commit failed in approveApplicationAndCreateRestaurant:", error);
-    throw new Error('An unexpected error occurred during the final step of the approval process. The database may be in an inconsistent state.');
+    throw new Error('An unexpected error occurred during the final step of the approval process.');
   }
 };

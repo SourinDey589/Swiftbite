@@ -33,8 +33,10 @@ service cloud.firestore {
     match /users/{userId} {
       // Admins can read/update any user. Users can only read/update their own data.
       allow read, update: if isAdmin() || isUser(userId);
-      // An admin can create any user. A new user can create their own profile if their role is 'customer'.
-      allow create: if isAdmin() || (isUser(userId) && request.resource.data.role == 'customer');
+      // Admins can list all users, e.g., for management panels.
+      allow list: if isAdmin();
+      // An authenticated user can create their OWN user document, but only as a 'customer'.
+      allow create: if isAuth() && isUser(userId) && request.resource.data.role == 'customer';
       // Deleting users is a destructive action, disabled for safety.
       allow delete: if false;
     }

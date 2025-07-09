@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { getRestaurants, updateRestaurantStatus, getPendingRestaurantApplications, updateRestaurantApplicationStatus, getAllUsers } from "@/data/db";
+import { getRestaurants, updateRestaurantStatus, getPendingRestaurantApplications, updateRestaurantApplicationStatus, getAllUsers, approveApplicationAndCreateRestaurant, getApplicationById } from "@/data/db";
 import type { Restaurant, VerificationStatus, RestaurantApplication, User } from "@/types";
 import { Loader2, ShieldAlert, Store, PlusCircle, Search, CheckCircle, XCircle, Clock, Mail, Phone, Home, Utensils, Edit } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,11 +50,13 @@ export default function RestaurantManagementPage() {
 
   const [applications, setApplications] = useState<RestaurantApplication[]>([]);
   const [loadingApplications, setLoadingApplications] = useState(true);
+  
+  const [processingAppId, setProcessingAppId] = useState<string | null>(null);
 
-  const [actionDialog, setActionDialog] = useState<{ open: boolean; restaurant: Restaurant | null; type: ActionType | null }>({ open: false, restaurant: null, type: null });
   const [rejectAppDialog, setRejectAppDialog] = useState<{ open: boolean; application: RestaurantApplication | null; }>({ open: false, application: null });
 
   const fetchAllData = useCallback(async () => {
+    if (!isAdmin) return;
     setLoadingData(true);
     setLoadingApplications(true);
     try {
@@ -69,12 +71,12 @@ export default function RestaurantManagementPage() {
       setApplications(pendingApps.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
     
     } catch (error: any) {
-      toast({ title: "Failed to load page data", description: String(error), variant: "destructive" });
+      toast({ title: "Failed to load page data", description: String(error.message), variant: "destructive" });
     } finally {
       setLoadingData(false);
       setLoadingApplications(false);
     }
-  }, [toast]);
+  }, [toast, isAdmin]);
   
   useEffect(() => {
     if (!authLoading) {
@@ -98,31 +100,48 @@ export default function RestaurantManagementPage() {
       return acc;
     }, {} as Record<string, string>);
   }, [users]);
-
-  const handleActionConfirm = async () => {
-    if (!actionDialog.restaurant || !actionDialog.type) return;
-
-    const { restaurant, type } = actionDialog;
-    const newStatus: VerificationStatus = type === 'approve' ? 'approved' : 'rejected';
-    
+  
+  const handleApproveApplication = async (application: RestaurantApplication) => {
+    if (!application.id) return;
+    setProcessingAppId(application.id);
     try {
-      await updateRestaurantStatus(restaurant.id, newStatus);
+      const restaurantDataForDb: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'> = {
+        name: application.restaurantName,
+        cuisine: application.cuisineType,
+        address: application.address,
+        contactEmail: application.email,
+        contactPhone: application.phone,
+        fssaiLicense: application.fssaiLicenseNumber,
+        logoUrl: application.logoUrl || `https://placehold.co/100x100.png`,
+        bannerUrl: application.bannerUrl || `https://placehold.co/400x200.png`,
+        verificationStatus: 'approved',
+        isActive: true,
+        deliveryTime: '25-35 min',
+        openingHours: '09:00',
+        closingHours: '22:00',
+        rating: 0,
+        menu: [],
+        tables: [],
+      };
+      
+      const newRestaurant = await approveApplicationAndCreateRestaurant(application, restaurantDataForDb);
+      
       toast({
-        title: `Restaurant ${type === 'approve' ? 'Approved' : 'Rejected'}`,
-        description: `${restaurant.name} has been successfully updated.`,
+        title: "Restaurant Approved!",
+        description: `${newRestaurant.name} is now live.`,
         variant: "default",
       });
-      fetchAllData(); // Refetch to update the list
+      
+      fetchAllData(); // Refresh all data
+
     } catch (error: any) {
-      toast({
-        title: `Failed to ${type} Restaurant`,
-        description: error.message || "An unexpected error occurred.",
-        variant: "destructive",
-      });
+      console.error("Quick approval failed:", error);
+      toast({ title: "Failed to Approve Application", description: error.message, variant: "destructive", duration: 10000 });
     } finally {
-      setActionDialog({ open: false, restaurant: null, type: null });
+      setProcessingAppId(null);
     }
   };
+
 
   const createReviewUrl = (application: RestaurantApplication): string => {
     const params = new URLSearchParams({
@@ -134,6 +153,7 @@ export default function RestaurantManagementPage() {
   const handleRejectApplication = async () => {
     if (!rejectAppDialog.application) return;
     const { application } = rejectAppDialog;
+    setProcessingAppId(application.id!);
     try {
         await updateRestaurantApplicationStatus(application.id!, 'rejected');
         toast({
@@ -145,11 +165,12 @@ export default function RestaurantManagementPage() {
     } catch (error: any) {
         toast({ title: "Failed to Reject Application", description: error.message, variant: "destructive" });
     } finally {
+        setProcessingAppId(null);
         setRejectAppDialog({ open: false, application: null });
     }
   };
   
-  const renderRestaurantTable = (data: Restaurant[], status: VerificationStatus) => {
+  const renderRestaurantTable = (data: Restaurant[]) => {
     if (loadingData) return <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
     if (data.length === 0) return <p className="text-center text-muted-foreground py-10">No restaurants found in this category.</p>;
 
@@ -173,13 +194,7 @@ export default function RestaurantManagementPage() {
                 <TableCell>{userMap[restaurant.ownerId] || <span className="text-xs text-muted-foreground">ID: {restaurant.ownerId.slice(0, 8)}...</span>}</TableCell>
                 <TableCell><Badge variant={restaurant.verificationStatus === 'approved' ? 'default' : restaurant.verificationStatus === 'pending' ? 'secondary' : 'destructive'} className="capitalize">{restaurant.verificationStatus}</Badge></TableCell>
                 <TableCell className="text-right space-x-2">
-                  {restaurant.verificationStatus === 'pending' && (
-                    <>
-                      <Button variant="outline" size="sm" className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700" onClick={() => setActionDialog({ open: true, restaurant, type: 'approve' })}><CheckCircle className="h-4 w-4 mr-1"/> Approve</Button>
-                      <Button variant="destructive" size="sm" onClick={() => setActionDialog({ open: true, restaurant, type: 'reject' })}><XCircle className="h-4 w-4 mr-1"/> Reject</Button>
-                    </>
-                  )}
-                  <Button variant="outline" size="sm" asChild><Link href={`/admin/restaurants/${restaurant.id}/edit`}>Edit</Link></Button>
+                  <Button variant="outline" size="sm" asChild><Link href={`/admin/restaurants/${restaurant.id}/edit`}><Edit className="mr-1 h-4 w-4"/>Edit</Link></Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -219,15 +234,26 @@ export default function RestaurantManagementPage() {
                                   variant="outline" 
                                   size="sm" 
                                   asChild
+                                  disabled={processingAppId === app.id}
                                 >
                                   <Link href={createReviewUrl(app)}>
-                                    <Edit className="h-4 w-4 mr-1"/> Review & Approve
+                                    <Edit className="h-4 w-4 mr-1"/> Review
                                   </Link>
+                                </Button>
+                                <Button
+                                  variant="default"
+                                  size="sm"
+                                  onClick={() => handleApproveApplication(app)}
+                                  disabled={processingAppId === app.id}
+                                >
+                                  {processingAppId === app.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <CheckCircle className="h-4 w-4 mr-1"/>}
+                                  Approve
                                 </Button>
                                 <Button 
                                   variant="destructive" 
                                   size="sm" 
                                   onClick={() => setRejectAppDialog({open: true, application: app})}
+                                  disabled={processingAppId === app.id}
                                 >
                                   <XCircle className="h-4 w-4 mr-1"/> Reject
                                 </Button>
@@ -246,7 +272,6 @@ export default function RestaurantManagementPage() {
     (r.ownerId && (userMap[r.ownerId] || '').toLowerCase().includes(searchTerm.toLowerCase()))
   );
   
-  const pendingRestaurants = filteredRestaurants.filter(r => r.verificationStatus === 'pending');
   const approvedRestaurants = filteredRestaurants.filter(r => r.verificationStatus === 'approved');
   const rejectedRestaurants = filteredRestaurants.filter(r => r.verificationStatus === 'rejected');
   
@@ -275,7 +300,7 @@ export default function RestaurantManagementPage() {
         </div>
         <Button asChild>
           <Link href="/admin/restaurants/new">
-            <PlusCircle className="mr-2 h-4 w-4" /> Add New Restaurant
+            <PlusCircle className="mr-2 h-4 w-4" /> Add New Restaurant Manually
           </Link>
         </Button>
       </header>
@@ -312,23 +337,6 @@ export default function RestaurantManagementPage() {
           </Tabs>
         </CardContent>
       </Card>
-
-      <AlertDialog open={actionDialog.open} onOpenChange={(open) => !open && setActionDialog({ open: false, restaurant: null, type: null })}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirm Action</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to {actionDialog.type} the restaurant "{actionDialog.restaurant?.name}"?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleActionConfirm} className={actionDialog.type === 'reject' ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : ''}>
-              Yes, {actionDialog.type}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <AlertDialog open={rejectAppDialog.open} onOpenChange={(open) => !open && setRejectAppDialog({ open: false, application: null })}>
         <AlertDialogContent>

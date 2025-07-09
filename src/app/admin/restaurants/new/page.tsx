@@ -4,15 +4,14 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter, useSearchParams } from "next/navigation";
-import { addRestaurant, getUsersByRole, getApplicationById, updateRestaurantApplicationStatus, approveApplicationAndCreateRestaurant, getAllUsers } from "@/data/db";
+import { addRestaurant, getUsersByRole, getApplicationById, updateRestaurantApplicationStatus, approveApplicationAndCreateRestaurant } from "@/data/db";
 import type { Restaurant, User, RestaurantApplication } from "@/types";
 import { RestaurantForm, RestaurantFormValues } from "@/components/admin/restaurant-form";
-import { Loader2, ShieldAlert, ArrowLeft, Store, XCircle, Save, UserCheck, UserPlus } from "lucide-react";
+import { Loader2, ShieldAlert, ArrowLeft, Store, XCircle, Save, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Label } from "@/components/ui/label";
 
 export default function NewRestaurantPage() {
   const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth();
@@ -129,7 +128,7 @@ export default function NewRestaurantPage() {
         
         toast({
           title: "Restaurant Approved & Created!",
-          description: `${newRestaurant.name} is now live and linked to owner ${application.email}.`,
+          description: `${newRestaurant.name} is now live.`,
           variant: "default",
         });
         router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
@@ -168,7 +167,7 @@ export default function NewRestaurantPage() {
       }
     } catch (error: any) {
         console.error("Approval or Add failed:", error);
-        toast({ title: "Operation Failed", description: error.message, variant: "destructive" });
+        toast({ title: "Operation Failed", description: error.message, variant: "destructive", duration: 10000 });
     } finally {
         setIsSubmitting(false);
     }
