@@ -189,6 +189,8 @@ export interface RestaurantApplication {
   address: string;
   city: string;
   cuisineType: string;
+  logoUrl?: string;
+  bannerUrl?: string;
   hasFssai: boolean;
   status: 'pending' | 'approved' | 'rejected';
   createdAt: Date;

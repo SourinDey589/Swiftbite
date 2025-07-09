@@ -19,12 +19,14 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { createRestaurantApplication } from "@/data/db";
-import { Loader2, Send, ArrowLeft, ArrowRight, User, Mail, Phone, Store, Utensils, MapPin } from "lucide-react";
+import { Loader2, Send, ArrowLeft, ArrowRight, User, Mail, Phone, Store, Utensils, MapPin, Palette } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Progress } from "../ui/progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLoadScript, Autocomplete } from "@react-google-maps/api";
+import { AlertTriangle } from "lucide-react";
+
 
 const libraries: "places"[] = ["places"];
 
@@ -36,6 +38,8 @@ const onboardingSchema = z.object({
   address: z.string().min(10, "Please select a valid, full address.").describe("Autocompleted address"),
   city: z.string().min(2, "City is required."),
   cuisineType: z.string().min(3, "Cuisine type is required."),
+  logoUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
+  bannerUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
   hasFssai: z.boolean().default(false).refine(val => val === true, {
     message: "You must have a valid FSSAI license to register."
   }),
@@ -44,9 +48,10 @@ const onboardingSchema = z.object({
 type OnboardingFormValues = z.infer<typeof onboardingSchema>;
 
 const steps = [
-  { id: 'Step 1', name: 'Contact Information', fields: ['ownerName', 'email', 'phone'] },
-  { id: 'Step 2', name: 'Restaurant Details', fields: ['restaurantName', 'address', 'city', 'cuisineType'] },
-  { id: 'Step 3', name: 'Legal Confirmation', fields: ['hasFssai'] }
+  { id: 'Step 1', name: 'Contact Information', fields: ['ownerName', 'email', 'phone'], icon: User },
+  { id: 'Step 2', name: 'Restaurant Details', fields: ['restaurantName', 'address', 'city', 'cuisineType'], icon: Store },
+  { id: 'Step 3', name: 'Branding (Optional)', fields: ['logoUrl', 'bannerUrl'], icon: Palette },
+  { id: 'Step 4', name: 'Legal Confirmation', fields: ['hasFssai'], icon: Checkbox }
 ];
 
 export function OnboardingForm() {
@@ -74,6 +79,8 @@ export function OnboardingForm() {
       address: "",
       city: "",
       cuisineType: "",
+      logoUrl: "",
+      bannerUrl: "",
       hasFssai: false,
     },
   });
@@ -209,7 +216,7 @@ export function OnboardingForm() {
                                                 </div>
                                                 </Autocomplete>
                                             ) : (
-                                                <div className="relative">
+                                                 <div className="relative">
                                                     <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                                     <Input
                                                         className="pl-10"
@@ -220,9 +227,13 @@ export function OnboardingForm() {
                                             )}
                                         </FormControl>
                                         {!isApiKeyValid ? (
-                                            <FormDescription className="text-destructive">
-                                                Google Maps API key is missing. Address autocomplete is disabled. Please add a valid NEXT_PUBLIC_GOOGLE_MAPS_API_KEY to your .env file.
-                                            </FormDescription>
+                                            <Alert variant="destructive" className="mt-2 text-xs">
+                                                <AlertTriangle className="h-4 w-4" />
+                                                <AlertTitle>Autocomplete Disabled</AlertTitle>
+                                                <AlertDescription>
+                                                   Please add a valid `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` to your .env file to enable address suggestions.
+                                                </AlertDescription>
+                                            </Alert>
                                         ) : loadError ? (
                                             <FormDescription className="text-destructive">
                                                 Could not load Google Maps. Please check your connection and API key settings.
@@ -239,7 +250,13 @@ export function OnboardingForm() {
                                 <FormField control={form.control} name="cuisineType" render={({ field }) => (<FormItem><FormLabel>Primary Cuisine</FormLabel><FormControl><div className="relative"><Utensils className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="Italian, Mexican" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                             </div>
                         )}
-                        {currentStep === 2 && (
+                         {currentStep === 2 && (
+                            <div className="space-y-6">
+                                <FormField control={form.control} name="logoUrl" render={({ field }) => (<FormItem><FormLabel>Logo URL</FormLabel><FormControl><Input placeholder="https://example.com/logo.png" {...field} /></FormControl><FormDescription>A direct link to your restaurant's logo image.</FormDescription><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="bannerUrl" render={({ field }) => (<FormItem><FormLabel>Banner URL</FormLabel><FormControl><Input placeholder="https://example.com/banner.jpg" {...field} /></FormControl><FormDescription>A link to a wide image for your restaurant page.</FormDescription><FormMessage /></FormItem>)}/>
+                            </div>
+                        )}
+                        {currentStep === 3 && (
                              <FormField
                                 control={form.control}
                                 name="hasFssai"

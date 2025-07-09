@@ -142,6 +142,9 @@ export default function RestaurantManagementPage() {
         cuisineType: application.cuisineType,
       });
 
+      if (application.logoUrl) params.set('logoUrl', application.logoUrl);
+      if (application.bannerUrl) params.set('bannerUrl', application.bannerUrl);
+
       toast({
         title: "User Created & App Approved!",
         description: `Account for ${application.ownerName} created. Please complete the restaurant setup.`,

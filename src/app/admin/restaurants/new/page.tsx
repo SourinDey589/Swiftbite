@@ -48,6 +48,8 @@ export default function NewRestaurantPage() {
         verificationStatus: 'pending', // Start as pending, admin can change
         isActive: true,
         ownerId: ownerIdFromParams || undefined,
+        logoUrl: searchParams.get('logoUrl') || '',
+        bannerUrl: searchParams.get('bannerUrl') || '',
     };
 
     if(appData.name) {
