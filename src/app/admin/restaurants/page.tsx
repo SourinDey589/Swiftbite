@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { getRestaurants, updateRestaurantStatus, getPendingRestaurantApplications, updateRestaurantApplicationStatus, getAllUsers, approveApplicationAndCreateRestaurant } from "@/data/db";
+import { getRestaurants, updateRestaurantStatus, getPendingRestaurantApplications, updateRestaurantApplicationStatus, getAllUsers } from "@/data/db";
 import type { Restaurant, VerificationStatus, RestaurantApplication, User } from "@/types";
 import { Loader2, ShieldAlert, Store, PlusCircle, Search, CheckCircle, XCircle, Clock, Mail, Phone, Home, Utensils, Edit } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,7 +53,6 @@ export default function RestaurantManagementPage() {
 
   const [actionDialog, setActionDialog] = useState<{ open: boolean; restaurant: Restaurant | null; type: ActionType | null }>({ open: false, restaurant: null, type: null });
   const [rejectAppDialog, setRejectAppDialog] = useState<{ open: boolean; application: RestaurantApplication | null; }>({ open: false, application: null });
-  const [approveAppDialog, setApproveAppDialog] = useState<{ open: boolean; application: RestaurantApplication | null; }>({ open: false, application: null });
 
   const fetchAllData = useCallback(async () => {
     setLoadingData(true);
@@ -130,50 +129,6 @@ export default function RestaurantManagementPage() {
       applicationId: application.id!,
     });
     return `/admin/restaurants/new?${params.toString()}`;
-  };
-
-  const handleApproveApplication = async () => {
-    if (!approveAppDialog.application) return;
-    const { application } = approveAppDialog;
-
-    try {
-        const restaurantDataForDb: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'> = {
-          name: application.restaurantName,
-          cuisine: application.cuisineType,
-          deliveryTime: '25-35 min',
-          address: application.address,
-          contactPhone: application.phone,
-          contactEmail: application.email,
-          logoUrl: application.logoUrl || `https://placehold.co/100x100.png`,
-          bannerUrl: application.bannerUrl || `https://placehold.co/400x200.png`,
-          'data-ai-hint': application.cuisineType.toLowerCase(),
-          latitude: undefined,
-          longitude: undefined,
-          openingHours: '09:00',
-          closingHours: '22:00',
-          verificationStatus: 'approved',
-          isActive: true,
-          supportManagerId: "",
-          supportManagerName: "",
-          fssaiLicense: application.fssaiLicenseNumber,
-          rating: 0,
-          menu: [],
-          tables: [],
-        };
-
-        const newRestaurant = await approveApplicationAndCreateRestaurant(application, restaurantDataForDb);
-        
-        toast({
-          title: "Restaurant Approved!",
-          description: `${newRestaurant.name} is now live and can be edited further.`,
-          variant: "default",
-        });
-        fetchAllData();
-    } catch (error: any) {
-        toast({ title: "Failed to Approve Application", description: error.message, variant: "destructive" });
-    } finally {
-        setApproveAppDialog({ open: false, application: null });
-    }
   };
 
   const handleRejectApplication = async () => {
@@ -263,18 +218,10 @@ export default function RestaurantManagementPage() {
                                 <Button 
                                   variant="outline" 
                                   size="sm" 
-                                  className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700"
-                                  onClick={() => setApproveAppDialog({ open: true, application: app })}
-                                >
-                                  <CheckCircle className="h-4 w-4 mr-1"/> Approve
-                                </Button>
-                                <Button 
-                                  variant="outline" 
-                                  size="sm" 
                                   asChild
                                 >
                                   <Link href={createReviewUrl(app)}>
-                                    <Edit className="h-4 w-4 mr-1"/> Review
+                                    <Edit className="h-4 w-4 mr-1"/> Review & Approve
                                   </Link>
                                 </Button>
                                 <Button 
@@ -381,21 +328,6 @@ export default function RestaurantManagementPage() {
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={approveAppDialog.open} onOpenChange={(open) => !open && setApproveAppDialog({ open: false, application: null })}>
-          <AlertDialogContent>
-              <AlertDialogHeader>
-                  <AlertDialogTitle>Approve this Application?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                      This will create a new user and restaurant for "{approveAppDialog.application?.restaurantName}". The restaurant can be edited later. This action cannot be undone.
-                  </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleApproveApplication} className="bg-green-600 text-white hover:bg-green-700">Yes, Approve</AlertDialogAction>
-              </AlertDialogFooter>
-          </AlertDialogContent>
       </AlertDialog>
 
       <AlertDialog open={rejectAppDialog.open} onOpenChange={(open) => !open && setRejectAppDialog({ open: false, application: null })}>

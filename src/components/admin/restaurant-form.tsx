@@ -32,8 +32,8 @@ const restaurantFormSchema = z.object({
   contactPhone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number format."),
   contactEmail: z.string().email("Invalid email address."),
   
-  logoUrl: z.string().url({ message: "Please enter a valid URL." }),
-  bannerUrl: z.string().url({ message: "Please enter a valid URL." }),
+  logoUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal("")),
+  bannerUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal("")),
   'data-ai-hint': z.string().max(50, "AI hint is too long.").optional(),
 
   latitude: z.coerce.number().min(-90).max(90).optional().or(z.literal("")),
@@ -74,7 +74,6 @@ export function RestaurantForm({
   id,
   hideSubmitButton = false,
 }: RestaurantFormProps) {
-  const [selectedOwner, setSelectedOwner] = useState<User | null>(null);
 
   const form = useForm<RestaurantFormValues>({
     resolver: zodResolver(restaurantFormSchema),
@@ -100,12 +99,6 @@ export function RestaurantForm({
     },
   });
 
-  const ownerId = form.watch('ownerId');
-  useEffect(() => {
-    const owner = owners.find(o => o.uid === ownerId);
-    setSelectedOwner(owner || null);
-  }, [ownerId, owners]);
-
   const handleSubmit = (values: RestaurantFormValues) => {
     if (!isApprovalFlow && !values.ownerId) {
         form.setError("ownerId", { type: "manual", message: "An owner must be assigned for a manual entry." });
@@ -113,7 +106,6 @@ export function RestaurantForm({
     }
     onSubmit(values);
   };
-
 
   return (
     <Form {...form}>
@@ -211,7 +203,7 @@ export function RestaurantForm({
         {!hideSubmitButton && (
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            {defaultValues?.id ? "Save Changes" : "Submit for Review"}
+            {defaultValues?.id ? "Save Changes" : "Create Restaurant"}
           </Button>
         )}
       </form>

@@ -4,14 +4,16 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter, useSearchParams } from "next/navigation";
-import { addRestaurant, getUsersByRole, getApplicationById, updateRestaurantApplicationStatus, approveApplicationAndCreateRestaurant } from "@/data/db";
+import { addRestaurant, getUsersByRole, getApplicationById, updateRestaurantApplicationStatus, approveApplicationAndCreateRestaurant, getAllUsers } from "@/data/db";
 import type { Restaurant, User, RestaurantApplication } from "@/types";
 import { RestaurantForm, RestaurantFormValues } from "@/components/admin/restaurant-form";
-import { Loader2, ShieldAlert, ArrowLeft, Store, XCircle, Save } from "lucide-react";
+import { Loader2, ShieldAlert, ArrowLeft, Store, XCircle, Save, UserPlus, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 
 export default function NewRestaurantPage() {
   const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth();
@@ -21,29 +23,28 @@ export default function NewRestaurantPage() {
   
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
-  const [owners, setOwners] = useState<User[]>([]);
+  const [allUsers, setAllUsers] = useState<User[]>([]);
   const [supportManagers, setSupportManagers] = useState<User[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
   
   const applicationId = searchParams.get('applicationId');
   const [application, setApplication] = useState<RestaurantApplication | null>(null);
   const [defaultValues, setDefaultValues] = useState<Partial<RestaurantFormValues> | undefined>(undefined);
+  const [selectedOwnerId, setSelectedOwnerId] = useState<string>('');
 
   const isApprovalFlow = !!applicationId;
   const approvalFormId = "approval-form";
 
   useEffect(() => {
     if (isAdmin) {
-      const fetchUsersForDropdowns = async () => {
+      const fetchPageData = async () => {
         setLoadingUsers(true);
         try {
-          // Fetch users with the 'restaurant' role for the owner dropdown.
-          // In a real app, you might fetch all users and let the admin promote one.
-          const [ownerUsers, adminUsers] = await Promise.all([
-            getUsersByRole('restaurant'),
+          const [fetchedUsers, adminUsers] = await Promise.all([
+            getAllUsers(),
             getUsersByRole('admin')
           ]);
-          setOwners(ownerUsers);
+          setAllUsers(fetchedUsers);
           setSupportManagers(adminUsers);
           
           if (applicationId) {
@@ -67,6 +68,13 @@ export default function NewRestaurantPage() {
                 closingHours: '22:00',
               };
               setDefaultValues(appData);
+
+              // Attempt to pre-select user if their email matches
+              const matchingUser = fetchedUsers.find(u => u.email === fetchedApp.email);
+              if (matchingUser) {
+                setSelectedOwnerId(matchingUser.uid);
+              }
+
             } else {
               toast({ title: "Application not found", variant: "destructive" });
               router.push('/admin/restaurants');
@@ -78,7 +86,7 @@ export default function NewRestaurantPage() {
             setLoadingUsers(false);
         }
       };
-      fetchUsersForDropdowns();
+      fetchPageData();
     }
   }, [isAdmin, applicationId, router, toast]);
 
@@ -98,6 +106,12 @@ export default function NewRestaurantPage() {
     try {
       if (isApprovalFlow && application) {
         // --- APPROVAL FLOW ---
+        if (!selectedOwnerId) {
+          toast({ title: "Owner Required", description: "Please assign an owner to the restaurant before approving.", variant: "destructive" });
+          setIsSubmitting(false);
+          return;
+        }
+
         const restaurantDataForDb: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'> = {
           name: formValues.name,
           cuisine: formValues.cuisine,
@@ -124,21 +138,21 @@ export default function NewRestaurantPage() {
         
         const newRestaurant = await approveApplicationAndCreateRestaurant(
           application,
-          restaurantDataForDb
+          restaurantDataForDb,
+          selectedOwnerId
         );
         
         toast({
           title: "Restaurant Approved & Created!",
-          description: `${newRestaurant.name} is now live and assigned to the new owner.`,
+          description: `${newRestaurant.name} is now live and assigned to the selected owner.`,
           variant: "default",
         });
         router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
 
       } else {
         // --- MANUAL ADD FLOW ---
-        const owner = owners.find(o => o.uid === formValues.ownerId);
-        if (!owner) {
-          toast({ title: "Owner not found", description: "The selected owner ID is invalid.", variant: "destructive" });
+        if (!formValues.ownerId) {
+          toast({ title: "Owner Required", description: "Please select an owner for the new restaurant.", variant: "destructive" });
           setIsSubmitting(false);
           return;
         }
@@ -149,7 +163,7 @@ export default function NewRestaurantPage() {
           ...formValues,
           latitude: formValues.latitude ? Number(formValues.latitude) : undefined,
           longitude: formValues.longitude ? Number(formValues.longitude) : undefined,
-          ownerId: formValues.ownerId!, // We've checked this exists
+          ownerId: formValues.ownerId!,
           rating: 0,
           menu: [],
           tables: [],
@@ -162,7 +176,7 @@ export default function NewRestaurantPage() {
         
         toast({
           title: "Restaurant Added!",
-          description: `${formValues.name} has been added and is pending review. You can now configure its menu.`,
+          description: `${formValues.name} has been added. You can now configure its menu.`,
           variant: "default",
         });
         router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
@@ -225,26 +239,44 @@ export default function NewRestaurantPage() {
           <CardDescription>
             {isApprovalFlow 
               ? `Review the details for "${application?.restaurantName || 'the application'}" and approve to create the restaurant.`
-              : 'Fill in the details for the new restaurant. It will be set to "Pending" for review.'
+              : 'Fill in the details for the new restaurant.'
             }
           </CardDescription>
+        </CardHeader>
+        <CardContent>
            {isApprovalFlow && application && (
-              <Card className="mt-4 bg-muted/50 p-4 border-l-4 border-primary">
-                <CardTitle className="text-base font-semibold mb-2">Applicant Details</CardTitle>
-                <div className="text-sm text-muted-foreground space-y-1">
-                  <p><strong>Name:</strong> {application.ownerName}</p>
-                  <p><strong>Email:</strong> {application.email}</p>
-                  <p><strong>Phone:</strong> {application.phone}</p>
+              <Card className="mb-6 bg-muted/50 p-4 border-l-4 border-primary">
+                <div className="grid md:grid-cols-2 gap-x-6 gap-y-4">
+                  <div>
+                    <CardTitle className="text-base font-semibold mb-2">Applicant Details (Read-only)</CardTitle>
+                    <div className="text-sm text-muted-foreground space-y-1">
+                      <p><strong>Name:</strong> {application.ownerName}</p>
+                      <p><strong>Email:</strong> {application.email}</p>
+                      <p><strong>Phone:</strong> {application.phone}</p>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                     <Label htmlFor="owner-select" className="font-semibold text-base">Assign Restaurant Owner</Label>
+                      <Select value={selectedOwnerId} onValueChange={setSelectedOwnerId}>
+                        <SelectTrigger id="owner-select">
+                          <SelectValue placeholder="Select an owner from existing users..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {allUsers.map(u => (
+                            <SelectItem key={u.uid} value={u.uid}>{u.fullName || u.email} ({u.role})</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">If the applicant is not in the list, create a new user first.</p>
+                  </div>
                 </div>
               </Card>
            )}
-        </CardHeader>
-        <CardContent>
           <RestaurantForm 
             id={approvalFormId}
             onSubmit={handleSubmit} 
             isSubmitting={isSubmitting} 
-            owners={owners}
+            owners={allUsers}
             supportManagers={supportManagers}
             defaultValues={defaultValues}
             isApprovalFlow={isApprovalFlow}
@@ -253,41 +285,44 @@ export default function NewRestaurantPage() {
         </CardContent>
 
         {isApprovalFlow && (
-          <CardFooter className="flex justify-end gap-2 border-t pt-6">
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="destructive" disabled={isRejecting || isSubmitting}>
-                  {isRejecting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
-                  Reject Application
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This action will permanently reject the application for "{application?.restaurantName}". This cannot be undone.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleRejectApplication} className="bg-destructive hover:bg-destructive/90">
-                    Yes, Reject
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-            <Button
-              form={approvalFormId}
-              type="submit"
-              disabled={isSubmitting || isRejecting}
-            >
-              {isSubmitting ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="mr-2 h-4 w-4" />
-              )}
-              Approve &amp; Create Restaurant
-            </Button>
+          <CardFooter className="flex justify-between items-center border-t pt-6">
+             <Button variant="outline" onClick={() => router.push('/admin/users/new')}><UserPlus className="mr-2 h-4 w-4" /> Create New User</Button>
+            <div className="flex gap-2">
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="destructive" disabled={isRejecting || isSubmitting}>
+                    {isRejecting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
+                    Reject Application
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This action will permanently reject the application for "{application?.restaurantName}". This cannot be undone.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleRejectApplication} className="bg-destructive hover:bg-destructive/90">
+                      Yes, Reject
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+              <Button
+                form={approvalFormId}
+                type="submit"
+                disabled={isSubmitting || isRejecting || !selectedOwnerId}
+              >
+                {isSubmitting ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <UserCheck className="mr-2 h-4 w-4" />
+                )}
+                Approve &amp; Assign
+              </Button>
+            </div>
           </CardFooter>
         )}
       </Card>
