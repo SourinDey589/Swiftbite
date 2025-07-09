@@ -56,11 +56,11 @@ export function OnboardingForm() {
   const [isSuccess, setIsSuccess] = useState(false);
 
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const isApiKeyValid = !!(apiKey && !apiKey.includes("YOUR_KEY_HERE") && apiKey !== "GOOGLE_API_KEY");
+
   const { isLoaded, loadError } = useLoadScript({
-      googleMapsApiKey: apiKey || "",
+      googleMapsApiKey: isApiKeyValid ? apiKey : "",
       libraries,
-      // The Autocomplete component only works if this is NOT enabled
-      // preventGoogleFontsLoading: true, 
   });
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
 
@@ -193,29 +193,43 @@ export function OnboardingForm() {
                                     <FormItem>
                                         <FormLabel>Restaurant Address</FormLabel>
                                         <FormControl>
-                                        {isLoaded ? (
-                                            <Autocomplete
-                                            onLoad={onAutocompleteLoad}
-                                            onPlaceChanged={onPlaceChanged}
-                                            fields={["address_components", "formatted_address", "geometry"]}
-                                            >
-                                            <div className="relative">
-                                                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                                <Input
-                                                    className="pl-10"
-                                                    placeholder="Start typing your restaurant's address..."
-                                                    {...field}
-                                                />
-                                            </div>
-                                            </Autocomplete>
-                                        ) : (
-                                            <div className="relative">
-                                                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                                <Input className="pl-10" placeholder="Loading address search..." disabled />
-                                            </div>
-                                        )}
+                                            {isApiKeyValid && isLoaded ? (
+                                                <Autocomplete
+                                                onLoad={onAutocompleteLoad}
+                                                onPlaceChanged={onPlaceChanged}
+                                                fields={["address_components", "formatted_address", "geometry"]}
+                                                >
+                                                <div className="relative">
+                                                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                                    <Input
+                                                        className="pl-10"
+                                                        placeholder="Start typing your restaurant's address..."
+                                                        {...field}
+                                                    />
+                                                </div>
+                                                </Autocomplete>
+                                            ) : (
+                                                <div className="relative">
+                                                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                                    <Input
+                                                        className="pl-10"
+                                                        placeholder="Enter address manually"
+                                                        {...field}
+                                                    />
+                                                </div>
+                                            )}
                                         </FormControl>
-                                        <FormDescription>Select your address from the list for accuracy.</FormDescription>
+                                        {!isApiKeyValid ? (
+                                            <FormDescription className="text-destructive">
+                                                Google Maps API key is missing. Address autocomplete is disabled. Please add a valid NEXT_PUBLIC_GOOGLE_MAPS_API_KEY to your .env file.
+                                            </FormDescription>
+                                        ) : loadError ? (
+                                            <FormDescription className="text-destructive">
+                                                Could not load Google Maps. Please check your connection and API key settings.
+                                            </FormDescription>
+                                        ) : (
+                                            <FormDescription>Select your address from the list for accuracy.</FormDescription>
+                                        )}
                                         <FormMessage />
                                     </FormItem>
                                     )}
