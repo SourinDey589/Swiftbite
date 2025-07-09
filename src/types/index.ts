@@ -186,6 +186,7 @@ export interface RestaurantApplication {
   restaurantName: string;
   email: string;
   phone: string;
+  address: string;
   city: string;
   cuisineType: string;
   hasFssai: boolean;

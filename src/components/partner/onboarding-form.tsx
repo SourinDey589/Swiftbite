@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
@@ -19,17 +19,21 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { createRestaurantApplication } from "@/data/db";
-import { Loader2, Send, ArrowLeft, ArrowRight, User, Mail, Phone, Store, Utensils } from "lucide-react";
+import { Loader2, Send, ArrowLeft, ArrowRight, User, Mail, Phone, Store, Utensils, MapPin } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Progress } from "../ui/progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { AnimatePresence, motion } from "framer-motion";
+import { useLoadScript, Autocomplete } from "@react-google-maps/api";
+
+const libraries: "places"[] = ["places"];
 
 const onboardingSchema = z.object({
   ownerName: z.string().min(2, "Owner name is required."),
   email: z.string().email("Please enter a valid email address."),
   phone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number."),
   restaurantName: z.string().min(2, "Restaurant name is required."),
+  address: z.string().min(10, "Please select a valid, full address.").describe("Autocompleted address"),
   city: z.string().min(2, "City is required."),
   cuisineType: z.string().min(3, "Cuisine type is required."),
   hasFssai: z.boolean().default(false).refine(val => val === true, {
@@ -41,7 +45,7 @@ type OnboardingFormValues = z.infer<typeof onboardingSchema>;
 
 const steps = [
   { id: 'Step 1', name: 'Contact Information', fields: ['ownerName', 'email', 'phone'] },
-  { id: 'Step 2', name: 'Restaurant Details', fields: ['restaurantName', 'city', 'cuisineType'] },
+  { id: 'Step 2', name: 'Restaurant Details', fields: ['restaurantName', 'address', 'city', 'cuisineType'] },
   { id: 'Step 3', name: 'Legal Confirmation', fields: ['hasFssai'] }
 ];
 
@@ -51,6 +55,15 @@ export function OnboardingForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const { isLoaded, loadError } = useLoadScript({
+      googleMapsApiKey: apiKey || "",
+      libraries,
+      // The Autocomplete component only works if this is NOT enabled
+      // preventGoogleFontsLoading: true, 
+  });
+  const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
+
   const form = useForm<OnboardingFormValues>({
     resolver: zodResolver(onboardingSchema),
     defaultValues: {
@@ -58,11 +71,33 @@ export function OnboardingForm() {
       restaurantName: "",
       email: "",
       phone: "",
+      address: "",
       city: "",
       cuisineType: "",
       hasFssai: false,
     },
   });
+
+  const onAutocompleteLoad = (autocomplete: google.maps.places.Autocomplete) => {
+    autocompleteRef.current = autocomplete;
+  };
+
+  const onPlaceChanged = () => {
+    if (autocompleteRef.current) {
+        const place = autocompleteRef.current.getPlace();
+        if (place && place.formatted_address && place.address_components) {
+            form.setValue("address", place.formatted_address);
+
+            const cityComponent = place.address_components.find(c => 
+                c.types.includes("locality") || c.types.includes("administrative_area_level_2")
+            );
+            if (cityComponent) {
+                form.setValue("city", cityComponent.long_name);
+            }
+            form.trigger(["address", "city"]);
+        }
+    }
+  };
 
   const processForm = async (values: OnboardingFormValues) => {
     setIsSubmitting(true);
@@ -150,7 +185,43 @@ export function OnboardingForm() {
                         {currentStep === 1 && (
                             <div className="space-y-6">
                                 <FormField control={form.control} name="restaurantName" render={({ field }) => (<FormItem><FormLabel>Restaurant Name</FormLabel><FormControl><div className="relative"><Store className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="The Golden Spoon" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
-                                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="New York" {...field} /></FormControl><FormMessage /></FormItem>)}/>
+                                
+                                <FormField
+                                    control={form.control}
+                                    name="address"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Restaurant Address</FormLabel>
+                                        <FormControl>
+                                        {isLoaded ? (
+                                            <Autocomplete
+                                            onLoad={onAutocompleteLoad}
+                                            onPlaceChanged={onPlaceChanged}
+                                            fields={["address_components", "formatted_address", "geometry"]}
+                                            >
+                                            <div className="relative">
+                                                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                                <Input
+                                                    className="pl-10"
+                                                    placeholder="Start typing your restaurant's address..."
+                                                    {...field}
+                                                />
+                                            </div>
+                                            </Autocomplete>
+                                        ) : (
+                                            <div className="relative">
+                                                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                                <Input className="pl-10" placeholder="Loading address search..." disabled />
+                                            </div>
+                                        )}
+                                        </FormControl>
+                                        <FormDescription>Select your address from the list for accuracy.</FormDescription>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+
+                                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="City will be auto-filled" {...field} /></FormControl><FormMessage /></FormItem>)}/>
                                 <FormField control={form.control} name="cuisineType" render={({ field }) => (<FormItem><FormLabel>Primary Cuisine</FormLabel><FormControl><div className="relative"><Utensils className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="Italian, Mexican" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                             </div>
                         )}
