@@ -1,8 +1,7 @@
 
-
 import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication } from '@/types';
 import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
-import { initializeApp, deleteApp } from 'firebase/app';
+import { initializeApp, deleteApp, type User as FirebaseUser } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
 import {
   collection,
@@ -776,7 +775,16 @@ export const updateRestaurantApplicationStatus = async (applicationId: string, s
   });
 };
 
-export const createOwnerAndApproveApplication = async (application: RestaurantApplication): Promise<string> => {
+/**
+ * Creates an auth user, a user document, and a restaurant document in a single atomic batch.
+ * @param application The original application data.
+ * @param restaurantData The final restaurant data from the form.
+ * @returns The newly created restaurant object.
+ */
+export const approveApplicationAndCreateRestaurant = async (
+  application: RestaurantApplication,
+  restaurantData: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>
+): Promise<Restaurant> => {
   if (!application.id) {
     throw new Error("Application ID is missing.");
   }
@@ -786,54 +794,71 @@ export const createOwnerAndApproveApplication = async (application: RestaurantAp
   const tempApp = initializeApp(firebaseConfig, tempAppName);
   const tempAuth = getAuth(tempApp);
 
-  let newUserUid = '';
+  let newAuthUser: FirebaseUser;
 
   try {
-    // 1. Create the user in Firebase Authentication
-    // For security, we'll generate a random password. The user will need to reset it.
-    // In a real app, you'd send a password reset email.
-    const tempPassword = Math.random().toString(36).slice(-10);
+    // Step 1: Create Auth user
+    const tempPassword = Math.random().toString(36).slice(-8); // Create random password
     const userCredential = await createUserWithEmailAndPassword(
       tempAuth,
       application.email,
       tempPassword
     );
-    const firebaseUser = userCredential.user;
-    newUserUid = firebaseUser.uid;
+    newAuthUser = userCredential.user;
 
-    // 2. Create the user document in Firestore with the new UID and 'restaurant' role
-    const newUserForDb: User = {
-      uid: firebaseUser.uid,
-      email: firebaseUser.email,
+    // Step 2: Prepare all Firestore writes in a batch
+    const batch = writeBatch(firestore);
+
+    // Doc ref for the new user
+    const userDocRef = doc(firestore, 'users', newAuthUser.uid);
+    
+    // Doc ref for the new restaurant
+    const restaurantDocRef = doc(collection(firestore, 'restaurants')); // Auto-generate ID
+
+    const newUserDocData: User = {
+      uid: newAuthUser.uid,
+      customId: generateCustomId('CUS'),
+      email: newAuthUser.email,
       fullName: application.ownerName,
       phone: application.phone,
       createdAt: new Date(),
       role: 'restaurant',
+      restaurantId: restaurantDocRef.id, // Assign restaurant ID to user
     };
+    batch.set(userDocRef, newUserDocData);
+    
+    const newRestaurantDocData: Omit<Restaurant, 'id'> = {
+        ...restaurantData,
+        ownerId: newAuthUser.uid,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+    };
+    batch.set(restaurantDocRef, newRestaurantDocData);
 
-    await createUserDocument(newUserForDb);
-
-    // 3. Update the application status to 'approved'
+    // Doc ref for the application
     const appDocRef = doc(firestore, 'restaurant_applications', application.id);
-    await updateDoc(appDocRef, {
+    batch.update(appDocRef, {
       status: 'approved',
       updatedAt: Timestamp.now(),
-      assignedUserId: newUserUid, // Link the user to the application
+      assignedUserId: newAuthUser.uid,
     });
 
-    console.log(`[DB] Successfully created owner ${newUserUid} and approved application ${application.id}`);
-    
-    return newUserUid;
+    // Step 3: Commit the batch
+    await batch.commit();
+
+    // Step 4: Return the newly created restaurant data
+    const newRestaurant = { ...newRestaurantDocData, id: restaurantDocRef.id };
+    console.log(`[DB] Successfully approved application and created restaurant ${newRestaurant.id} for owner ${newAuthUser.uid}`);
+    return newRestaurant;
 
   } catch (error: any) {
-    // Re-throw the error so the UI can catch it and display a message
-    console.error("[DB] Error in createOwnerAndApproveApplication:", error);
+    console.error("[DB] Error in approveApplicationAndCreateRestaurant:", error);
     if (error.code === 'auth/email-already-in-use') {
-        throw new Error(`This applicant's email (${application.email}) is already associated with an existing user account. Please handle this case manually.`);
+      throw new Error(`This applicant's email (${application.email}) is already associated with an existing user account.`);
     }
-    throw error;
+    // Re-throw a more generic error for other cases
+    throw new Error('An unexpected error occurred during the approval process. Please check the logs.');
   } finally {
-    // 4. Clean up the temporary app instance
     await deleteApp(tempApp);
   }
 };

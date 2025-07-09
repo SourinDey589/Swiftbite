@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter, useSearchParams } from "next/navigation";
-import { addRestaurant, getUsersByRole, createOwnerAndApproveApplication, getApplicationById, updateRestaurantApplicationStatus } from "@/data/db";
+import { addRestaurant, getUsersByRole, getApplicationById, updateRestaurantApplicationStatus, approveApplicationAndCreateRestaurant } from "@/data/db";
 import type { Restaurant, User, RestaurantApplication } from "@/types";
 import { RestaurantForm, RestaurantFormValues } from "@/components/admin/restaurant-form";
 import { Loader2, ShieldAlert, ArrowLeft, Store, XCircle } from "lucide-react";
@@ -94,14 +94,9 @@ export default function NewRestaurantPage() {
     try {
       if (isApprovalFlow && application) {
         // --- APPROVAL FLOW ---
-        // Step 1: Create the new owner user and update the application record
-        const newOwnerId = await createOwnerAndApproveApplication(application);
-        
-        // Step 2: Find the support manager's name from the list of support managers
         const supportManager = supportManagers.find(m => m.uid === formValues.supportManagerId);
 
-        // Step 3: Construct the final restaurant data object from form values
-        const restaurantDataForDb: Omit<Restaurant, 'id'> = {
+        const restaurantDataForDb: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'> = {
           name: formValues.name,
           cuisine: formValues.cuisine,
           deliveryTime: formValues.deliveryTime,
@@ -113,10 +108,9 @@ export default function NewRestaurantPage() {
           'data-ai-hint': formValues['data-ai-hint'],
           latitude: formValues.latitude ? Number(formValues.latitude) : undefined,
           longitude: formValues.longitude ? Number(formValues.longitude) : undefined,
-          ownerId: newOwnerId, // Use the newly created owner's ID
           openingHours: formValues.openingHours,
           closingHours: formValues.closingHours,
-          verificationStatus: 'approved', // Explicitly set to approved
+          verificationStatus: 'approved',
           isActive: formValues.isActive,
           supportManagerId: formValues.supportManagerId,
           supportManagerName: supportManager?.fullName || "",
@@ -124,14 +118,10 @@ export default function NewRestaurantPage() {
           rating: 0,
           menu: [],
           tables: [],
-          createdAt: new Date(),
-          updatedAt: new Date(),
         };
-
-        // Step 4: Add the new restaurant to the database
-        const newRestaurant = await addRestaurant(restaurantDataForDb);
         
-        // Step 5: Success!
+        const newRestaurant = await approveApplicationAndCreateRestaurant(application, restaurantDataForDb);
+        
         toast({
           title: "Restaurant Approved & Created!",
           description: `${formValues.name} is now live and ready for final configuration.`,
