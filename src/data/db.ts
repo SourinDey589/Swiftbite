@@ -776,94 +776,78 @@ export const updateRestaurantApplicationStatus = async (applicationId: string, s
 };
 
 /**
- * Creates an auth user, a user document, and a restaurant document in a single atomic batch.
+ * Approves an application by creating the restaurant, linking it to a selected owner,
+ * and updating the application status, all within a single atomic batch write.
+ * This version DOES NOT create a new auth user, preventing "email-in-use" errors.
+ * The admin must ensure the selected owner user already exists.
  * @param application The original application data.
  * @param restaurantData The final restaurant data from the form.
+ * @param ownerId The UID of the user selected to be the owner.
  * @returns The newly created restaurant object.
  */
 export const approveApplicationAndCreateRestaurant = async (
   application: RestaurantApplication,
-  restaurantData: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>
+  restaurantData: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>,
+  ownerId: string
 ): Promise<Restaurant> => {
   if (!application.id) {
     throw new Error("Application ID is missing.");
   }
-  
-  console.log("[DB] Starting approval for application:", application.id);
-  const tempAppName = `new-owner-app-${Date.now()}`;
-  const tempApp = initializeApp(firebaseConfig, tempAppName);
-  const tempAuth = getAuth(tempApp);
+  if (!ownerId) {
+    throw new Error("An owner must be selected to approve the application.");
+  }
 
-  let newAuthUser: FirebaseUser;
+  console.log(`[DB] Starting approval for application ${application.id}, assigning to owner ${ownerId}`);
+  const batch = writeBatch(firestore);
 
   try {
-    console.log("[DB] Step 1: Creating Auth user for", application.email);
-    const tempPassword = Math.random().toString(36).slice(-8); // In a real app, email this to the user.
-    const userCredential = await createUserWithEmailAndPassword(
-      tempAuth,
-      application.email,
-      tempPassword
-    );
-    newAuthUser = userCredential.user;
-    console.log("[DB] Auth user created successfully:", newAuthUser.uid);
-
-    console.log("[DB] Step 2: Preparing Firestore batch write.");
-    const batch = writeBatch(firestore);
-
-    const userDocRef = doc(firestore, 'users', newAuthUser.uid);
     const restaurantDocRef = doc(collection(firestore, 'restaurants'));
+    const userDocRef = doc(firestore, 'users', ownerId);
+    const appDocRef = doc(firestore, 'restaurant_applications', application.id);
 
-    // Create a clean user object for the restaurant owner role
-    const newUserDocData: User = {
-      uid: newAuthUser.uid,
-      customId: generateCustomId('USR'),
-      email: newAuthUser.email,
-      fullName: application.ownerName,
-      displayName: application.ownerName,
-      phone: application.phone,
-      createdAt: new Date(),
-      role: 'restaurant',
-      restaurantId: restaurantDocRef.id,
-    };
-    batch.set(userDocRef, newUserDocData);
-    console.log("[DB] Added new user document to batch.");
+    // Verify the owner user actually exists before proceeding
+    const ownerSnap = await getDoc(userDocRef);
+    if (!ownerSnap.exists()) {
+      throw new Error(`The selected owner (ID: ${ownerId}) does not exist in the database.`);
+    }
 
     const newRestaurantDocData: Omit<Restaurant, 'id'> = {
       ...restaurantData,
-      ownerId: newAuthUser.uid,
+      ownerId: ownerId, // Assign the selected owner
       createdAt: new Date(),
       updatedAt: new Date(),
     };
+    
+    // 1. Create the new restaurant document
     batch.set(restaurantDocRef, newRestaurantDocData);
     console.log("[DB] Added new restaurant document to batch.");
 
-    const appDocRef = doc(firestore, 'restaurant_applications', application.id);
+    // 2. Update the selected user's document with the new restaurant ID and ensure role is correct
+    batch.update(userDocRef, {
+      restaurantId: restaurantDocRef.id,
+      role: 'restaurant'
+    });
+    console.log(`[DB] Added user ${ownerId} update to batch.`);
+
+    // 3. Update the application document's status
     batch.update(appDocRef, {
       status: 'approved',
       updatedAt: Timestamp.now(),
-      assignedUserId: newAuthUser.uid,
+      assignedUserId: ownerId,
     });
     console.log("[DB] Added application update to batch.");
-
-    console.log("[DB] Step 3: Committing batch write.");
+    
+    // 4. Commit all writes atomically
     await batch.commit();
     console.log("[DB] Batch commit successful.");
 
     const newRestaurant = { ...newRestaurantDocData, id: restaurantDocRef.id };
-    console.log(`[DB] Successfully approved application. New Restaurant ID: ${newRestaurant.id}, Owner ID: ${newAuthUser.uid}`);
+    console.log(`[DB] Successfully approved application. New Restaurant ID: ${newRestaurant.id}, Owner ID: ${ownerId}`);
     
     return newRestaurant;
 
   } catch (error: any) {
-    console.error("[DB] FULL ERROR in approveApplicationAndCreateRestaurant:", error);
-    if (error.code === 'auth/email-already-in-use') {
-      throw new Error(`This applicant's email (${application.email}) is already in use. You cannot create a new user for them.`);
-    }
+    console.error("[DB] BATCH WRITE FAILED in approveApplicationAndCreateRestaurant:", error);
     throw new Error(error.message || 'An unexpected error occurred during the approval process.');
-  } finally {
-    console.log("[DB] Finalizing approval process, cleaning up temporary app.");
-    await deleteApp(tempApp);
   }
 };
-
-    

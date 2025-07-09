@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -38,7 +39,7 @@ const restaurantFormSchema = z.object({
   latitude: z.coerce.number().min(-90).max(90).optional().or(z.literal("")),
   longitude: z.coerce.number().min(-180).max(180).optional().or(z.literal("")),
 
-  ownerId: z.string().min(1, "An owner must be assigned.").optional(), // Optional for approval flow
+  ownerId: z.string().min(1, "An owner must be assigned.").optional(),
   
   openingHours: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)."),
   closingHours: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)."),
@@ -111,8 +112,7 @@ export function RestaurantForm({
   }, [ownerId, owners, predefinedOwnerId, form]);
 
   const handleSubmit = (values: RestaurantFormValues) => {
-    // If not in approval flow, ownerId is required
-    if (!isApprovalFlow && !values.ownerId) {
+    if (!values.ownerId) {
         form.setError("ownerId", { type: "manual", message: "An owner must be assigned for a manual entry." });
         return;
     }
@@ -168,27 +168,25 @@ export function RestaurantForm({
         <div className="p-4 border rounded-lg">
           <h3 className="text-lg font-medium mb-4">Ownership & Status</h3>
            <div className="grid md:grid-cols-2 gap-6">
-              {!isApprovalFlow && (
-                <FormField control={form.control} name="ownerId" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Restaurant Owner</FormLabel>
-                    <Select 
-                      onValueChange={field.onChange} 
-                      value={field.value} 
-                      disabled={!!predefinedOwnerId}
-                    >
-                      <FormControl><SelectTrigger><SelectValue placeholder="Select an owner" /></SelectTrigger></FormControl>
-                      <SelectContent>{owners.map(o => <SelectItem key={o.uid} value={o.uid}>{o.fullName} ({o.email})</SelectItem>)}</SelectContent>
-                    </Select>
-                    {predefinedOwnerId ? (
-                        <FormDescription>Owner assigned automatically from approved application.</FormDescription>
-                    ) : selectedOwner ? (
-                        <FormDescription>Selected Owner: {selectedOwner.fullName}</FormDescription>
-                    ) : null}
-                    <FormMessage />
-                  </FormItem>
-                )}/>
-              )}
+              <FormField control={form.control} name="ownerId" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Restaurant Owner</FormLabel>
+                  <Select 
+                    onValueChange={field.onChange} 
+                    value={field.value} 
+                    disabled={!!predefinedOwnerId}
+                  >
+                    <FormControl><SelectTrigger><SelectValue placeholder="Select an owner..." /></SelectTrigger></FormControl>
+                    <SelectContent>{owners.map(o => <SelectItem key={o.uid} value={o.uid}>{o.fullName || o.email} ({o.role})</SelectItem>)}</SelectContent>
+                  </Select>
+                  {isApprovalFlow ? (
+                    <FormDescription>Select an existing user to own this restaurant. If they don't exist, create them in User Management first.</FormDescription>
+                  ) : selectedOwner ? (
+                      <FormDescription>Selected Owner: {selectedOwner.fullName}</FormDescription>
+                  ) : null}
+                  <FormMessage />
+                </FormItem>
+              )}/>
               <FormField control={form.control} name="supportManagerId" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Support Manager (Optional)</FormLabel>
@@ -225,7 +223,7 @@ export function RestaurantForm({
         {!hideSubmitButton && (
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            {isApprovalFlow ? "Approve &amp; Create Restaurant" : (defaultValues?.id ? "Save Changes" : "Submit for Review")}
+            {defaultValues?.id ? "Save Changes" : "Submit for Review"}
           </Button>
         )}
       </form>

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -35,11 +36,13 @@ export default function NewRestaurantPage() {
     const fetchRequiredData = async () => {
       setLoadingPageData(true);
       try {
-        const [ownerUsers, adminUsers] = await Promise.all([
-          getUsersByRole('restaurant'),
+        // Fetch all users, not just those with the 'restaurant' role,
+        // so an admin can promote a 'customer' to a 'restaurant' owner.
+        const [allUsers, adminUsers] = await Promise.all([
+          getAllUsers(),
           getUsersByRole('admin'),
         ]);
-        setOwners(ownerUsers);
+        setOwners(allUsers); // Use all users for the owner selection dropdown
         setSupportManagers(adminUsers);
         
         if (applicationId) {
@@ -95,6 +98,16 @@ export default function NewRestaurantPage() {
     try {
       if (isApprovalFlow && application) {
         // --- APPROVAL FLOW ---
+        if (!formValues.ownerId) {
+          toast({
+            title: "Owner Required",
+            description: "Please select an owner from the dropdown to approve this application.",
+            variant: "destructive",
+          });
+          setIsSubmitting(false);
+          return;
+        }
+
         const supportManager = supportManagers.find(m => m.uid === formValues.supportManagerId);
 
         const restaurantDataForDb: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'> = {
@@ -121,11 +134,15 @@ export default function NewRestaurantPage() {
           tables: [],
         };
         
-        const newRestaurant = await approveApplicationAndCreateRestaurant(application, restaurantDataForDb);
+        const newRestaurant = await approveApplicationAndCreateRestaurant(
+          application,
+          restaurantDataForDb,
+          formValues.ownerId
+        );
         
         toast({
           title: "Restaurant Approved & Created!",
-          description: `${formValues.name} is now live and ready for final configuration.`,
+          description: `${formValues.name} is now live and assigned to the selected owner.`,
           variant: "default",
         });
         router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
@@ -145,7 +162,7 @@ export default function NewRestaurantPage() {
           ...formValues,
           latitude: formValues.latitude ? Number(formValues.latitude) : undefined,
           longitude: formValues.longitude ? Number(formValues.longitude) : undefined,
-          ownerId: formValues.ownerId, // Use ownerId from the form for manual creation
+          ownerId: formValues.ownerId,
           rating: 0,
           menu: [],
           tables: [],
@@ -164,7 +181,7 @@ export default function NewRestaurantPage() {
         router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
       }
     } catch (error: any) {
-        console.error("Approval or Add failed:", error); // Enhanced logging
+        console.error("Approval or Add failed:", error);
         toast({ title: "Operation Failed", description: error.message, variant: "destructive" });
     } finally {
         setIsSubmitting(false);
@@ -237,7 +254,7 @@ export default function NewRestaurantPage() {
         </CardHeader>
         <CardContent>
           <RestaurantForm
-            id={isApprovalFlow ? approvalFormId : undefined}
+            id={approvalFormId}
             hideSubmitButton={isApprovalFlow}
             onSubmit={handleSubmit} 
             isSubmitting={isSubmitting} 
