@@ -8,9 +8,10 @@ import * as z from "zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase-config";
-import { createUserDocument, getUserDocument } from "@/data/db";
+import { getUserDocument } from "@/data/db";
 import type { User } from "@/types";
 import { useToast } from "@/hooks/use-toast";
+import { createUserProfile } from "@/ai/flows/create-user-profile";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -120,29 +121,29 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
       setLoading(true);
       setError(null);
       try {
+        // Step 1: Create user in Firebase Authentication
         const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
         const firebaseUser = userCredential.user;
 
-        const newUserForDb: User = {
+        // Step 2: Call the secure Genkit flow to create the Firestore document
+        await createUserProfile({
           uid: firebaseUser.uid,
-          email: firebaseUser.email,
+          email: firebaseUser.email!, // email is guaranteed to exist on creation
           fullName: values.fullName,
           phone: values.phone,
-          createdAt: new Date(),
-          role: 'customer',
-        };
+        });
 
-        await createUserDocument(newUserForDb);
         toast({
           title: "Welcome aboard!",
           description: "Your account has been created successfully.",
         });
         router.push("/");
       } catch (e: any) {
+         console.error("Signup Error:", e); // Log the full error for debugging
          if (e.code === 'auth/email-already-in-use') {
             setError("This email is already in use. Please log in.");
          } else {
-            setError("An error occurred. Please try again.");
+            setError("An error occurred during signup. Please try again.");
          }
       } finally {
         setLoading(false);
