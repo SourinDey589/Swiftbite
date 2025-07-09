@@ -92,16 +92,26 @@ export default function NewRestaurantPage() {
 
   const handleSubmit = async (data: RestaurantFormValues) => {
     setIsSubmitting(true);
+
+    // Sanitize form data to match the `Restaurant` type, especially for numeric fields.
+    const sanitizedData = {
+      ...data,
+      latitude: data.latitude === "" || data.latitude === undefined ? undefined : Number(data.latitude),
+      longitude: data.longitude === "" || data.longitude === undefined ? undefined : Number(data.longitude),
+    };
+
     try {
       if (isApprovalFlow && application) {
+        // --- APPROVAL FLOW ---
         const newOwnerId = await createOwnerAndApproveApplication(application);
         const supportManager = supportManagers.find(m => m.uid === data.supportManagerId);
         
         const restaurantData: Omit<Restaurant, 'id'> = {
-          ...data,
+          ...sanitizedData,
           ownerId: newOwnerId,
           rating: 0,
           menu: [],
+          tables: [],
           supportManagerName: supportManager?.fullName || "",
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -117,7 +127,7 @@ export default function NewRestaurantPage() {
         router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
 
       } else {
-        // Manual Add Flow
+        // --- MANUAL ADD FLOW ---
         const owner = owners.find(o => o.uid === data.ownerId);
         if (!owner) {
           toast({ title: "Owner not found", description: "The selected owner ID is invalid.", variant: "destructive" });
@@ -128,9 +138,11 @@ export default function NewRestaurantPage() {
         const supportManager = supportManagers.find(m => m.uid === data.supportManagerId);
 
         const restaurantData: Omit<Restaurant, 'id'> = {
-            ...data,
+            ...sanitizedData,
+            ownerId: data.ownerId, // Use ownerId from the form for manual creation
             rating: 0,
             menu: [],
+            tables: [],
             supportManagerName: supportManager?.fullName || "",
             createdAt: new Date(),
             updatedAt: new Date(),
