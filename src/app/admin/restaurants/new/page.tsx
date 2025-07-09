@@ -23,7 +23,7 @@ export default function NewRestaurantPage() {
   const [isRejecting, setIsRejecting] = useState(false);
   const [owners, setOwners] = useState<User[]>([]);
   const [supportManagers, setSupportManagers] = useState<User[]>([]);
-  const [loadingPageData, setLoadingPageData] = useState(true);
+  const [loadingUsers, setLoadingUsers] = useState(true);
   
   const applicationId = searchParams.get('applicationId');
   const [application, setApplication] = useState<RestaurantApplication | null>(null);
@@ -33,52 +33,52 @@ export default function NewRestaurantPage() {
   const approvalFormId = "approval-form";
 
   useEffect(() => {
-    const fetchRequiredData = async () => {
-      setLoadingPageData(true);
-      try {
-        // Fetch all users, not just those with the 'restaurant' role,
-        // so an admin can promote a 'customer' to a 'restaurant' owner.
-        const [allUsers, adminUsers] = await Promise.all([
-          getAllUsers(),
-          getUsersByRole('admin'),
-        ]);
-        setOwners(allUsers); // Use all users for the owner selection dropdown
-        setSupportManagers(adminUsers);
-        
-        if (applicationId) {
-          const fetchedApp = await getApplicationById(applicationId);
-          if (fetchedApp) {
-            setApplication(fetchedApp);
-            const appData: Partial<RestaurantFormValues> = {
-              name: fetchedApp.restaurantName,
-              cuisine: fetchedApp.cuisineType,
-              contactEmail: fetchedApp.email,
-              contactPhone: fetchedApp.phone,
-              address: fetchedApp.address,
-              fssaiLicense: fetchedApp.fssaiLicenseNumber,
-              logoUrl: fetchedApp.logoUrl || '',
-              bannerUrl: fetchedApp.bannerUrl || '',
-              verificationStatus: 'approved',
-              isActive: true,
-              deliveryTime: '25-35 min',
-              openingHours: '09:00',
-              closingHours: '22:00',
-            };
-            setDefaultValues(appData);
-          } else {
-            toast({ title: "Application not found", variant: "destructive" });
-            router.push('/admin/restaurants');
-          }
-        }
-      } catch (error) {
-        toast({ title: "Failed to load page data", description: "Could not fetch necessary data.", variant: "destructive" });
-      } finally {
-        setLoadingPageData(false);
-      }
-    };
-    
     if (isAdmin) {
-      fetchRequiredData();
+      const fetchUsersForDropdowns = async () => {
+        setLoadingUsers(true);
+        try {
+          // Fetch users with the 'restaurant' role for the owner dropdown.
+          // In a real app, you might fetch all users and let the admin promote one.
+          const [ownerUsers, adminUsers] = await Promise.all([
+            getUsersByRole('restaurant'),
+            getUsersByRole('admin')
+          ]);
+          setOwners(ownerUsers);
+          setSupportManagers(adminUsers);
+          
+          if (applicationId) {
+            const fetchedApp = await getApplicationById(applicationId);
+            if (fetchedApp) {
+              setApplication(fetchedApp);
+              // Pre-fill form with application data
+              const appData: Partial<RestaurantFormValues> = {
+                name: fetchedApp.restaurantName,
+                cuisine: fetchedApp.cuisineType,
+                contactEmail: fetchedApp.email,
+                contactPhone: fetchedApp.phone,
+                address: fetchedApp.address,
+                fssaiLicense: fetchedApp.fssaiLicenseNumber,
+                logoUrl: fetchedApp.logoUrl || '',
+                bannerUrl: fetchedApp.bannerUrl || '',
+                verificationStatus: 'approved',
+                isActive: true,
+                deliveryTime: '25-35 min',
+                openingHours: '09:00',
+                closingHours: '22:00',
+              };
+              setDefaultValues(appData);
+            } else {
+              toast({ title: "Application not found", variant: "destructive" });
+              router.push('/admin/restaurants');
+            }
+          }
+        } catch (error) {
+           toast({ title: "Failed to load page data", description: "Could not fetch users or application data.", variant: "destructive" });
+        } finally {
+            setLoadingUsers(false);
+        }
+      };
+      fetchUsersForDropdowns();
     }
   }, [isAdmin, applicationId, router, toast]);
 
@@ -98,18 +98,6 @@ export default function NewRestaurantPage() {
     try {
       if (isApprovalFlow && application) {
         // --- APPROVAL FLOW ---
-        if (!formValues.ownerId) {
-          toast({
-            title: "Owner Required",
-            description: "Please select an owner from the dropdown to approve this application.",
-            variant: "destructive",
-          });
-          setIsSubmitting(false);
-          return;
-        }
-
-        const supportManager = supportManagers.find(m => m.uid === formValues.supportManagerId);
-
         const restaurantDataForDb: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'> = {
           name: formValues.name,
           cuisine: formValues.cuisine,
@@ -127,7 +115,7 @@ export default function NewRestaurantPage() {
           verificationStatus: 'approved',
           isActive: formValues.isActive,
           supportManagerId: formValues.supportManagerId,
-          supportManagerName: supportManager?.fullName || "",
+          supportManagerName: supportManagers.find(m => m.uid === formValues.supportManagerId)?.fullName || "",
           fssaiLicense: formValues.fssaiLicense,
           rating: 0,
           menu: [],
@@ -136,13 +124,12 @@ export default function NewRestaurantPage() {
         
         const newRestaurant = await approveApplicationAndCreateRestaurant(
           application,
-          restaurantDataForDb,
-          formValues.ownerId
+          restaurantDataForDb
         );
         
         toast({
           title: "Restaurant Approved & Created!",
-          description: `${formValues.name} is now live and assigned to the selected owner.`,
+          description: `${newRestaurant.name} is now live and assigned to the new owner.`,
           variant: "default",
         });
         router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
@@ -162,7 +149,7 @@ export default function NewRestaurantPage() {
           ...formValues,
           latitude: formValues.latitude ? Number(formValues.latitude) : undefined,
           longitude: formValues.longitude ? Number(formValues.longitude) : undefined,
-          ownerId: formValues.ownerId,
+          ownerId: formValues.ownerId!, // We've checked this exists
           rating: 0,
           menu: [],
           tables: [],
@@ -175,7 +162,7 @@ export default function NewRestaurantPage() {
         
         toast({
           title: "Restaurant Added!",
-          description: `${formValues.name} has been added and is ready for final configuration.`,
+          description: `${formValues.name} has been added and is pending review. You can now configure its menu.`,
           variant: "default",
         });
         router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
@@ -206,7 +193,7 @@ export default function NewRestaurantPage() {
   };
 
 
-  if (authLoading || loadingPageData) {
+  if (authLoading || loadingUsers) {
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
@@ -253,15 +240,13 @@ export default function NewRestaurantPage() {
            )}
         </CardHeader>
         <CardContent>
-          <RestaurantForm
-            id={approvalFormId}
-            hideSubmitButton={isApprovalFlow}
+          <RestaurantForm 
             onSubmit={handleSubmit} 
             isSubmitting={isSubmitting} 
             owners={owners}
             supportManagers={supportManagers}
             defaultValues={defaultValues}
-            isApprovalFlow={isApprovalFlow}
+            predefinedOwnerId={isApprovalFlow ? application?.assignedUserId : undefined}
           />
         </CardContent>
 
@@ -290,8 +275,9 @@ export default function NewRestaurantPage() {
               </AlertDialogContent>
             </AlertDialog>
             <Button
-              type="submit"
               form={approvalFormId}
+              type="submit"
+              onClick={() => form.handleSubmit(handleSubmit)()}
               disabled={isSubmitting || isRejecting}
             >
               {isSubmitting ? (
