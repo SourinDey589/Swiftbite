@@ -127,21 +127,7 @@ export default function RestaurantManagementPage() {
   const createReviewUrl = (application: RestaurantApplication): string => {
     const params = new URLSearchParams({
       applicationId: application.id!,
-      ownerName: application.ownerName,
-      restaurantName: application.restaurantName,
-      email: application.email,
-      phone: application.phone,
-      city: application.city,
-      address: application.address,
-      cuisineType: application.cuisineType,
-      fssaiLicenseNumber: application.fssaiLicenseNumber,
     });
-    
-    if (application.logoUrl) params.set('logoUrl', application.logoUrl);
-    if (application.bannerUrl) params.set('bannerUrl', application.bannerUrl);
-    if (application.gstin) params.set('gstin', application.gstin);
-    if (application.pan) params.set('pan', application.pan);
-
     return `/admin/restaurants/new?${params.toString()}`;
   };
 

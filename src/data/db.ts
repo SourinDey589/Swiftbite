@@ -746,6 +746,25 @@ export const getPendingRestaurantApplications = async (): Promise<RestaurantAppl
   }
 };
 
+export const getApplicationById = async (id: string): Promise<RestaurantApplication | null> => {
+  if (!firestore) {
+    console.error('[DB] Firestore instance is not available for getApplicationById.');
+    return null;
+  }
+  if (!id) {
+    console.error('[DB] getApplicationById: id is undefined or empty');
+    return null;
+  }
+  try {
+    const appDocRef = doc(firestore, 'restaurant_applications', id);
+    const appSnap = await getDoc(appDocRef);
+    return transformDocument<RestaurantApplication>(appSnap);
+  } catch (error) {
+    console.error(`[DB] Error fetching application with ID ${id}:`, error);
+    return null;
+  }
+};
+
 export const updateRestaurantApplicationStatus = async (applicationId: string, status: 'approved' | 'rejected'): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
   if (!applicationId) throw new Error('Application ID is required.');

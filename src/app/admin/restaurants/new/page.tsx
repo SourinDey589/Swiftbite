@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter, useSearchParams } from "next/navigation";
-import { addRestaurant, getUsersByRole, createOwnerAndApproveApplication } from "@/data/db";
+import { addRestaurant, getUsersByRole, createOwnerAndApproveApplication, getApplicationById } from "@/data/db";
 import type { Restaurant, User, RestaurantApplication } from "@/types";
 import { RestaurantForm, RestaurantFormValues } from "@/components/admin/restaurant-form";
 import { Loader2, ShieldAlert, ArrowLeft, Store } from "lucide-react";
@@ -21,38 +21,61 @@ export default function NewRestaurantPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [owners, setOwners] = useState<User[]>([]);
   const [supportManagers, setSupportManagers] = useState<User[]>([]);
-  const [loadingUsers, setLoadingUsers] = useState(true);
+  const [loadingPageData, setLoadingPageData] = useState(true);
   
-  const [applicationId, setApplicationId] = useState<string | null>(null);
+  const applicationId = searchParams.get('applicationId');
+  const [application, setApplication] = useState<RestaurantApplication | null>(null);
   const [defaultValues, setDefaultValues] = useState<Partial<RestaurantFormValues> | undefined>(undefined);
 
   const isApprovalFlow = !!applicationId;
 
   useEffect(() => {
-    const appIdFromParams = searchParams.get('applicationId');
-    setApplicationId(appIdFromParams);
+    const fetchRequiredData = async () => {
+      setLoadingPageData(true);
+      try {
+        const [ownerUsers, adminUsers] = await Promise.all([
+          getUsersByRole('restaurant'),
+          getUsersByRole('admin'),
+        ]);
+        setOwners(ownerUsers);
+        setSupportManagers(adminUsers);
+        
+        if (applicationId) {
+          const fetchedApp = await getApplicationById(applicationId);
+          if (fetchedApp) {
+            setApplication(fetchedApp);
+            const appData: Partial<RestaurantFormValues> = {
+              name: fetchedApp.restaurantName,
+              cuisine: fetchedApp.cuisineType,
+              contactEmail: fetchedApp.email,
+              contactPhone: fetchedApp.phone,
+              address: fetchedApp.address,
+              fssaiLicense: fetchedApp.fssaiLicenseNumber,
+              logoUrl: fetchedApp.logoUrl || '',
+              bannerUrl: fetchedApp.bannerUrl || '',
+              verificationStatus: 'approved',
+              isActive: true,
+              deliveryTime: '25-35 min',
+              openingHours: '09:00',
+              closingHours: '22:00',
+            };
+            setDefaultValues(appData);
+          } else {
+            toast({ title: "Application not found", variant: "destructive" });
+            router.push('/admin/restaurants');
+          }
+        }
+      } catch (error) {
+        toast({ title: "Failed to load page data", description: "Could not fetch necessary data.", variant: "destructive" });
+      } finally {
+        setLoadingPageData(false);
+      }
+    };
     
-    if (appIdFromParams) {
-        // Pre-populate form from URL search params for an approval flow
-        const appData: Partial<RestaurantFormValues> = {
-            name: searchParams.get('restaurantName') || '',
-            cuisine: searchParams.get('cuisineType') || '',
-            contactEmail: searchParams.get('email') || '',
-            contactPhone: searchParams.get('phone') || '',
-            address: searchParams.get('address') || '',
-            fssaiLicense: searchParams.get('fssaiLicenseNumber') || '',
-            logoUrl: searchParams.get('logoUrl') || '',
-            bannerUrl: searchParams.get('bannerUrl') || '',
-            // Set some sensible defaults for fields not in application
-            verificationStatus: 'approved',
-            isActive: true,
-            deliveryTime: '25-35 min',
-            openingHours: '09:00',
-            closingHours: '22:00',
-        };
-        setDefaultValues(appData);
+    if (isAdmin) {
+      fetchRequiredData();
     }
-  }, [searchParams]);
+  }, [isAdmin, applicationId, router, toast]);
 
 
   useEffect(() => {
@@ -65,46 +88,12 @@ export default function NewRestaurantPage() {
     }
   }, [adminUser, isLoggedIn, authLoading, router, isAdmin]);
 
-  useEffect(() => {
-    async function fetchUsers() {
-      if (isAdmin) {
-        setLoadingUsers(true);
-        try {
-          const [ownerUsers, adminUsers] = await Promise.all([
-            getUsersByRole('restaurant'),
-            getUsersByRole('admin'),
-          ]);
-          setOwners(ownerUsers);
-          setSupportManagers(adminUsers);
-        } catch (error) {
-          toast({ title: "Failed to load users", description: "Could not fetch potential owners and managers.", variant: "destructive"});
-        } finally {
-          setLoadingUsers(false);
-        }
-      }
-    }
-    fetchUsers();
-  }, [isAdmin, toast]);
-
   const handleSubmit = async (data: RestaurantFormValues) => {
     setIsSubmitting(true);
     
-    // Approval Flow: Create user, then restaurant
-    if (isApprovalFlow && applicationId) {
+    if (isApprovalFlow && application) {
       try {
-        const originalApplication: RestaurantApplication = {
-          id: applicationId,
-          ownerName: searchParams.get('ownerName') || '',
-          restaurantName: searchParams.get('restaurantName') || '',
-          email: searchParams.get('email') || '',
-          phone: searchParams.get('phone') || '',
-          address: searchParams.get('address') || '',
-          city: searchParams.get('city') || '',
-          cuisineType: searchParams.get('cuisineType') || '',
-          fssaiLicenseNumber: searchParams.get('fssaiLicenseNumber') || '',
-        };
-        
-        const newOwnerId = await createOwnerAndApproveApplication(originalApplication);
+        const newOwnerId = await createOwnerAndApproveApplication(application);
 
         const supportManager = supportManagers.find(m => m.uid === data.supportManagerId);
         
@@ -167,7 +156,7 @@ export default function NewRestaurantPage() {
     }
   };
 
-  if (authLoading || loadingUsers) {
+  if (authLoading || loadingPageData) {
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
@@ -198,18 +187,18 @@ export default function NewRestaurantPage() {
           </CardTitle>
           <CardDescription>
             {isApprovalFlow 
-              ? `Review the details for "${defaultValues?.name || 'the application'}" and approve to create the restaurant.`
+              ? `Review the details for "${application?.restaurantName || 'the application'}" and approve to create the restaurant.`
               : 'Fill in the details for the new restaurant. It will be set to "Pending" for review.'
             }
           </CardDescription>
-           {isApprovalFlow && (
-              <Card className="mt-4 bg-muted/50 p-4">
-                <h4 className="font-semibold">Applicant Details</h4>
-                <p className="text-sm text-muted-foreground">
-                  <strong>Name:</strong> {searchParams.get('ownerName')} <br />
-                  <strong>Email:</strong> {searchParams.get('email')} <br />
-                  <strong>Phone:</strong> {searchParams.get('phone')}
-                </p>
+           {isApprovalFlow && application && (
+              <Card className="mt-4 bg-muted/50 p-4 border-l-4 border-primary">
+                <CardTitle className="text-base font-semibold mb-2">Applicant Details</CardTitle>
+                <div className="text-sm text-muted-foreground space-y-1">
+                  <p><strong>Name:</strong> {application.ownerName}</p>
+                  <p><strong>Email:</strong> {application.email}</p>
+                  <p><strong>Phone:</strong> {application.phone}</p>
+                </div>
               </Card>
            )}
         </CardHeader>
