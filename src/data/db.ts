@@ -785,65 +785,54 @@ export const updateRestaurantApplicationStatus = async (applicationId: string, s
 export const approveApplicationAndCreateRestaurant = async (
   application: RestaurantApplication,
   restaurantData: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>,
-  ownerIdToAssign: string | null
 ): Promise<Restaurant> => {
   if (!application.id || !application.email) {
-    throw new Error("Application ID and email are required.");
+    throw new Error("Application ID and email are required for approval.");
   }
+  
+  // A robust way to check for an existing user without Admin SDK.
+  // This relies on the `users` collection being a mirror of Auth users.
+  const allUsers = await getAllUsers();
+  const existingUser = allUsers.find(u => u.email === application.email);
 
   const batch = writeBatch(firestore);
   let ownerId: string;
+  let isNewUser = false;
 
-  // Check if an owner was explicitly assigned from the UI
-  if (ownerIdToAssign) {
-    ownerId = ownerIdToAssign;
+  if (existingUser) {
+    console.log(`[DB] Found existing user for email ${application.email}. UID: ${existingUser.uid}`);
+    ownerId = existingUser.uid;
   } else {
-    // Fallback/previous logic: try to find or create user.
-    // NOTE: This path is less reliable due to client SDK limitations.
-    const allUsers = await getAllUsers();
-    const existingUser = allUsers.find(u => u.email === application.email);
+    // No user found in our database, so we'll try to create a new one.
+    console.log(`[DB] No existing user found for email ${application.email}. Creating new Auth user.`);
+    isNewUser = true;
 
-    if (existingUser) {
-      ownerId = existingUser.uid;
-    } else {
-      // Create a new user if not found. This can fail with 'auth/email-already-in-use'
-      // if the user exists in Auth but not in our Firestore `users` collection.
-      const tempAppName = `approval-app-${Date.now()}`;
-      const tempApp = initializeApp(firebaseConfig, tempAppName);
-      const tempAuth = getAuth(tempApp);
-      try {
-        const tempPassword = Math.random().toString(36).slice(-8); 
-        const userCredential = await createUserWithEmailAndPassword(
-          tempAuth,
-          application.email,
-          tempPassword
-        );
-        ownerId = userCredential.user.uid;
-        
-        const newUserDocRef = doc(firestore, 'users', ownerId);
-        const newUserForDb: User = {
-          uid: ownerId,
-          customId: generateCustomId('USR'),
-          email: application.email,
-          fullName: application.ownerName,
-          phone: application.phone,
-          createdAt: new Date(),
-          role: 'customer', // Start as customer, will be updated to restaurant
-        };
-        batch.set(newUserDocRef, newUserForDb);
-      } catch (error: any) {
-        if (error.code === 'auth/email-already-in-use') {
-           throw new Error("This applicant's email is already in use by an authenticated account, but their user profile could not be found. Please contact support to resolve this manually.");
-        }
-        throw new Error("Failed to create the new user account during approval.");
-      } finally {
-        await deleteApp(tempApp);
+    // Use a temporary Firebase app instance to create the user.
+    const tempAppName = `approval-app-${Date.now()}`;
+    const tempApp = initializeApp(firebaseConfig, tempAppName);
+    const tempAuth = getAuth(tempApp);
+    
+    try {
+      // For a real app, this password should be securely generated and communicated.
+      const tempPassword = Math.random().toString(36).slice(-8); 
+      const userCredential = await createUserWithEmailAndPassword(tempAuth, application.email, tempPassword);
+      ownerId = userCredential.user.uid;
+    } catch (error: any) {
+      if (error.code === 'auth/email-already-in-use') {
+        // This is the "ghost user" case: they exist in Auth but not our `users` collection.
+        // This is a data inconsistency that must be resolved manually.
+        throw new Error("This applicant's email is already in use by an authenticated account, but their user profile could not be found. Please create the user profile manually in the 'Users' section before approving.");
       }
+      // Re-throw other creation errors
+      throw new Error(`Failed to create new user account: ${error.message}`);
+    } finally {
+      // Clean up the temporary app instance
+      await deleteApp(tempApp);
     }
   }
 
   // --- ATOMIC BATCH WRITE ---
-  // References
+  // Define document references
   const restaurantDocRef = doc(collection(firestore, 'restaurants'));
   const userDocRef = doc(firestore, 'users', ownerId);
   const appDocRef = doc(firestore, 'restaurant_applications', application.id);
@@ -857,12 +846,28 @@ export const approveApplicationAndCreateRestaurant = async (
   };
   batch.set(restaurantDocRef, newRestaurantDocData);
   
-  // 2. Update the assigned user's role and link them to the new restaurant
-  batch.update(userDocRef, {
-    role: 'restaurant',
-    restaurantId: restaurantDocRef.id,
-    fullName: application.ownerName, // Ensure their name is up-to-date
-  });
+  // 2. Create or update the user document
+  if (isNewUser) {
+    // If it's a new user, create their full profile document
+    const newUserForDb: User = {
+      uid: ownerId,
+      customId: generateCustomId('USR'),
+      email: application.email,
+      fullName: application.ownerName,
+      phone: application.phone,
+      createdAt: new Date(),
+      role: 'restaurant',
+      restaurantId: restaurantDocRef.id,
+    };
+    batch.set(userDocRef, newUserForDb);
+  } else {
+    // If user already existed, update their role and link them to the new restaurant
+    batch.update(userDocRef, {
+      role: 'restaurant',
+      restaurantId: restaurantDocRef.id,
+      fullName: application.ownerName, // Also update their name from the application
+    });
+  }
   
   // 3. Update the application to mark it as approved
   batch.update(appDocRef, {

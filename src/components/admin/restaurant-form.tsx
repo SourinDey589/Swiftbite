@@ -100,6 +100,7 @@ export function RestaurantForm({
   });
 
   const handleSubmit = (values: RestaurantFormValues) => {
+    // In manual flow, ownerId is required. In approval flow, it's not present in the form.
     if (!isApprovalFlow && !values.ownerId) {
         form.setError("ownerId", { type: "manual", message: "An owner must be assigned for a manual entry." });
         return;
