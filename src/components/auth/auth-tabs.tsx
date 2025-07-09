@@ -4,9 +4,9 @@ import React, { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase-config";
-import { getUserDocument } from "@/data/db";
+import { getUserDocument, createUserDocument } from "@/data/db";
 import { useToast } from "@/hooks/use-toast";
-import { createUserProfile } from "@/ai/flows/create-user-profile";
+import type { User } from "@/types";
 
 import { AuthForm, type AuthFormValues } from "./auth-form";
 import { AnimatedAuthLayout } from "./animated-auth-layout";
@@ -38,13 +38,17 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
         const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
         const firebaseUser = userCredential.user;
 
-        // Step 2: Call the secure server action to create the Firestore document
-        await createUserProfile({
+        // Step 2: Create the Firestore document directly from the client.
+        // The user is now authenticated, so this should pass security rules.
+        const newUserForDb: User = {
           uid: firebaseUser.uid,
-          email: firebaseUser.email!,
+          email: firebaseUser.email,
           fullName: values.fullName,
           phone: values.phone,
-        });
+          createdAt: new Date(),
+          role: 'customer',
+        };
+        await createUserDocument(newUserForDb);
 
         toast({
           title: "Welcome aboard!",
@@ -88,10 +92,12 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
       console.error(`${mode} Error:`, e);
       if (e.code === 'auth/email-already-in-use') {
         setError("This email is already in use. Please log in.");
-      } else if (e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/user-not-found') {
+      } else if (e.code === 'auth/invalid-credential' || e.code === 'auth/user-not-found') {
         setError("Invalid email or password. Please try again.");
+      } else if (e.code === 'permission-denied') {
+         setError("You do not have permission to perform this action. Please check Firestore rules.");
       } else {
-        setError(`An error occurred during ${mode}. Please try again.`);
+        setError(e.message || `An error occurred during ${mode}. Please try again.`);
       }
     } finally {
       setLoading(false);
