@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState } from "react";
@@ -9,7 +8,7 @@ import * as z from "zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase-config";
-import { createUserDocument } from "@/data/db";
+import { createUserDocument, getUserDocument } from "@/data/db";
 import type { User } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 
@@ -72,11 +71,46 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
       setLoading(true);
       setError(null);
       try {
-        await signInWithEmailAndPassword(auth, values.email, values.password);
-        const redirectUrl = searchParams.get("redirect") || "/";
+        const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+        const firebaseUser = userCredential.user;
+
+        // Fetch the user document from Firestore to get their role
+        const firestoreUser = await getUserDocument(firebaseUser.uid);
+
+        let redirectUrl = searchParams.get("redirect") || "/";
+
+        if (firestoreUser) {
+          switch (firestoreUser.role) {
+            case 'admin':
+              redirectUrl = '/admin/dashboard';
+              break;
+            case 'agent':
+              redirectUrl = '/agent/dashboard';
+              break;
+            case 'restaurant':
+              redirectUrl = '/restaurant/dashboard';
+              break;
+            case 'customer':
+            default:
+              // If a specific redirect was requested (e.g., /cart), use it.
+              // Otherwise, if the redirect is the login page itself, go to the homepage.
+              if (redirectUrl === "/login" || redirectUrl === "/signup") {
+                redirectUrl = "/";
+              }
+              break;
+          }
+        }
+        
+        // Final fallback to prevent redirecting to the login page again.
+        if (redirectUrl === "/login" || redirectUrl === "/signup") {
+          redirectUrl = "/";
+        }
+
         router.push(redirectUrl);
+
       } catch (e: any) {
         setError("Invalid email or password. Please try again.");
+        console.error("Login Error:", e);
       } finally {
         setLoading(false);
       }
