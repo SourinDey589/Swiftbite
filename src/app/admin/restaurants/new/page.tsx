@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { addRestaurant, getUsersByRole, getApplicationById, updateRestaurantApplicationStatus, approveApplicationAndCreateRestaurant } from "@/data/db";
 import type { Restaurant, User, RestaurantApplication } from "@/types";
 import { RestaurantForm, RestaurantFormValues } from "@/components/admin/restaurant-form";
-import { Loader2, ShieldAlert, ArrowLeft, Store, XCircle } from "lucide-react";
+import { Loader2, ShieldAlert, ArrowLeft, Store, XCircle, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -29,6 +29,7 @@ export default function NewRestaurantPage() {
   const [defaultValues, setDefaultValues] = useState<Partial<RestaurantFormValues> | undefined>(undefined);
 
   const isApprovalFlow = !!applicationId;
+  const approvalFormId = "approval-form";
 
   useEffect(() => {
     const fetchRequiredData = async () => {
@@ -235,7 +236,9 @@ export default function NewRestaurantPage() {
            )}
         </CardHeader>
         <CardContent>
-          <RestaurantForm 
+          <RestaurantForm
+            id={isApprovalFlow ? approvalFormId : undefined}
+            hideSubmitButton={isApprovalFlow}
             onSubmit={handleSubmit} 
             isSubmitting={isSubmitting} 
             owners={owners}
@@ -269,7 +272,18 @@ export default function NewRestaurantPage() {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-            {/* The form's submit button is rendered inside RestaurantForm and acts as the approve button */}
+            <Button
+              type="submit"
+              form={approvalFormId}
+              disabled={isSubmitting || isRejecting}
+            >
+              {isSubmitting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="mr-2 h-4 w-4" />
+              )}
+              Approve &amp; Create Restaurant
+            </Button>
           </CardFooter>
         )}
       </Card>

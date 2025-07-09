@@ -1,4 +1,3 @@
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -61,9 +60,21 @@ interface RestaurantFormProps {
   supportManagers: User[];
   predefinedOwnerId?: string | null;
   isApprovalFlow?: boolean;
+  id?: string;
+  hideSubmitButton?: boolean;
 }
 
-export function RestaurantForm({ onSubmit, isSubmitting, defaultValues, owners, supportManagers, predefinedOwnerId, isApprovalFlow = false }: RestaurantFormProps) {
+export function RestaurantForm({ 
+  onSubmit, 
+  isSubmitting, 
+  defaultValues, 
+  owners, 
+  supportManagers, 
+  predefinedOwnerId, 
+  isApprovalFlow = false,
+  id,
+  hideSubmitButton = false,
+}: RestaurantFormProps) {
   const [selectedOwner, setSelectedOwner] = useState<User | null>(null);
 
   const form = useForm<RestaurantFormValues>({
@@ -111,7 +122,7 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues, owners, 
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-8">
+      <form id={id} onSubmit={form.handleSubmit(handleSubmit)} className="space-y-8">
         {/* Core Details */}
         <div className="p-4 border rounded-lg">
           <h3 className="text-lg font-medium mb-4">Core Details</h3>
@@ -211,10 +222,12 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues, owners, 
            </div>
         </div>
 
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-          {isApprovalFlow ? "Approve & Create Restaurant" : (defaultValues?.id ? "Save Changes" : "Submit for Review")}
-        </Button>
+        {!hideSubmitButton && (
+          <Button type="submit" className="w-full" disabled={isSubmitting}>
+            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+            {isApprovalFlow ? "Approve &amp; Create Restaurant" : (defaultValues?.id ? "Save Changes" : "Submit for Review")}
+          </Button>
+        )}
       </form>
     </Form>
   );
