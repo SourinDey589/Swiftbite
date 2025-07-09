@@ -32,16 +32,6 @@ service cloud.firestore {
        return isRestaurantOwner() && get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.ownerId == request.auth.uid;
     }
     
-    function isOrderOwner(orderId) {
-      let order = get(/databases/$(database)/documents/orders/$(orderId)).data;
-      return isUser(order.userId);
-    }
-    
-    function isAssignedAgent(orderId) {
-      let order = get(/databases/$(database)/documents/orders/$(orderId)).data;
-      return isAgent() && request.auth.uid == order.agentId;
-    }
-
     // --- Rules Start Here ---
 
     match /users/{userId} {
@@ -61,11 +51,20 @@ service cloud.firestore {
     }
     
     match /orders/{orderId} {
+      // Define a variable to access the order document's data efficiently.
+      let order = get(/databases/$(database)/documents/orders/$(orderId)).data;
+
       // Create is allowed only for authenticated users (customers).
       allow create: if isAuth();
 
-      // Read is allowed for the order owner, the assigned agent, or any admin.
-      allow get: if isAuth() && (isOrderOwner(orderId) || isAssignedAgent(orderId) || isAdmin() || isRestaurantOwnerOf(resource.data.restaurantId));
+      // Read rule: Allow if user is owner, assigned agent, admin, restaurant owner, OR if it's an available order for any agent.
+      allow get: if isAuth() && (
+        isUser(order.userId) ||
+        (isAgent() && request.auth.uid == order.agentId) ||
+        isAdmin() ||
+        isRestaurantOwnerOf(order.restaurantId) ||
+        (isAgent() && order.status == 'ready_for_pickup' && order.agentId == null)
+      );
       
       // Allow list queries for admins, agents, and restaurant owners. Specific filters must be applied in the client query.
       allow list: if isAdmin() || isAgent() || isRestaurantOwner();
