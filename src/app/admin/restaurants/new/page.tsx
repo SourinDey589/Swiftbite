@@ -4,13 +4,14 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter, useSearchParams } from "next/navigation";
-import { addRestaurant, getUsersByRole, createOwnerAndApproveApplication, getApplicationById } from "@/data/db";
+import { addRestaurant, getUsersByRole, createOwnerAndApproveApplication, getApplicationById, updateRestaurantApplicationStatus } from "@/data/db";
 import type { Restaurant, User, RestaurantApplication } from "@/types";
 import { RestaurantForm, RestaurantFormValues } from "@/components/admin/restaurant-form";
-import { Loader2, ShieldAlert, ArrowLeft, Store } from "lucide-react";
+import { Loader2, ShieldAlert, ArrowLeft, Store, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 export default function NewRestaurantPage() {
   const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth();
@@ -19,6 +20,7 @@ export default function NewRestaurantPage() {
   const { toast } = useToast();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRejecting, setIsRejecting] = useState(false);
   const [owners, setOwners] = useState<User[]>([]);
   const [supportManagers, setSupportManagers] = useState<User[]>([]);
   const [loadingPageData, setLoadingPageData] = useState(true);
@@ -90,11 +92,9 @@ export default function NewRestaurantPage() {
 
   const handleSubmit = async (data: RestaurantFormValues) => {
     setIsSubmitting(true);
-    
-    if (isApprovalFlow && application) {
-      try {
+    try {
+      if (isApprovalFlow && application) {
         const newOwnerId = await createOwnerAndApproveApplication(application);
-
         const supportManager = supportManagers.find(m => m.uid === data.supportManagerId);
         
         const restaurantData: Omit<Restaurant, 'id'> = {
@@ -116,13 +116,8 @@ export default function NewRestaurantPage() {
         });
         router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
 
-      } catch (error: any) {
-        toast({ title: "Failed to Approve Restaurant", description: error.message, variant: "destructive" });
-        setIsSubmitting(false);
-      }
-    } else {
-      // Manual Add Flow
-      try {
+      } else {
+        // Manual Add Flow
         const owner = owners.find(o => o.uid === data.ownerId);
         if (!owner) {
           toast({ title: "Owner not found", description: "The selected owner ID is invalid.", variant: "destructive" });
@@ -149,12 +144,31 @@ export default function NewRestaurantPage() {
           variant: "default",
         });
         router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
-      } catch (error: any) {
-        toast({ title: "Failed to Add Restaurant", description: error.message, variant: "destructive" });
-        setIsSubmitting(false);
       }
+    } catch (error: any) {
+        toast({ title: "Operation Failed", description: error.message, variant: "destructive" });
+    } finally {
+        setIsSubmitting(false);
     }
   };
+  
+  const handleRejectApplication = async () => {
+    if (!application?.id) return;
+    setIsRejecting(true);
+    try {
+      await updateRestaurantApplicationStatus(application.id, 'rejected');
+      toast({
+        title: "Application Rejected",
+        description: `The application for ${application.restaurantName} has been successfully rejected.`,
+        variant: "default",
+      });
+      router.push('/admin/restaurants');
+    } catch (error: any) {
+      toast({ title: "Failed to Reject Application", description: error.message, variant: "destructive" });
+      setIsRejecting(false);
+    }
+  };
+
 
   if (authLoading || loadingPageData) {
     return (
@@ -212,6 +226,34 @@ export default function NewRestaurantPage() {
             isApprovalFlow={isApprovalFlow}
           />
         </CardContent>
+
+        {isApprovalFlow && (
+          <CardFooter className="flex justify-end gap-2 border-t pt-6">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" disabled={isRejecting || isSubmitting}>
+                  {isRejecting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
+                  Reject Application
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This action will permanently reject the application for "{application?.restaurantName}". This cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleRejectApplication} className="bg-destructive hover:bg-destructive/90">
+                    Yes, Reject
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            {/* The form's submit button is rendered inside RestaurantForm and acts as the approve button */}
+          </CardFooter>
+        )}
       </Card>
     </div>
   );
