@@ -41,6 +41,24 @@ export interface MenuItem {
   flavorProfile: string; // e.g., "Spicy", "Sweet", "Savory"
 }
 
+export interface Table {
+  id: string;
+  name: string; // e.g., "T1", "Window Booth 1"
+  capacity: number; // e.g., 4
+}
+
+export interface TableBooking {
+  id: string;
+  restaurantId: string;
+  userId: string;
+  tableId: string;
+  tableName: string;
+  bookingDate: Date;
+  numberOfGuests: number;
+  status: 'confirmed' | 'cancelled' | 'completed';
+  createdAt: Date;
+}
+
 export interface Restaurant {
   id: string;
   name: string;
@@ -72,6 +90,7 @@ export interface Restaurant {
   fssaiLicense?: string; // Optional
   
   menu?: MenuItem[];
+  tables?: Table[];
   
   createdAt?: Date;
   updatedAt?: Date;
