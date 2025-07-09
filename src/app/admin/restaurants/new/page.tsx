@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -90,25 +89,72 @@ export default function NewRestaurantPage() {
     }
   }, [adminUser, isLoggedIn, authLoading, router, isAdmin]);
 
-  const handleSubmit = async (data: RestaurantFormValues) => {
+  const handleSubmit = async (formValues: RestaurantFormValues) => {
     setIsSubmitting(true);
-
-    // Sanitize form data to match the `Restaurant` type, especially for numeric fields.
-    const sanitizedData = {
-      ...data,
-      latitude: data.latitude === "" || data.latitude === undefined ? undefined : Number(data.latitude),
-      longitude: data.longitude === "" || data.longitude === undefined ? undefined : Number(data.longitude),
-    };
-
     try {
       if (isApprovalFlow && application) {
         // --- APPROVAL FLOW ---
+        // Step 1: Create the new owner user and update the application record
         const newOwnerId = await createOwnerAndApproveApplication(application);
-        const supportManager = supportManagers.find(m => m.uid === data.supportManagerId);
         
+        // Step 2: Find the support manager's name from the list of support managers
+        const supportManager = supportManagers.find(m => m.uid === formValues.supportManagerId);
+
+        // Step 3: Construct the final restaurant data object from form values
+        const restaurantDataForDb: Omit<Restaurant, 'id'> = {
+          name: formValues.name,
+          cuisine: formValues.cuisine,
+          deliveryTime: formValues.deliveryTime,
+          address: formValues.address,
+          contactPhone: formValues.contactPhone,
+          contactEmail: formValues.contactEmail,
+          logoUrl: formValues.logoUrl || `https://placehold.co/100x100.png`,
+          bannerUrl: formValues.bannerUrl || `https://placehold.co/400x200.png`,
+          'data-ai-hint': formValues['data-ai-hint'],
+          latitude: formValues.latitude ? Number(formValues.latitude) : undefined,
+          longitude: formValues.longitude ? Number(formValues.longitude) : undefined,
+          ownerId: newOwnerId, // Use the newly created owner's ID
+          openingHours: formValues.openingHours,
+          closingHours: formValues.closingHours,
+          verificationStatus: 'approved', // Explicitly set to approved
+          isActive: formValues.isActive,
+          supportManagerId: formValues.supportManagerId,
+          supportManagerName: supportManager?.fullName || "",
+          fssaiLicense: formValues.fssaiLicense,
+          rating: 0,
+          menu: [],
+          tables: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+
+        // Step 4: Add the new restaurant to the database
+        const newRestaurant = await addRestaurant(restaurantDataForDb);
+        
+        // Step 5: Success!
+        toast({
+          title: "Restaurant Approved & Created!",
+          description: `${formValues.name} is now live and ready for final configuration.`,
+          variant: "default",
+        });
+        router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
+
+      } else {
+        // --- MANUAL ADD FLOW ---
+        const owner = owners.find(o => o.uid === formValues.ownerId);
+        if (!owner) {
+          toast({ title: "Owner not found", description: "The selected owner ID is invalid.", variant: "destructive" });
+          setIsSubmitting(false);
+          return;
+        }
+        
+        const supportManager = supportManagers.find(m => m.uid === formValues.supportManagerId);
+
         const restaurantData: Omit<Restaurant, 'id'> = {
-          ...sanitizedData,
-          ownerId: newOwnerId,
+          ...formValues,
+          latitude: formValues.latitude ? Number(formValues.latitude) : undefined,
+          longitude: formValues.longitude ? Number(formValues.longitude) : undefined,
+          ownerId: formValues.ownerId, // Use ownerId from the form for manual creation
           rating: 0,
           menu: [],
           tables: [],
@@ -116,48 +162,18 @@ export default function NewRestaurantPage() {
           createdAt: new Date(),
           updatedAt: new Date(),
         };
-
-        const newRestaurant = await addRestaurant(restaurantData);
-
-        toast({
-          title: "Restaurant Approved & Created!",
-          description: `${data.name} is now live and ready for final configuration.`,
-          variant: "default",
-        });
-        router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
-
-      } else {
-        // --- MANUAL ADD FLOW ---
-        const owner = owners.find(o => o.uid === data.ownerId);
-        if (!owner) {
-          toast({ title: "Owner not found", description: "The selected owner ID is invalid.", variant: "destructive" });
-          setIsSubmitting(false);
-          return;
-        }
-        
-        const supportManager = supportManagers.find(m => m.uid === data.supportManagerId);
-
-        const restaurantData: Omit<Restaurant, 'id'> = {
-            ...sanitizedData,
-            ownerId: data.ownerId, // Use ownerId from the form for manual creation
-            rating: 0,
-            menu: [],
-            tables: [],
-            supportManagerName: supportManager?.fullName || "",
-            createdAt: new Date(),
-            updatedAt: new Date(),
-        };
         
         const newRestaurant = await addRestaurant(restaurantData);
         
         toast({
           title: "Restaurant Added!",
-          description: `${data.name} has been added and is ready for final configuration.`,
+          description: `${formValues.name} has been added and is ready for final configuration.`,
           variant: "default",
         });
         router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
       }
     } catch (error: any) {
+        console.error("Approval or Add failed:", error); // Enhanced logging
         toast({ title: "Operation Failed", description: error.message, variant: "destructive" });
     } finally {
         setIsSubmitting(false);
