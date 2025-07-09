@@ -30,6 +30,7 @@ const GeneratedMenuItemSchema = z.object({
 const GenerateMenuInputSchema = z.object({
   restaurantName: z.string().describe('The name of the restaurant.'),
   cuisine: z.string().describe('The primary cuisine of the restaurant.'),
+  aiMenuPrompt: z.string().optional().describe('A specific prompt from the user to guide menu generation.'),
 });
 export type GenerateMenuInput = z.infer<typeof GenerateMenuInputSchema>;
 
@@ -56,7 +57,12 @@ const generateMenuFlow = ai.defineFlow(
 Restaurant Name: "${input.restaurantName}"
 Primary Cuisine: "${input.cuisine}"
 
-Based on the cuisine, invent a compelling menu of 5 to 7 items. Avoid generic dishes. Instead, create a balanced and authentic-feeling menu that could include a mix of appetizers, main courses, and perhaps a signature dessert or drink.
+${input.aiMenuPrompt 
+    ? `The owner has provided specific instructions: "${input.aiMenuPrompt}". Use these instructions as the primary guide for the menu generation.`
+    : `Based on the cuisine, invent a compelling menu of 5 to 7 items.`
+}
+
+Avoid generic dishes. Instead, create a balanced and authentic-feeling menu that could include a mix of appetizers, main courses, and perhaps a signature dessert or drink.
 
 For each item, provide:
 - name: Give it a unique and marketable name.

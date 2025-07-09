@@ -251,6 +251,7 @@ export default function EditRestaurantPage() {
         const result = await generateMenuForRestaurant({
             restaurantName: restaurant.name,
             cuisine: restaurant.cuisine,
+            aiMenuPrompt: restaurant.aiMenuPrompt,
         });
 
         if (result && result.menuItems.length > 0) {

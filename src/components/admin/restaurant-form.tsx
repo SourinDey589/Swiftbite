@@ -49,6 +49,7 @@ const restaurantFormSchema = z.object({
   
   supportManagerId: z.string().optional(),
   fssaiLicense: z.string().optional(),
+  aiMenuPrompt: z.string().max(500, "AI Prompt is too long.").optional(),
 });
 
 export type RestaurantFormValues = z.infer<typeof restaurantFormSchema>;
@@ -96,6 +97,7 @@ export function RestaurantForm({
       isActive: defaultValues?.isActive === undefined ? true : defaultValues.isActive,
       supportManagerId: defaultValues?.supportManagerId || "",
       fssaiLicense: defaultValues?.fssaiLicense || "",
+      aiMenuPrompt: defaultValues?.aiMenuPrompt || "",
     },
   });
 
@@ -199,6 +201,30 @@ export function RestaurantForm({
                 </FormItem>
               )}/>
            </div>
+        </div>
+
+        {/* AI Customization */}
+        <div className="p-4 border rounded-lg">
+            <h3 className="text-lg font-medium mb-4">AI Customization</h3>
+            <FormField
+                control={form.control}
+                name="aiMenuPrompt"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>AI Menu Generation Prompt</FormLabel>
+                    <FormControl>
+                    <Textarea
+                        placeholder="e.g., 'A modern take on classic Indian street food. Focus on vegan options and shareable plates. Include one unique lassi drink.'"
+                        {...field}
+                    />
+                    </FormControl>
+                    <FormDescription>
+                    Provide specific instructions for the AI to generate a more tailored menu. If left blank, the AI will use the cuisine type.
+                    </FormDescription>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
         </div>
 
         {!hideSubmitButton && (

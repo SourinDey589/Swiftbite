@@ -88,7 +88,8 @@ export interface Restaurant {
   supportManagerName?: string;
   
   fssaiLicense?: string; // Optional
-  
+  aiMenuPrompt?: string;
+
   menu?: MenuItem[];
   tables?: Table[];
   
