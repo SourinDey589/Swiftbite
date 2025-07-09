@@ -51,21 +51,26 @@ const generateMenuFlow = ai.defineFlow(
     outputSchema: GenerateMenuOutputSchema,
   },
   async (input) => {
-    const promptText = `You are a professional menu consultant for a food delivery app. Your task is to create a compelling and realistic starter menu for a new restaurant partner.
+    const promptText = `You are a world-class menu designer, renowned for creating unique and profitable menus that perfectly capture the essence of a restaurant's cuisine. Your task is to generate a highly creative and realistic starter menu for a new restaurant partner on a food delivery app.
 
-Restaurant Name: ${input.restaurantName}
-Cuisine: ${input.cuisine}
+Restaurant Name: "${input.restaurantName}"
+Primary Cuisine: "${input.cuisine}"
 
-Generate a list of 5 to 7 menu items that fit the restaurant's concept.
-For each item, you must provide: name, description, price, category, imageUrl, data-ai-hint, isVegetarian, rating, portionSize, and flavorProfile.
-- The 'name' and 'description' should be appealing and concise.
-- 'price' should be a realistic number for a typical delivery restaurant.
-- 'rating' should be a high number to make the menu attractive, between 3.5 and 5.0.
-- For 'category', you MUST choose one of the following options: ${foodCategories.join(', ')}.
-- For 'imageUrl', use placehold.co with appropriate dimensions (e.g., 400x300.png). Do NOT add text to the URL.
-- The 'data-ai-hint' should be 1-2 keywords for finding a real image later (e.g., 'margherita pizza').
-- The 'portionSize' should be a typical serving size, like 'Serves 1' or '12-inch'.
-- The 'flavorProfile' should be a short, descriptive phrase like 'Spicy & Tangy' or 'Rich & Creamy'.
+Based on the cuisine, invent a compelling menu of 5 to 7 items. Avoid generic dishes. Instead, create a balanced and authentic-feeling menu that could include a mix of appetizers, main courses, and perhaps a signature dessert or drink.
+
+For each item, provide:
+- name: Give it a unique and marketable name.
+- description: Write an appealing description that makes the dish sound irresistible.
+- price: A realistic price in USD for a delivery-focused restaurant.
+- category: A suitable category. You MUST choose from this list: ${foodCategories.join(', ')}.
+- imageUrl: Use https://placehold.co with appropriate dimensions (e.g., 400x300.png). Do NOT add text to the URL.
+- data-ai-hint: 1-2 keywords for finding a real image later (e.g., 'gourmet burger').
+- isVegetarian: Whether the dish is vegetarian.
+- rating: A plausible high rating between 3.5 and 5.0 to make the menu look attractive.
+- portionSize: A typical serving size (e.g., 'Serves 1', '12-inch', '6 pieces').
+- flavorProfile: A short, descriptive phrase (e.g., 'Spicy & Smoky', 'Rich & Umami').
+
+Crucially, the generated menu must be DYNAMIC and VARIED. A menu for a Thai restaurant should feel completely different from a menu for an Italian one. Draw deep on the culinary traditions of the specified cuisine.
 
 Your entire response MUST be only a valid JSON object that conforms to the following structure:
 {
@@ -89,7 +94,7 @@ Your entire response MUST be only a valid JSON object that conforms to the follo
     const { text } = await ai.generate({
         prompt: promptText,
         config: {
-            temperature: 0.8,
+            temperature: 0.9,
             responseMimeType: 'application/json'
         }
     });
