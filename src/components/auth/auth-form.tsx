@@ -1,4 +1,3 @@
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -34,7 +33,7 @@ const getFormSchema = (mode: "login" | "signup") => {
 };
 
 // TypeScript type for form values, ensuring it covers both schemas
-type AuthFormValues = z.infer<typeof baseSchema> & Partial<z.infer<typeof signupSchema>>;
+export type AuthFormValues = z.infer<typeof baseSchema> & Partial<z.infer<typeof signupSchema>>;
 
 
 interface AuthFormProps {
