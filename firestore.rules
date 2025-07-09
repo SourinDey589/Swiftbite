@@ -1,13 +1,14 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
+    // Helper Functions
     function isAuth() {
       return request.auth != null;
     }
-    
+
     function isUser(userId) {
       return request.auth.uid == userId;
     }
@@ -21,89 +22,88 @@ service cloud.firestore {
     }
 
     function isAgent() {
-        return isAuth() && getUserData(request.auth.uid).role == 'agent';
+      return isAuth() && getUserData(request.auth.uid).role == 'agent';
     }
 
     function isRestaurantOwner() {
-        return isAuth() && getUserData(request.auth.uid).role == 'restaurant';
+      return isAuth() && getUserData(request.auth.uid).role == 'restaurant';
     }
-    
-    function isRestaurantOwnerOf(restaurantId) {
-       return isRestaurantOwner() && get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.ownerId == request.auth.uid;
-    }
-    
-    // --- Rules Start Here ---
+
+    // --- Start of Document Rules ---
 
     match /users/{userId} {
-      // Admins can manage any user. Users can only manage their own data.
+      // Admins can read/update any user. Users can only read/update their own data.
       allow read, update: if isAdmin() || isUser(userId);
-      // New users are created via a separate function, so direct create is disallowed.
+      // Only admins can create users directly. Customers are created on signup.
       allow create: if isAdmin();
-      // Delete is a complex operation, disabled for now.
+      // Deleting users is a destructive action, disabled for safety.
       allow delete: if false;
     }
-    
+
     match /restaurants/{restaurantId} {
       // Anyone can view restaurant listings.
       allow get, list: if true;
-      // Only admins can create, delete, or modify restaurants.
+      // Only admins can create, update, or delete restaurants.
       allow create, update, delete: if isAdmin();
     }
     
-    match /orders/{orderId} {
-      // Define a variable to access the order document's data efficiently.
-      let order = get(/databases/$(database)/documents/orders/$(orderId)).data;
+    match /restaurant_applications/{applicationId} {
+      // Anyone can create a new application to become a partner.
+      allow create: if true;
+      // Only admins can read, update, or delete applications.
+      allow read, update, delete: if isAdmin();
+    }
 
-      // Create is allowed only for authenticated users (customers).
+    match /orders/{orderId} {
+      // An authenticated user (customer) can create an order.
       allow create: if isAuth();
 
-      // Read rule: Allow if user is owner, assigned agent, admin, restaurant owner, OR if it's an available order for any agent.
+      // Read access rules for a single order document.
       allow get: if isAuth() && (
-        isUser(order.userId) ||
-        (isAgent() && request.auth.uid == order.agentId) ||
+        // The user who placed the order can read it.
+        isUser(resource.data.userId) ||
+        // The admin can read any order.
         isAdmin() ||
-        isRestaurantOwnerOf(order.restaurantId) ||
-        (isAgent() && order.status == 'ready_for_pickup' && order.agentId == null)
+        // The agent assigned to the order can read it.
+        (isAgent() && resource.data.agentId == request.auth.uid) ||
+        // The owner of the restaurant for the order can read it.
+        (isRestaurantOwner() && resource.data.ownerId == request.auth.uid) ||
+        // Any agent can read an order that is available for pickup.
+        (isAgent() && resource.data.status == 'ready_for_pickup' && resource.data.agentId == null)
       );
       
-      // Allow list queries for admins, agents, and restaurant owners. Specific filters must be applied in the client query.
+      // List access rules for querying multiple orders.
+      // This allows queries to execute; specific filtering is done on the client.
       allow list: if isAdmin() || isAgent() || isRestaurantOwner();
       
-      // Update has complex rules based on role and status transitions
+      // Update rules are complex and depend on the user's role and the state transition.
       allow update: if isAuth() && (
-        // Admin has full override power
-        isAdmin() || 
+        // Admin has full override power.
+        isAdmin() ||
         
-        // Restaurant owner can manage their order states
-        (isRestaurantOwnerOf(resource.data.restaurantId) && (
+        // Restaurant owner can manage their order states.
+        (
+          isRestaurantOwner() && request.auth.uid == resource.data.ownerId && (
             (resource.data.status == 'pending' && (request.resource.data.status == 'confirmed' || request.resource.data.status == 'cancelled')) ||
             (resource.data.status == 'confirmed' && request.resource.data.status == 'preparing') ||
             (resource.data.status == 'preparing' && request.resource.data.status == 'ready_for_pickup')
-        )) ||
+          )
+        ) ||
         
-        // Agent can manage their assigned delivery states
-        (isAgent() && (
-            // Case 1: Agent accepts an assigned request
+        // Agent can manage their assigned delivery states.
+        (
+          isAgent() && (
+            // 1. Agent accepts a request assigned to them.
             (resource.data.status == 'pending_agent_acceptance' && resource.data.agentId == request.auth.uid && request.resource.data.status == 'out_for_delivery') ||
-            
-            // Case 2: Agent rejects an assigned request
+            // 2. Agent rejects a request assigned to them.
             (resource.data.status == 'pending_agent_acceptance' && resource.data.agentId == request.auth.uid && request.resource.data.status == 'ready_for_pickup' && request.resource.data.agentId == null) ||
-            
-            // Case 3: Agent claims a publicly available order
+            // 3. Agent claims a publicly available order.
             (resource.data.status == 'ready_for_pickup' && resource.data.agentId == null && request.resource.data.agentId == request.auth.uid && request.resource.data.status == 'out_for_delivery') ||
-            
-            // Case 4: Agent marks an active delivery as 'delivered'
+            // 4. Agent marks their active delivery as 'delivered'.
             (resource.data.status == 'out_for_delivery' && resource.data.agentId == request.auth.uid && request.resource.data.status == 'delivered')
-        ))
+          )
+        )
       );
     }
-    
-    match /restaurant_applications/{applicationId} {
-        // Anyone can create a new application
-        allow create: if true;
-        // Only admins can view, update, or delete applications
-        allow read, update, delete: if isAdmin();
-    }
-    
   }
 }
