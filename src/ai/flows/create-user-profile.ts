@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A flow to securely create a user profile document in Firestore.
@@ -11,7 +12,7 @@ import {z} from 'genkit';
 import { createUserDocument } from '@/data/db';
 import type { User } from '@/types';
 
-export const CreateUserProfileInputSchema = z.object({
+const CreateUserProfileInputSchema = z.object({
   uid: z.string().describe("The Firebase Auth UID of the new user."),
   email: z.string().email().describe("The user's email address."),
   fullName: z.string().describe("The user's full name."),
