@@ -63,7 +63,7 @@ const transformDocuments = <T extends { id: string }>(docSnaps: DocumentSnapshot
  * @param zone A region/zone identifier.
  * @returns A formatted custom ID string.
  */
-const generateCustomId = (prefix: 'CUS' | 'ORD', zone: string = 'GLOBAL'): string => {
+const generateCustomId = (prefix: 'CUS' | 'ORD' | 'USR', zone: string = 'GLOBAL'): string => {
   const date = new Date();
   const year = date.getFullYear();
   const month = (date.getMonth() + 1).toString().padStart(2, '0');
@@ -455,7 +455,7 @@ export const createUserDocument = async (userData: User): Promise<void> => {
   const userDocRef = doc(firestore, 'users', userData.uid);
   
   // Generate a custom ID if one isn't provided (for new users)
-  const customId = userData.customId || generateCustomId('CUS', 'GLOBAL');
+  const customId = userData.customId || generateCustomId('USR', 'GLOBAL');
 
   const dataToSave: Partial<User> & { uid: string; email: string | null; createdAt: Timestamp; role: UserRole; customId: string; } = {
     uid: userData.uid,
@@ -798,7 +798,7 @@ export const approveApplicationAndCreateRestaurant = async (
 
   try {
     console.log("[DB] Step 1: Creating Auth user for", application.email);
-    const tempPassword = Math.random().toString(36).slice(-8);
+    const tempPassword = Math.random().toString(36).slice(-8); // In a real app, email this to the user.
     const userCredential = await createUserWithEmailAndPassword(
       tempAuth,
       application.email,
@@ -816,7 +816,7 @@ export const approveApplicationAndCreateRestaurant = async (
     // Create a clean user object for the restaurant owner role
     const newUserDocData: User = {
       uid: newAuthUser.uid,
-      customId: generateCustomId('CUS'),
+      customId: generateCustomId('USR'),
       email: newAuthUser.email,
       fullName: application.ownerName,
       displayName: application.ownerName,
@@ -857,7 +857,7 @@ export const approveApplicationAndCreateRestaurant = async (
   } catch (error: any) {
     console.error("[DB] FULL ERROR in approveApplicationAndCreateRestaurant:", error);
     if (error.code === 'auth/email-already-in-use') {
-      throw new Error(`This applicant's email (${application.email}) is already in use.`);
+      throw new Error(`This applicant's email (${application.email}) is already in use. You cannot create a new user for them.`);
     }
     throw new Error(error.message || 'An unexpected error occurred during the approval process.');
   } finally {
