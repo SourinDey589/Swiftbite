@@ -19,26 +19,35 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { createRestaurantApplication } from "@/data/db";
-import { Loader2, Send } from "lucide-react";
+import { Loader2, Send, ArrowLeft, ArrowRight, User, Mail, Phone, Store, Utensils } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
-
+import { Progress } from "../ui/progress";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
+import { AnimatePresence, motion } from "framer-motion";
 
 const onboardingSchema = z.object({
   ownerName: z.string().min(2, "Owner name is required."),
-  restaurantName: z.string().min(2, "Restaurant name is required."),
   email: z.string().email("Please enter a valid email address."),
   phone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number."),
+  restaurantName: z.string().min(2, "Restaurant name is required."),
   city: z.string().min(2, "City is required."),
   cuisineType: z.string().min(3, "Cuisine type is required."),
   hasFssai: z.boolean().default(false).refine(val => val === true, {
-    message: "You must have an FSSAI license to register."
+    message: "You must have a valid FSSAI license to register."
   }),
 });
 
 type OnboardingFormValues = z.infer<typeof onboardingSchema>;
 
+const steps = [
+  { id: 'Step 1', name: 'Contact Information', fields: ['ownerName', 'email', 'phone'] },
+  { id: 'Step 2', name: 'Restaurant Details', fields: ['restaurantName', 'city', 'cuisineType'] },
+  { id: 'Step 3', name: 'Legal Confirmation', fields: ['hasFssai'] }
+];
+
 export function OnboardingForm() {
   const { toast } = useToast();
+  const [currentStep, setCurrentStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
@@ -55,7 +64,7 @@ export function OnboardingForm() {
     },
   });
 
-  const onSubmit = async (values: OnboardingFormValues) => {
+  const processForm = async (values: OnboardingFormValues) => {
     setIsSubmitting(true);
     try {
       await createRestaurantApplication(values);
@@ -78,62 +87,119 @@ export function OnboardingForm() {
     }
   };
 
+  const next = async () => {
+    const fields = steps[currentStep].fields as (keyof OnboardingFormValues)[];
+    const output = await form.trigger(fields, { shouldFocus: true });
+    if (!output) return;
+
+    if (currentStep < steps.length - 1) {
+      setCurrentStep(step => step + 1);
+    }
+  };
+
+  const prev = () => {
+    if (currentStep > 0) {
+      setCurrentStep(step => step - 1);
+    }
+  };
+
+  const progressValue = ((currentStep + 1) / steps.length) * 100;
+
   if (isSuccess) {
     return (
-      <Alert variant="default" className="bg-green-500/10 border-green-500/30">
-        <Send className="h-5 w-5 text-green-600" />
-        <AlertTitle className="font-headline text-green-700">Thank You!</AlertTitle>
-        <AlertDescription className="text-green-600">
-          Your partnership application has been received. Our team will get back to you within 24 hours.
-        </AlertDescription>
-         <Button onClick={() => setIsSuccess(false)} variant="link" className="text-green-700 px-0 h-auto mt-2">Submit another application</Button>
-      </Alert>
+        <Alert variant="default" className="bg-green-500/10 border-green-500/30">
+            <Send className="h-5 w-5 text-green-600" />
+            <AlertTitle className="font-headline text-green-700">Thank You!</AlertTitle>
+            <AlertDescription className="text-green-600">
+            Your partnership application has been received. Our team will get back to you within 24 hours.
+            </AlertDescription>
+            <Button onClick={() => setIsSuccess(false)} variant="link" className="text-green-700 px-0 h-auto mt-2">Submit another application</Button>
+        </Alert>
     )
   }
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <div className="grid md:grid-cols-2 gap-4">
-            <FormField control={form.control} name="ownerName" render={({ field }) => (<FormItem><FormLabel>Owner's Full Name</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem>)}/>
-            <FormField control={form.control} name="restaurantName" render={({ field }) => (<FormItem><FormLabel>Restaurant Name</FormLabel><FormControl><Input placeholder="The Golden Spoon" {...field} /></FormControl><FormMessage /></FormItem>)}/>
-        </div>
-        <FormField control={form.control} name="email" render={({ field }) => (<FormItem><FormLabel>Contact Email</FormLabel><FormControl><Input type="email" placeholder="contact@goldenspoon.com" {...field} /></FormControl><FormMessage /></FormItem>)}/>
-        <FormField control={form.control} name="phone" render={({ field }) => (<FormItem><FormLabel>Contact Phone</FormLabel><FormControl><Input type="tel" placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem>)}/>
-        <div className="grid md:grid-cols-2 gap-4">
-             <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="New York" {...field} /></FormControl><FormMessage /></FormItem>)}/>
-             <FormField control={form.control} name="cuisineType" render={({ field }) => (<FormItem><FormLabel>Primary Cuisine</FormLabel><FormControl><Input placeholder="Italian, Mexican" {...field} /></FormControl><FormMessage /></FormItem>)}/>
-        </div>
-        <FormField
-          control={form.control}
-          name="hasFssai"
-          render={({ field }) => (
-            <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-              <FormControl>
-                <Checkbox
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                />
-              </FormControl>
-              <div className="space-y-1 leading-none">
-                <FormLabel>
-                  I confirm that my restaurant has a valid FSSAI license.
-                </FormLabel>
-                <FormDescription>
-                  This is required for partnership verification.
-                </FormDescription>
-                 <FormMessage />
-              </div>
-            </FormItem>
-          )}
-        />
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? (<Loader2 className="mr-2 h-4 w-4 animate-spin" />) : (<Send className="mr-2 h-4 w-4" />)}
-          Submit Application
-        </Button>
-      </form>
-    </Form>
+    <Card className="shadow-2xl">
+        <CardHeader>
+            <CardTitle className="text-2xl font-headline">Become a SwiftBites Partner</CardTitle>
+            <CardDescription>Follow the steps to get your restaurant online.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <div className="mb-6">
+                <Progress value={progressValue} className="h-2" />
+                <p className="text-sm text-muted-foreground mt-2 text-center">{steps[currentStep].id}: {steps[currentStep].name}</p>
+            </div>
+            
+            <Form {...form}>
+            <form onSubmit={form.handleSubmit(processForm)} className="space-y-6">
+                <AnimatePresence mode="wait">
+                    <motion.div
+                        key={currentStep}
+                        initial={{ x: 30, opacity: 0 }}
+                        animate={{ x: 0, opacity: 1 }}
+                        exit={{ x: -30, opacity: 0 }}
+                        transition={{ duration: 0.3 }}
+                    >
+                        {currentStep === 0 && (
+                            <div className="space-y-6">
+                                <FormField control={form.control} name="ownerName" render={({ field }) => (<FormItem><FormLabel>Owner's Full Name</FormLabel><FormControl><div className="relative"><User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="John Doe" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="email" render={({ field }) => (<FormItem><FormLabel>Contact Email</FormLabel><FormControl><div className="relative"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" type="email" placeholder="contact@goldenspoon.com" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="phone" render={({ field }) => (<FormItem><FormLabel>Contact Phone</FormLabel><FormControl><div className="relative"><Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" type="tel" placeholder="+1234567890" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                            </div>
+                        )}
+                        {currentStep === 1 && (
+                            <div className="space-y-6">
+                                <FormField control={form.control} name="restaurantName" render={({ field }) => (<FormItem><FormLabel>Restaurant Name</FormLabel><FormControl><div className="relative"><Store className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="The Golden Spoon" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="New York" {...field} /></FormControl><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="cuisineType" render={({ field }) => (<FormItem><FormLabel>Primary Cuisine</FormLabel><FormControl><div className="relative"><Utensils className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="Italian, Mexican" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                            </div>
+                        )}
+                        {currentStep === 2 && (
+                             <FormField
+                                control={form.control}
+                                name="hasFssai"
+                                render={({ field }) => (
+                                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                                    <FormControl>
+                                        <Checkbox
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                        />
+                                    </FormControl>
+                                    <div className="space-y-1 leading-none">
+                                        <FormLabel>
+                                        I confirm that my restaurant has a valid FSSAI license.
+                                        </FormLabel>
+                                        <FormDescription>
+                                        This is required for partnership verification.
+                                        </FormDescription>
+                                         <FormMessage />
+                                    </div>
+                                    </FormItem>
+                                )}
+                                />
+                        )}
+                    </motion.div>
+                </AnimatePresence>
+                
+                <div className="flex justify-between pt-4">
+                    <Button type="button" onClick={prev} disabled={currentStep === 0 || isSubmitting} variant="outline">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                    </Button>
+                    {currentStep < steps.length - 1 ? (
+                        <Button type="button" onClick={next} disabled={isSubmitting}>
+                            Next <ArrowRight className="ml-2 h-4 w-4" />
+                        </Button>
+                    ) : (
+                        <Button type="submit" disabled={isSubmitting}>
+                            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+                            Submit Application
+                        </Button>
+                    )}
+                </div>
+            </form>
+            </Form>
+        </CardContent>
+    </Card>
   );
 }
-
-    

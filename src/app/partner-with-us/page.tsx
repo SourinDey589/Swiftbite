@@ -3,9 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OnboardingForm } from "@/components/partner/onboarding-form";
 import { ArrowRight, BadgeCheck, Mail, MessageSquare, Rocket } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const benefits = [
     { title: "More Profit", description: "Keep up to 30% more of your revenue than other platforms thanks to our low-fee model." },
@@ -180,17 +180,10 @@ export default function PartnerWithUsPage() {
                         <Rocket className="h-12 w-12 text-primary mb-4" />
                         <h2 className="text-3xl font-bold font-headline text-primary">Ready to Get Started?</h2>
                         <p className="text-lg text-muted-foreground mt-4 mb-8">
-                            Your customers are waiting. Let’s get your restaurant online, fast. Fill out the partnership form—it takes less than 3 minutes. No fees. No pressure.
+                            Your customers are waiting. Let’s get your restaurant online, fast. Fill out our streamlined partnership form—it takes less than 3 minutes. No fees. No pressure.
                         </p>
                     </div>
-                    <Card className="shadow-2xl">
-                        <CardHeader>
-                            <CardTitle className="text-2xl font-headline">Become a SwiftBites Partner</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <OnboardingForm />
-                        </CardContent>
-                    </Card>
+                    <OnboardingForm />
                 </div>
             </section>
 
