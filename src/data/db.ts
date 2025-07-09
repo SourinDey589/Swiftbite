@@ -793,28 +793,28 @@ export const approveApplicationAndCreateRestaurant = async (
   }
 
   const batch = writeBatch(firestore);
-  const usersRef = collection(firestore, 'users');
-  const q = query(usersRef, where("email", "==", application.email), limit(1));
+  
+  // Use a more reliable method to check for existing user
+  const allUsers = await getAllUsers();
+  const existingUser = allUsers.find(u => u.email === application.email);
 
-  const existingUserSnapshot = await getDocs(q);
   let ownerId: string;
   
   const restaurantDocRef = doc(collection(firestore, 'restaurants'));
 
-  if (!existingUserSnapshot.empty) {
+  if (existingUser) {
     // --- USER ALREADY EXISTS ---
-    const existingUserDoc = existingUserSnapshot.docs[0];
-    ownerId = existingUserDoc.id;
+    ownerId = existingUser.uid;
     const userDocRef = doc(firestore, 'users', ownerId);
 
     console.log(`[DB] Existing user found with email ${application.email}, UID: ${ownerId}. Linking restaurant and ensuring role.`);
     
-    // Update existing user's role, name, phone, and link to the new restaurant
+    // Update existing user's role to 'restaurant' and link to the new restaurant
     batch.update(userDocRef, {
       role: 'restaurant',
       restaurantId: restaurantDocRef.id,
-      fullName: application.ownerName,
-      phone: application.phone,
+      fullName: application.ownerName, // Also update name from application
+      phone: application.phone, // and phone
     });
 
   } else {
@@ -852,8 +852,8 @@ export const approveApplicationAndCreateRestaurant = async (
 
     } catch (error: any) {
         if (error.code === 'auth/email-already-in-use') {
-             console.error("[DB] Race condition or unexpected state: Auth user exists but Firestore doc doesn't. Linking to existing auth user.");
-             // This is a fallback. If somehow an auth user exists without a firestore doc, this will throw a more specific error for the admin.
+             console.error("[DB] Race condition or unexpected state: Auth user exists but Firestore doc doesn't.");
+             // This can happen if a user was created in Auth but the Firestore doc creation failed previously.
              throw new Error("This applicant's email is already in use by an authenticated account, but their user profile could not be found. Please contact support to resolve this manually.");
         }
         console.error("[DB] Critical error during new user creation in approval flow:", error);
