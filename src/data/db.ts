@@ -788,8 +788,8 @@ export const approveApplicationAndCreateRestaurant = async (
   if (!application.id) {
     throw new Error("Application ID is missing.");
   }
-
-  // Use a unique name for the temporary app to avoid conflicts
+  
+  console.log("[DB] Starting approval for application:", application.id);
   const tempAppName = `new-owner-app-${Date.now()}`;
   const tempApp = initializeApp(firebaseConfig, tempAppName);
   const tempAuth = getAuth(tempApp);
@@ -797,68 +797,75 @@ export const approveApplicationAndCreateRestaurant = async (
   let newAuthUser: FirebaseUser;
 
   try {
-    // Step 1: Create Auth user
-    const tempPassword = Math.random().toString(36).slice(-8); // Create random password
+    console.log("[DB] Step 1: Creating Auth user for", application.email);
+    const tempPassword = Math.random().toString(36).slice(-8);
     const userCredential = await createUserWithEmailAndPassword(
       tempAuth,
       application.email,
       tempPassword
     );
     newAuthUser = userCredential.user;
+    console.log("[DB] Auth user created successfully:", newAuthUser.uid);
 
-    // Step 2: Prepare all Firestore writes in a batch
+    console.log("[DB] Step 2: Preparing Firestore batch write.");
     const batch = writeBatch(firestore);
 
-    // Doc ref for the new user
     const userDocRef = doc(firestore, 'users', newAuthUser.uid);
-    
-    // Doc ref for the new restaurant
-    const restaurantDocRef = doc(collection(firestore, 'restaurants')); // Auto-generate ID
+    const restaurantDocRef = doc(collection(firestore, 'restaurants'));
 
     const newUserDocData: User = {
       uid: newAuthUser.uid,
       customId: generateCustomId('CUS'),
       email: newAuthUser.email,
       fullName: application.ownerName,
+      displayName: application.ownerName,
       phone: application.phone,
       createdAt: new Date(),
       role: 'restaurant',
-      restaurantId: restaurantDocRef.id, // Assign restaurant ID to user
+      restaurantId: restaurantDocRef.id,
+      availabilityStatus: undefined,
+      deliveriesCompleted: 0,
+      totalEarnings: 0,
+      pendingPayout: 0,
+      lastPayoutDate: null,
     };
     batch.set(userDocRef, newUserDocData);
-    
+    console.log("[DB] Added new user document to batch.");
+
     const newRestaurantDocData: Omit<Restaurant, 'id'> = {
-        ...restaurantData,
-        ownerId: newAuthUser.uid,
-        createdAt: new Date(),
-        updatedAt: new Date(),
+      ...restaurantData,
+      ownerId: newAuthUser.uid,
+      createdAt: new Date(),
+      updatedAt: new Date(),
     };
     batch.set(restaurantDocRef, newRestaurantDocData);
+    console.log("[DB] Added new restaurant document to batch.");
 
-    // Doc ref for the application
     const appDocRef = doc(firestore, 'restaurant_applications', application.id);
     batch.update(appDocRef, {
       status: 'approved',
       updatedAt: Timestamp.now(),
       assignedUserId: newAuthUser.uid,
     });
+    console.log("[DB] Added application update to batch.");
 
-    // Step 3: Commit the batch
+    console.log("[DB] Step 3: Committing batch write.");
     await batch.commit();
+    console.log("[DB] Batch commit successful.");
 
-    // Step 4: Return the newly created restaurant data
     const newRestaurant = { ...newRestaurantDocData, id: restaurantDocRef.id };
-    console.log(`[DB] Successfully approved application and created restaurant ${newRestaurant.id} for owner ${newAuthUser.uid}`);
+    console.log(`[DB] Successfully approved application. New Restaurant ID: ${newRestaurant.id}, Owner ID: ${newAuthUser.uid}`);
+    
     return newRestaurant;
 
   } catch (error: any) {
-    console.error("[DB] Error in approveApplicationAndCreateRestaurant:", error);
+    console.error("[DB] FULL ERROR in approveApplicationAndCreateRestaurant:", error);
     if (error.code === 'auth/email-already-in-use') {
-      throw new Error(`This applicant's email (${application.email}) is already associated with an existing user account.`);
+      throw new Error(`This applicant's email (${application.email}) is already in use.`);
     }
-    // Re-throw a more generic error for other cases
-    throw new Error('An unexpected error occurred during the approval process. Please check the logs.');
+    throw new Error(error.message || 'An unexpected error occurred during the approval process.');
   } finally {
+    console.log("[DB] Finalizing approval process, cleaning up temporary app.");
     await deleteApp(tempApp);
   }
 };
