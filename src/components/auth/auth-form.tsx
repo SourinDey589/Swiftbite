@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -73,7 +74,7 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
                   <FormControl>
                     <div className="relative">
                       <ChefHat className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input placeholder="Chef John Doe" {...field} className="pl-10" />
+                      <Input placeholder="Chef John Doe" {...field} className="pl-10" suppressHydrationWarning />
                     </div>
                   </FormControl>
                   <FormMessage />
@@ -89,7 +90,7 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
                   <FormControl>
                     <div className="relative">
                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                       <Input placeholder="+1234567890" {...field} type="tel" className="pl-10" />
+                       <Input placeholder="+1234567890" {...field} type="tel" className="pl-10" suppressHydrationWarning />
                     </div>
                   </FormControl>
                   <FormMessage />
@@ -107,7 +108,7 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
               <FormControl>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input placeholder="you@example.com" {...field} type="email" className="pl-10" />
+                  <Input placeholder="you@example.com" {...field} type="email" className="pl-10" suppressHydrationWarning />
                 </div>
               </FormControl>
               <FormMessage />
@@ -123,7 +124,7 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
               <FormControl>
                 <div className="relative">
                   <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input placeholder="Your Secret Ingredient" {...field} type="password" className="pl-10" />
+                  <Input placeholder="Your Secret Ingredient" {...field} type="password" className="pl-10" suppressHydrationWarning />
                 </div>
               </FormControl>
               <FormMessage />
@@ -131,7 +132,7 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
           )}
         />
         {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-        <Button type="submit" className="w-full transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-primary/30" disabled={loading}>
+        <Button type="submit" className="w-full transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-primary/30" disabled={loading} suppressHydrationWarning>
           {loading ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
