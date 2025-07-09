@@ -467,14 +467,14 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     createdAt: userData.createdAt instanceof Date ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
     role: userData.role || 'customer',
     restaurantId: userData.restaurantId || null, // Include restaurantId
-    deliveriesCompleted: userData.deliveriesCompleted || 0,
-    totalEarnings: userData.totalEarnings || 0,
-    pendingPayout: userData.pendingPayout || 0,
-    lastPayoutDate: userData.lastPayoutDate || null,
   };
 
   if (userData.role === 'agent') {
     dataToSave.availabilityStatus = userData.availabilityStatus || 'available';
+    dataToSave.deliveriesCompleted = userData.deliveriesCompleted || 0;
+    dataToSave.totalEarnings = userData.totalEarnings || 0;
+    dataToSave.pendingPayout = userData.pendingPayout || 0;
+    dataToSave.lastPayoutDate = userData.lastPayoutDate || null;
   }
 
   console.log(`[DB] Attempting to create/update user document at path: users/${userData.uid} with data:`, JSON.stringify(dataToSave));
@@ -813,6 +813,7 @@ export const approveApplicationAndCreateRestaurant = async (
     const userDocRef = doc(firestore, 'users', newAuthUser.uid);
     const restaurantDocRef = doc(collection(firestore, 'restaurants'));
 
+    // Create a clean user object for the restaurant owner role
     const newUserDocData: User = {
       uid: newAuthUser.uid,
       customId: generateCustomId('CUS'),
@@ -823,11 +824,6 @@ export const approveApplicationAndCreateRestaurant = async (
       createdAt: new Date(),
       role: 'restaurant',
       restaurantId: restaurantDocRef.id,
-      availabilityStatus: undefined,
-      deliveriesCompleted: 0,
-      totalEarnings: 0,
-      pendingPayout: 0,
-      lastPayoutDate: null,
     };
     batch.set(userDocRef, newUserDocData);
     console.log("[DB] Added new user document to batch.");
@@ -869,3 +865,5 @@ export const approveApplicationAndCreateRestaurant = async (
     await deleteApp(tempApp);
   }
 };
+
+    
