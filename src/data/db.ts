@@ -777,8 +777,8 @@ export const updateRestaurantApplicationStatus = async (applicationId: string, s
 
 /**
  * Approves an application by intelligently handling both new and existing users.
- * - If user with email exists, it updates their role and links the new restaurant.
- * - If user is new, it creates a new auth user and Firestore profile.
+ * If a user with the applicant's email exists, it links the new restaurant to them.
+ * If the user is new, it creates a new auth user and Firestore profile.
  * All operations are performed in a single atomic batch write.
  * @param application The original application data.
  * @param restaurantData The final restaurant data from the form.
@@ -798,7 +798,6 @@ export const approveApplicationAndCreateRestaurant = async (
 
   const existingUserSnapshot = await getDocs(q);
   let ownerId: string;
-  let isNewUser = false;
   
   const restaurantDocRef = doc(collection(firestore, 'restaurants'));
 
@@ -808,17 +807,18 @@ export const approveApplicationAndCreateRestaurant = async (
     ownerId = existingUserDoc.id;
     const userDocRef = doc(firestore, 'users', ownerId);
 
-    console.log(`[DB] Existing user found with email ${application.email}, UID: ${ownerId}. Upgrading role.`);
+    console.log(`[DB] Existing user found with email ${application.email}, UID: ${ownerId}. Linking restaurant and ensuring role.`);
     
-    // Update existing user's role and link to the new restaurant
+    // Update existing user's role, name, phone, and link to the new restaurant
     batch.update(userDocRef, {
       role: 'restaurant',
       restaurantId: restaurantDocRef.id,
+      fullName: application.ownerName,
+      phone: application.phone,
     });
 
   } else {
     // --- USER DOES NOT EXIST, CREATE NEW ONE ---
-    isNewUser = true;
     console.log(`[DB] No user found for ${application.email}. Creating new auth user.`);
 
     const tempAppName = `approval-app-${Date.now()}`;
@@ -826,8 +826,14 @@ export const approveApplicationAndCreateRestaurant = async (
     const tempAuth = getAuth(tempApp);
     
     try {
-      const tempPassword = Math.random().toString(36).slice(-8); // In a real app, send this securely
-      const userCredential = await createUserWithEmailAndPassword(tempAuth, application.email, tempPassword);
+      // In a real app, this password would be temporary and sent securely to the user to change.
+      const tempPassword = Math.random().toString(36).slice(-8); 
+      console.log("[DB] Step 1: Creating Auth user for", application.email);
+      const userCredential = await createUserWithEmailAndPassword(
+        tempAuth,
+        application.email,
+        tempPassword
+      );
       ownerId = userCredential.user.uid;
       
       const newUserDocRef = doc(firestore, 'users', ownerId);
@@ -845,8 +851,12 @@ export const approveApplicationAndCreateRestaurant = async (
       console.log(`[DB] New user auth and profile created for UID: ${ownerId}.`);
 
     } catch (error: any) {
+        if (error.code === 'auth/email-already-in-use') {
+             console.error("[DB] Race condition or unexpected state: Auth user exists but Firestore doc doesn't. Linking to existing auth user.");
+             // This is a fallback. If somehow an auth user exists without a firestore doc, this will throw a more specific error for the admin.
+             throw new Error("This applicant's email is already in use by an authenticated account, but their user profile could not be found. Please contact support to resolve this manually.");
+        }
         console.error("[DB] Critical error during new user creation in approval flow:", error);
-        // This catch is for the auth creation itself, which shouldn't happen now but is good for safety.
         throw new Error("Failed to create the new user account during approval. The email may be malformed or another auth error occurred.");
     } finally {
         await deleteApp(tempApp);
@@ -879,5 +889,3 @@ export const approveApplicationAndCreateRestaurant = async (
     throw new Error('An unexpected error occurred during the final step of the approval process. The database may be in an inconsistent state.');
   }
 };
-
-    

@@ -59,7 +59,6 @@ interface RestaurantFormProps {
   defaultValues?: Partial<Restaurant>;
   owners: User[];
   supportManagers: User[];
-  predefinedOwnerId?: string | null;
   isApprovalFlow?: boolean;
   id?: string;
   hideSubmitButton?: boolean;
@@ -71,7 +70,6 @@ export function RestaurantForm({
   defaultValues, 
   owners, 
   supportManagers, 
-  predefinedOwnerId, 
   isApprovalFlow = false,
   id,
   hideSubmitButton = false,
@@ -104,15 +102,12 @@ export function RestaurantForm({
 
   const ownerId = form.watch('ownerId');
   useEffect(() => {
-    if (predefinedOwnerId) {
-        form.setValue('ownerId', predefinedOwnerId);
-    }
     const owner = owners.find(o => o.uid === ownerId);
     setSelectedOwner(owner || null);
-  }, [ownerId, owners, predefinedOwnerId, form]);
+  }, [ownerId, owners]);
 
   const handleSubmit = (values: RestaurantFormValues) => {
-    if (!values.ownerId) {
+    if (!isApprovalFlow && !values.ownerId) {
         form.setError("ownerId", { type: "manual", message: "An owner must be assigned for a manual entry." });
         return;
     }
@@ -137,8 +132,8 @@ export function RestaurantForm({
         <div className="p-4 border rounded-lg">
           <h3 className="text-lg font-medium mb-4">Contact & Location</h3>
           <div className="grid md:grid-cols-2 gap-6">
-            <FormField control={form.control} name="contactPhone" render={({ field }) => ( <FormItem><FormLabel>Contact Phone</FormLabel><FormControl><Input placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem> )}/>
-            <FormField control={form.control} name="contactEmail" render={({ field }) => ( <FormItem><FormLabel>Contact Email</FormLabel><FormControl><Input placeholder="contact@restaurant.com" {...field} /></FormControl><FormMessage /></FormItem> )}/>
+            <FormField control={form.control} name="contactPhone" render={({ field }) => ( <FormItem><FormLabel>Contact Phone</FormLabel><FormControl><Input placeholder="+1234567890" {...field} disabled={isApprovalFlow} /></FormControl><FormMessage /></FormItem> )}/>
+            <FormField control={form.control} name="contactEmail" render={({ field }) => ( <FormItem><FormLabel>Contact Email</FormLabel><FormControl><Input placeholder="contact@restaurant.com" {...field} disabled={isApprovalFlow} /></FormControl><FormMessage /></FormItem> )}/>
             <FormField control={form.control} name="address" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Full Address</FormLabel><FormControl><Textarea placeholder="123 Pizza Lane, Flavor Town, 12345" {...field} /></FormControl><FormMessage /></FormItem> )}/>
             <FormField control={form.control} name="latitude" render={({ field }) => ( <FormItem><FormLabel>Latitude</FormLabel><FormControl><Input type="number" step="any" placeholder="40.7128" {...field} /></FormControl><FormMessage /></FormItem> )}/>
             <FormField control={form.control} name="longitude" render={({ field }) => ( <FormItem><FormLabel>Longitude</FormLabel><FormControl><Input type="number" step="any" placeholder="-74.0060" {...field} /></FormControl><FormMessage /></FormItem> )}/>
@@ -168,25 +163,18 @@ export function RestaurantForm({
         <div className="p-4 border rounded-lg">
           <h3 className="text-lg font-medium mb-4">Ownership & Status</h3>
            <div className="grid md:grid-cols-2 gap-6">
-              <FormField control={form.control} name="ownerId" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Restaurant Owner</FormLabel>
-                  <Select 
-                    onValueChange={field.onChange} 
-                    value={field.value} 
-                    disabled={!!predefinedOwnerId}
-                  >
-                    <FormControl><SelectTrigger><SelectValue placeholder="Select an owner..." /></SelectTrigger></FormControl>
-                    <SelectContent>{owners.map(o => <SelectItem key={o.uid} value={o.uid}>{o.fullName || o.email} ({o.role})</SelectItem>)}</SelectContent>
-                  </Select>
-                  {isApprovalFlow ? (
-                    <FormDescription>Select an existing user to own this restaurant. If they don't exist, create them in User Management first.</FormDescription>
-                  ) : selectedOwner ? (
-                      <FormDescription>Selected Owner: {selectedOwner.fullName}</FormDescription>
-                  ) : null}
-                  <FormMessage />
-                </FormItem>
-              )}/>
+              {!isApprovalFlow && (
+                <FormField control={form.control} name="ownerId" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Restaurant Owner</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl><SelectTrigger><SelectValue placeholder="Select an owner..." /></SelectTrigger></FormControl>
+                      <SelectContent>{owners.map(o => <SelectItem key={o.uid} value={o.uid}>{o.fullName || o.email} ({o.role})</SelectItem>)}</SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}/>
+              )}
               <FormField control={form.control} name="supportManagerId" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Support Manager (Optional)</FormLabel>

@@ -241,12 +241,14 @@ export default function NewRestaurantPage() {
         </CardHeader>
         <CardContent>
           <RestaurantForm 
+            id={approvalFormId}
             onSubmit={handleSubmit} 
             isSubmitting={isSubmitting} 
             owners={owners}
             supportManagers={supportManagers}
             defaultValues={defaultValues}
-            predefinedOwnerId={isApprovalFlow ? application?.assignedUserId : undefined}
+            isApprovalFlow={isApprovalFlow}
+            hideSubmitButton={isApprovalFlow}
           />
         </CardContent>
 
@@ -277,7 +279,6 @@ export default function NewRestaurantPage() {
             <Button
               form={approvalFormId}
               type="submit"
-              onClick={() => form.handleSubmit(handleSubmit)()}
               disabled={isSubmitting || isRejecting}
             >
               {isSubmitting ? (
