@@ -95,7 +95,17 @@ Your entire response MUST be only a valid JSON object that conforms to the follo
     });
 
     try {
-        const parsedJson = JSON.parse(text);
+        let jsonText = text;
+        const jsonStartIndex = jsonText.indexOf('{');
+        const jsonEndIndex = jsonText.lastIndexOf('}');
+
+        if (jsonStartIndex === -1 || jsonEndIndex === -1) {
+            throw new Error("No valid JSON object found in the AI response.");
+        }
+        
+        jsonText = jsonText.substring(jsonStartIndex, jsonEndIndex + 1);
+
+        const parsedJson = JSON.parse(jsonText);
         const validationResult = GenerateMenuOutputSchema.safeParse(parsedJson);
 
         if (!validationResult.success) {
