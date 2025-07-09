@@ -115,6 +115,11 @@ export default {
           '50%': { transform: 'translateY(-20px)' },
           '100%': { transform: 'translateY(0px)' },
         },
+        'pulse-slow': {
+          '50%': {
+            opacity: '.75',
+          },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
@@ -123,6 +128,7 @@ export default {
         'fade-in-up': 'fade-in-up 0.6s ease-out forwards',
         'subtle-bounce': 'subtle-bounce 2s infinite',
         'float': 'float 6s ease-in-out infinite',
+        'pulse-slow': 'pulse-slow 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
       },
     },
   },

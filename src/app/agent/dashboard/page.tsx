@@ -24,10 +24,34 @@ import { collection, onSnapshot, query, where, Timestamp } from "firebase/firest
 import { firestore } from "@/lib/firebase-config";
 import Image from "next/image";
 import AgentHero from "@/components/Assets/delivery-agent-hero-section.png";
+import { motion, AnimatePresence } from "framer-motion";
 
 const FADE_DURATION_MS = 700;
 const TYPEWRITER_SPEED = 50;
 const PAUSE_DURATION = 3500;
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { y: 20, opacity: 0 },
+  visible: {
+    y: 0,
+    opacity: 1,
+    transition: {
+      type: "spring",
+      stiffness: 100,
+    },
+  },
+};
+
 
 export default function AgentDashboardPage() {
   const { user, isLoggedIn, loading: authLoading, isAgent } = useAuth();
@@ -39,6 +63,8 @@ export default function AgentDashboardPage() {
   
   const [loadingAssigned, setLoadingAssigned] = useState(true);
   const [loadingAvailable, setLoadingAvailable] = useState(true);
+
+  const [processingOrderId, setProcessingOrderId] = useState<string | null>(null);
   
   // Typewriter effect state
   const [textIndex, setTextIndex] = useState(0);
@@ -186,26 +212,33 @@ export default function AgentDashboardPage() {
 
   const handleAcceptOrder = async (orderId: string) => {
     if (!user) return;
+    setProcessingOrderId(orderId);
     try {
       await agentAcceptOrder(orderId, user.uid);
       toast({ title: "Order Accepted!", description: "The delivery has been added to your active deliveries.", variant: "default" });
     } catch (error) {
       toast({ title: "Failed to accept order", description: String(error), variant: "destructive" });
+    } finally {
+      setProcessingOrderId(null);
     }
   };
 
   const handleRejectOrder = async (orderId: string) => {
     if (!user) return;
+    setProcessingOrderId(orderId);
     try {
       await agentRejectOrder(orderId, user.uid);
       toast({ title: "Order Rejected", description: "The order has been returned to the assignment pool.", variant: "default" });
     } catch (error) {
       toast({ title: "Failed to reject order", description: String(error), variant: "destructive" });
+    } finally {
+      setProcessingOrderId(null);
     }
   };
   
   const handleClaimOrder = async (order: Order) => {
     if (!user) return;
+    setProcessingOrderId(order.id);
     try {
       await agentClaimOrder(order.id, user);
       toast({
@@ -215,11 +248,14 @@ export default function AgentDashboardPage() {
       });
     } catch (error) {
       toast({ title: "Failed to claim order", description: String(error), variant: "destructive" });
+    } finally {
+      setProcessingOrderId(null);
     }
   };
 
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
     if (!user) return;
+    setProcessingOrderId(orderId);
     try {
       await agentUpdateOrderStatus(orderId, user.uid, newStatus);
       toast({
@@ -230,6 +266,8 @@ export default function AgentDashboardPage() {
     } catch (error) {
       console.error("Failed to update order status:", error);
       toast({ title: "Status Update Failed", description: String(error), variant: "destructive" });
+    } finally {
+      setProcessingOrderId(null);
     }
   };
   
@@ -340,35 +378,45 @@ export default function AgentDashboardPage() {
               {loadingAvailable ? <Loader2 className="animate-spin" /> : availableOrders.length === 0 ? (
                 <p className="text-muted-foreground pl-2">No jobs available right now. Check back soon!</p>
               ) : (
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {availableOrders.map(order => (
-                    <Card key={order.id} className="shadow-lg hover:shadow-xl transition-shadow flex flex-col bg-accent/10 border-accent">
-                      <CardHeader>
-                        <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
-                        <CardDescription>
-                          From: <span className="font-semibold text-primary">{order.restaurantName}</span>
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent className="flex-grow space-y-3">
-                         <div className="flex items-start gap-2 text-sm">
-                            <Store className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                            <p className="font-semibold">{order.restaurantAddress || 'N/A'}</p>
-                        </div>
-                        <div className="flex items-start gap-2 text-sm">
-                          <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                          <p className="font-semibold">{order.deliveryAddress}</p>
-                        </div>
-                        <p className="text-sm text-muted-foreground pt-2">Ready at: {format(new Date(order.updatedAt || order.orderDate), "h:mm a")}</p>
-                         <p className="font-semibold">Total: ${order.totalAmount.toFixed(2)}</p>
-                      </CardContent>
-                      <CardFooter>
-                        <Button onClick={() => handleClaimOrder(order)} className="w-full">
-                          <Check className="mr-2 h-4 w-4" /> Accept Delivery
-                        </Button>
-                      </CardFooter>
-                    </Card>
-                  ))}
-                </div>
+                <motion.div 
+                  className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
+                  variants={containerVariants}
+                  initial="hidden"
+                  animate="visible"
+                >
+                  <AnimatePresence>
+                    {availableOrders.map(order => (
+                      <motion.div key={order.id} variants={itemVariants} layout>
+                        <Card className="shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col bg-accent/10 border-accent animate-pulse-slow">
+                          <CardHeader>
+                            <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
+                            <CardDescription>
+                              From: <span className="font-semibold text-primary">{order.restaurantName}</span>
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent className="flex-grow space-y-3">
+                             <div className="flex items-start gap-2 text-sm">
+                                <Store className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                                <p className="font-semibold">{order.restaurantAddress || 'N/A'}</p>
+                            </div>
+                            <div className="flex items-start gap-2 text-sm">
+                              <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                              <p className="font-semibold">{order.deliveryAddress}</p>
+                            </div>
+                            <p className="text-sm text-muted-foreground pt-2">Ready at: {format(new Date(order.updatedAt || order.orderDate), "h:mm a")}</p>
+                             <p className="font-semibold">Total: ${order.totalAmount.toFixed(2)}</p>
+                          </CardContent>
+                          <CardFooter>
+                            <Button onClick={() => handleClaimOrder(order)} className="w-full" disabled={processingOrderId === order.id}>
+                              {processingOrderId === order.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
+                              Claim Delivery
+                            </Button>
+                          </CardFooter>
+                        </Card>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </motion.div>
               )}
             </section>
 
@@ -382,40 +430,51 @@ export default function AgentDashboardPage() {
               {requests.length === 0 ? (
                 <p className="text-muted-foreground pl-2">No new requests assigned directly to you.</p>
               ) : (
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {requests.map(order => (
-                    <Card key={order.id} className="shadow-lg hover:shadow-xl transition-shadow flex flex-col">
-                      <CardHeader>
-                        <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
-                        <CardDescription>
-                          From: <span className="font-semibold text-primary">{order.restaurantName}</span>
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent className="flex-grow space-y-3">
-                         <div className="flex items-start gap-2 text-sm">
-                            <Store className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                             <p className="font-semibold">{order.restaurantAddress || 'N/A'}</p>
-                        </div>
-                        <div className="flex items-start gap-2 text-sm">
-                          <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                          <p className="font-semibold">{order.deliveryAddress}</p>
-                        </div>
-                        <p className="text-sm text-muted-foreground pt-2">
-                          Assigned: {format(new Date(order.updatedAt || order.orderDate), "MMM d, h:mm a")}
-                        </p>
-                         <p className="font-semibold">Total: ${order.totalAmount.toFixed(2)}</p>
-                      </CardContent>
-                      <CardFooter className="flex justify-between gap-2">
-                        <Button onClick={() => handleAcceptOrder(order.id)} className="w-full">
-                          <Check className="mr-2 h-4 w-4" /> Accept
-                        </Button>
-                        <Button onClick={() => handleRejectOrder(order.id)} variant="destructive" className="w-full">
-                          <X className="mr-2 h-4 w-4" /> Reject
-                        </Button>
-                      </CardFooter>
-                    </Card>
-                  ))}
-                </div>
+                <motion.div 
+                  className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
+                  variants={containerVariants}
+                  initial="hidden"
+                  animate="visible"
+                >
+                  <AnimatePresence>
+                    {requests.map(order => (
+                      <motion.div key={order.id} variants={itemVariants} layout>
+                        <Card className="shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col bg-primary/5">
+                          <CardHeader>
+                            <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
+                            <CardDescription>
+                              From: <span className="font-semibold text-primary">{order.restaurantName}</span>
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent className="flex-grow space-y-3">
+                             <div className="flex items-start gap-2 text-sm">
+                                <Store className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                                 <p className="font-semibold">{order.restaurantAddress || 'N/A'}</p>
+                            </div>
+                            <div className="flex items-start gap-2 text-sm">
+                              <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                              <p className="font-semibold">{order.deliveryAddress}</p>
+                            </div>
+                            <p className="text-sm text-muted-foreground pt-2">
+                              Assigned: {format(new Date(order.updatedAt || order.orderDate), "MMM d, h:mm a")}
+                            </p>
+                             <p className="font-semibold">Total: ${order.totalAmount.toFixed(2)}</p>
+                          </CardContent>
+                          <CardFooter className="flex justify-between gap-2">
+                            <Button onClick={() => handleAcceptOrder(order.id)} className="w-full" disabled={processingOrderId === order.id}>
+                               {processingOrderId === order.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
+                               Accept
+                            </Button>
+                            <Button onClick={() => handleRejectOrder(order.id)} variant="destructive" className="w-full" disabled={processingOrderId === order.id}>
+                              {processingOrderId === order.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <X className="mr-2 h-4 w-4" />}
+                              Reject
+                            </Button>
+                          </CardFooter>
+                        </Card>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </motion.div>
               )}
             </section>
 
@@ -429,62 +488,74 @@ export default function AgentDashboardPage() {
                {activeDeliveries.length === 0 ? (
                 <p className="text-muted-foreground pl-2">You have no active deliveries.</p>
               ) : (
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {activeDeliveries.map((order) => (
-                    <Card key={order.id} className="shadow-lg hover:shadow-xl transition-shadow flex flex-col">
-                      <CardHeader className="flex flex-row justify-between items-start">
-                        <div>
-                          <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
-                          <CardDescription>
-                            From: <span className="font-semibold text-primary">{order.restaurantName}</span>
-                          </CardDescription>
-                        </div>
-                        <Badge variant={order.status === 'out_for_delivery' ? 'default' : 'secondary'} className="capitalize">
-                          {order.status.replace(/_/g, ' ')}
-                        </Badge>
-                      </CardHeader>
-                      <CardContent className="flex-grow space-y-3">
-                        <div className="flex items-start gap-2 text-sm">
-                            <Store className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                            <p className="font-semibold text-sm">{order.restaurantAddress || 'N/A'}</p>
-                        </div>
-                        <div className="flex items-start gap-2 text-sm">
-                            <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
-                            <p className="font-semibold text-sm">{order.deliveryAddress}</p>
-                        </div>
-                        <div className="flex items-center gap-2 text-sm pt-2">
-                            <User className="h-4 w-4 text-muted-foreground shrink-0"/>
-                            <p>Customer ID: {order.userId.substring(0, 10)}...</p>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                            Accepted: {format(new Date(order.updatedAt || order.orderDate), "MMM d, h:mm a")}
-                        </p>
-                      </CardContent>
-                      <CardFooter className="flex justify-between">
-                         <Button asChild variant="outline">
-                          <Link href={`/orders/${order.id}`}><History className="mr-2 h-4 w-4"/>Details</Link>
-                        </Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button>Update Status</Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                             <DropdownMenuItem 
-                                disabled={order.status === 'out_for_delivery' || order.status === 'delivered'}
-                                onClick={() => handleStatusUpdate(order.id, 'out_for_delivery')}>
-                                  Out for Delivery
-                              </DropdownMenuItem>
-                              <DropdownMenuItem 
-                                disabled={order.status === 'delivered'}
-                                onClick={() => handleStatusUpdate(order.id, 'delivered')}>
-                                  Delivered
-                              </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </CardFooter>
-                    </Card>
-                  ))}
-                </div>
+                <motion.div 
+                  className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
+                  variants={containerVariants}
+                  initial="hidden"
+                  animate="visible"
+                >
+                  <AnimatePresence>
+                    {activeDeliveries.map((order) => (
+                      <motion.div key={order.id} variants={itemVariants} layout>
+                        <Card className="shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col">
+                          <CardHeader className="flex flex-row justify-between items-start">
+                            <div>
+                              <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
+                              <CardDescription>
+                                From: <span className="font-semibold text-primary">{order.restaurantName}</span>
+                              </CardDescription>
+                            </div>
+                            <Badge variant={order.status === 'out_for_delivery' ? 'default' : 'secondary'} className="capitalize">
+                              {order.status.replace(/_/g, ' ')}
+                            </Badge>
+                          </CardHeader>
+                          <CardContent className="flex-grow space-y-3">
+                            <div className="flex items-start gap-2 text-sm">
+                                <Store className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                                <p className="font-semibold text-sm">{order.restaurantAddress || 'N/A'}</p>
+                            </div>
+                            <div className="flex items-start gap-2 text-sm">
+                                <MapPin className="h-4 w-4 mt-1 text-muted-foreground shrink-0"/>
+                                <p className="font-semibold text-sm">{order.deliveryAddress}</p>
+                            </div>
+                            <div className="flex items-center gap-2 text-sm pt-2">
+                                <User className="h-4 w-4 text-muted-foreground shrink-0"/>
+                                <p>Customer ID: {order.userId.substring(0, 10)}...</p>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                Accepted: {format(new Date(order.updatedAt || order.orderDate), "MMM d, h:mm a")}
+                            </p>
+                          </CardContent>
+                          <CardFooter className="flex justify-between">
+                             <Button asChild variant="outline">
+                              <Link href={`/orders/${order.id}`}><History className="mr-2 h-4 w-4"/>Details</Link>
+                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button disabled={processingOrderId === order.id}>
+                                  {processingOrderId === order.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                  Update Status
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                 <DropdownMenuItem 
+                                    disabled={order.status === 'out_for_delivery' || order.status === 'delivered'}
+                                    onClick={() => handleStatusUpdate(order.id, 'out_for_delivery')}>
+                                      Out for Delivery
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem 
+                                    disabled={order.status === 'delivered'}
+                                    onClick={() => handleStatusUpdate(order.id, 'delivered')}>
+                                      Delivered
+                                  </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </CardFooter>
+                        </Card>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </motion.div>
               )}
             </section>
           </div>
