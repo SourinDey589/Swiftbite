@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -34,8 +33,8 @@ service cloud.firestore {
     match /users/{userId} {
       // Admins can read/update any user. Users can only read/update their own data.
       allow read, update: if isAdmin() || isUser(userId);
-      // Only admins can create users directly. Customers are created on signup.
-      allow create: if isAdmin();
+      // An admin can create any user. A new user can create their own profile if their role is 'customer'.
+      allow create: if isAdmin() || (isUser(userId) && request.resource.data.role == 'customer');
       // Deleting users is a destructive action, disabled for safety.
       allow delete: if false;
     }
