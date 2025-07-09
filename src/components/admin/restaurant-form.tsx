@@ -39,7 +39,7 @@ const restaurantFormSchema = z.object({
   latitude: z.coerce.number().min(-90).max(90).optional().or(z.literal("")),
   longitude: z.coerce.number().min(-180).max(180).optional().or(z.literal("")),
 
-  ownerId: z.string().min(1, "An owner must be assigned."),
+  ownerId: z.string().min(1, "An owner must be assigned.").optional(), // Optional for approval flow
   
   openingHours: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)."),
   closingHours: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)."),
@@ -60,9 +60,10 @@ interface RestaurantFormProps {
   owners: User[];
   supportManagers: User[];
   predefinedOwnerId?: string | null;
+  isApprovalFlow?: boolean;
 }
 
-export function RestaurantForm({ onSubmit, isSubmitting, defaultValues, owners, supportManagers, predefinedOwnerId }: RestaurantFormProps) {
+export function RestaurantForm({ onSubmit, isSubmitting, defaultValues, owners, supportManagers, predefinedOwnerId, isApprovalFlow = false }: RestaurantFormProps) {
   const [selectedOwner, setSelectedOwner] = useState<User | null>(null);
 
   const form = useForm<RestaurantFormValues>({
@@ -98,9 +99,19 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues, owners, 
     setSelectedOwner(owner || null);
   }, [ownerId, owners, predefinedOwnerId, form]);
 
+  const handleSubmit = (values: RestaurantFormValues) => {
+    // If not in approval flow, ownerId is required
+    if (!isApprovalFlow && !values.ownerId) {
+        form.setError("ownerId", { type: "manual", message: "An owner must be assigned for a manual entry." });
+        return;
+    }
+    onSubmit(values);
+  };
+
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-8">
         {/* Core Details */}
         <div className="p-4 border rounded-lg">
           <h3 className="text-lg font-medium mb-4">Core Details</h3>
@@ -146,25 +157,27 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues, owners, 
         <div className="p-4 border rounded-lg">
           <h3 className="text-lg font-medium mb-4">Ownership & Status</h3>
            <div className="grid md:grid-cols-2 gap-6">
-              <FormField control={form.control} name="ownerId" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Restaurant Owner</FormLabel>
-                  <Select 
-                    onValueChange={field.onChange} 
-                    value={field.value} 
-                    disabled={!!predefinedOwnerId}
-                  >
-                    <FormControl><SelectTrigger><SelectValue placeholder="Select an owner" /></SelectTrigger></FormControl>
-                    <SelectContent>{owners.map(o => <SelectItem key={o.uid} value={o.uid}>{o.fullName} ({o.email})</SelectItem>)}</SelectContent>
-                  </Select>
-                  {predefinedOwnerId ? (
-                      <FormDescription>Owner assigned automatically from approved application.</FormDescription>
-                  ) : selectedOwner ? (
-                      <FormDescription>Selected Owner: {selectedOwner.fullName}</FormDescription>
-                  ) : null}
-                  <FormMessage />
-                </FormItem>
-              )}/>
+              {!isApprovalFlow && (
+                <FormField control={form.control} name="ownerId" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Restaurant Owner</FormLabel>
+                    <Select 
+                      onValueChange={field.onChange} 
+                      value={field.value} 
+                      disabled={!!predefinedOwnerId}
+                    >
+                      <FormControl><SelectTrigger><SelectValue placeholder="Select an owner" /></SelectTrigger></FormControl>
+                      <SelectContent>{owners.map(o => <SelectItem key={o.uid} value={o.uid}>{o.fullName} ({o.email})</SelectItem>)}</SelectContent>
+                    </Select>
+                    {predefinedOwnerId ? (
+                        <FormDescription>Owner assigned automatically from approved application.</FormDescription>
+                    ) : selectedOwner ? (
+                        <FormDescription>Selected Owner: {selectedOwner.fullName}</FormDescription>
+                    ) : null}
+                    <FormMessage />
+                  </FormItem>
+                )}/>
+              )}
               <FormField control={form.control} name="supportManagerId" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Support Manager (Optional)</FormLabel>
@@ -200,7 +213,7 @@ export function RestaurantForm({ onSubmit, isSubmitting, defaultValues, owners, 
 
         <Button type="submit" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-          {defaultValues?.id ? "Save Changes" : "Submit for Review"}
+          {isApprovalFlow ? "Approve & Create Restaurant" : (defaultValues?.id ? "Save Changes" : "Submit for Review")}
         </Button>
       </form>
     </Form>

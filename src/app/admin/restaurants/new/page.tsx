@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter, useSearchParams } from "next/navigation";
-import { addRestaurant, getUsersByRole, updateRestaurantApplicationStatus } from "@/data/db";
+import { addRestaurant, getUsersByRole, createOwnerAndApproveApplication } from "@/data/db";
 import type { Restaurant, User, RestaurantApplication } from "@/types";
 import { RestaurantForm, RestaurantFormValues } from "@/components/admin/restaurant-form";
 import { Loader2, ShieldAlert, ArrowLeft, Store } from "lucide-react";
@@ -24,35 +24,32 @@ export default function NewRestaurantPage() {
   const [loadingUsers, setLoadingUsers] = useState(true);
   
   const [applicationId, setApplicationId] = useState<string | null>(null);
-  const [predefinedOwnerId, setPredefinedOwnerId] = useState<string | null>(null);
-  const [defaultValues, setDefaultValues] = useState<Partial<Restaurant> | undefined>(undefined);
+  const [defaultValues, setDefaultValues] = useState<Partial<RestaurantFormValues> | undefined>(undefined);
+
+  const isApprovalFlow = !!applicationId;
 
   useEffect(() => {
-    const ownerIdFromParams = searchParams.get('ownerId');
     const appIdFromParams = searchParams.get('applicationId');
+    setApplicationId(appIdFromParams);
     
-    if (ownerIdFromParams) {
-        setPredefinedOwnerId(ownerIdFromParams);
-    }
     if (appIdFromParams) {
-        setApplicationId(appIdFromParams);
-    }
-
-    // Pre-populate form from URL search params
-    const appData: Partial<Restaurant> & {ownerId?: string} = {
-        name: searchParams.get('restaurantName') || '',
-        cuisine: searchParams.get('cuisineType') || '',
-        contactEmail: searchParams.get('email') || '',
-        contactPhone: searchParams.get('phone') || '',
-        address: searchParams.get('city') || '', // Using city as the start of an address
-        verificationStatus: 'pending', // Start as pending, admin can change
-        isActive: true,
-        ownerId: ownerIdFromParams || undefined,
-        logoUrl: searchParams.get('logoUrl') || '',
-        bannerUrl: searchParams.get('bannerUrl') || '',
-    };
-
-    if(appData.name) {
+        // Pre-populate form from URL search params for an approval flow
+        const appData: Partial<RestaurantFormValues> = {
+            name: searchParams.get('restaurantName') || '',
+            cuisine: searchParams.get('cuisineType') || '',
+            contactEmail: searchParams.get('email') || '',
+            contactPhone: searchParams.get('phone') || '',
+            address: searchParams.get('address') || '',
+            fssaiLicense: searchParams.get('fssaiLicenseNumber') || '',
+            logoUrl: searchParams.get('logoUrl') || '',
+            bannerUrl: searchParams.get('bannerUrl') || '',
+            // Set some sensible defaults for fields not in application
+            verificationStatus: 'approved',
+            isActive: true,
+            deliveryTime: '25-35 min',
+            openingHours: '09:00',
+            closingHours: '22:00',
+        };
         setDefaultValues(appData);
     }
   }, [searchParams]);
@@ -92,48 +89,81 @@ export default function NewRestaurantPage() {
   const handleSubmit = async (data: RestaurantFormValues) => {
     setIsSubmitting(true);
     
-    const owner = owners.find(o => o.uid === data.ownerId);
-    // If a predefined owner ID was passed, and they're not in the list yet, we trust the ID.
-    if (!owner && !predefinedOwnerId) {
-        toast({ title: "Owner not found", description: "The selected owner ID is invalid.", variant: "destructive" });
+    // Approval Flow: Create user, then restaurant
+    if (isApprovalFlow && applicationId) {
+      try {
+        const originalApplication: RestaurantApplication = {
+          id: applicationId,
+          ownerName: searchParams.get('ownerName') || '',
+          restaurantName: searchParams.get('restaurantName') || '',
+          email: searchParams.get('email') || '',
+          phone: searchParams.get('phone') || '',
+          address: searchParams.get('address') || '',
+          city: searchParams.get('city') || '',
+          cuisineType: searchParams.get('cuisineType') || '',
+          fssaiLicenseNumber: searchParams.get('fssaiLicenseNumber') || '',
+        };
+        
+        const newOwnerId = await createOwnerAndApproveApplication(originalApplication);
+
+        const supportManager = supportManagers.find(m => m.uid === data.supportManagerId);
+        
+        const restaurantData: Omit<Restaurant, 'id'> = {
+          ...data,
+          ownerId: newOwnerId,
+          rating: 0,
+          menu: [],
+          supportManagerName: supportManager?.fullName || "",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+
+        const newRestaurant = await addRestaurant(restaurantData);
+
+        toast({
+          title: "Restaurant Approved & Created!",
+          description: `${data.name} is now live and ready for final configuration.`,
+          variant: "default",
+        });
+        router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
+
+      } catch (error: any) {
+        toast({ title: "Failed to Approve Restaurant", description: error.message, variant: "destructive" });
         setIsSubmitting(false);
-        return;
-    }
-    
-    const supportManager = supportManagers.find(m => m.uid === data.supportManagerId);
-
-    const restaurantData: Omit<Restaurant, 'id'> = {
-        ...data,
-        rating: 0,
-        menu: [],
-        supportManagerName: supportManager?.fullName || "",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-    };
-    
-    try {
-      const newRestaurant = await addRestaurant(restaurantData);
-      
-      // If this came from an application that we just approved.
-      if (applicationId) {
-         // The status update now happens when the user is created, but this is a fallback.
-         // await updateRestaurantApplicationStatus(applicationId, 'approved');
       }
+    } else {
+      // Manual Add Flow
+      try {
+        const owner = owners.find(o => o.uid === data.ownerId);
+        if (!owner) {
+          toast({ title: "Owner not found", description: "The selected owner ID is invalid.", variant: "destructive" });
+          setIsSubmitting(false);
+          return;
+        }
+        
+        const supportManager = supportManagers.find(m => m.uid === data.supportManagerId);
 
-      toast({
-        title: "Restaurant Added!",
-        description: `${data.name} has been added and is ready for final configuration.`,
-        variant: "default",
-      });
-      router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
-    } catch (error: any) {
-      toast({
-        title: "Failed to Add Restaurant",
-        description: error.message || "An unexpected error occurred.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsSubmitting(false);
+        const restaurantData: Omit<Restaurant, 'id'> = {
+            ...data,
+            rating: 0,
+            menu: [],
+            supportManagerName: supportManager?.fullName || "",
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        };
+        
+        const newRestaurant = await addRestaurant(restaurantData);
+        
+        toast({
+          title: "Restaurant Added!",
+          description: `${data.name} has been added and is ready for final configuration.`,
+          variant: "default",
+        });
+        router.push(`/admin/restaurants/${newRestaurant.id}/edit`);
+      } catch (error: any) {
+        toast({ title: "Failed to Add Restaurant", description: error.message, variant: "destructive" });
+        setIsSubmitting(false);
+      }
     }
   };
 
@@ -163,9 +193,25 @@ export default function NewRestaurantPage() {
       <Card className="max-w-4xl mx-auto shadow-xl">
         <CardHeader>
           <CardTitle className="text-2xl font-headline flex items-center gap-2">
-            <Store className="h-7 w-7 text-primary" /> Add New Restaurant
+            <Store className="h-7 w-7 text-primary" /> 
+            {isApprovalFlow ? "Review & Approve Application" : "Add New Restaurant"}
           </CardTitle>
-          <CardDescription>Fill in the details for the new restaurant. It will be set to "Pending" for review.</CardDescription>
+          <CardDescription>
+            {isApprovalFlow 
+              ? `Review the details for "${defaultValues?.name || 'the application'}" and approve to create the restaurant.`
+              : 'Fill in the details for the new restaurant. It will be set to "Pending" for review.'
+            }
+          </CardDescription>
+           {isApprovalFlow && (
+              <Card className="mt-4 bg-muted/50 p-4">
+                <h4 className="font-semibold">Applicant Details</h4>
+                <p className="text-sm text-muted-foreground">
+                  <strong>Name:</strong> {searchParams.get('ownerName')} <br />
+                  <strong>Email:</strong> {searchParams.get('email')} <br />
+                  <strong>Phone:</strong> {searchParams.get('phone')}
+                </p>
+              </Card>
+           )}
         </CardHeader>
         <CardContent>
           <RestaurantForm 
@@ -174,7 +220,7 @@ export default function NewRestaurantPage() {
             owners={owners}
             supportManagers={supportManagers}
             defaultValues={defaultValues}
-            predefinedOwnerId={predefinedOwnerId}
+            isApprovalFlow={isApprovalFlow}
           />
         </CardContent>
       </Card>
