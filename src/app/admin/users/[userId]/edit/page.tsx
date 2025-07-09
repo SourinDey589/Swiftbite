@@ -212,6 +212,10 @@ export default function EditUserPage() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)}>
               <CardContent className="space-y-6">
+                 <div>
+                  <Label htmlFor="customId">Custom ID (Read-only)</Label>
+                  <Input id="customId" value={targetUser?.customId || "N/A"} readOnly disabled className="mt-1 bg-muted/50 font-mono text-sm"/>
+                </div>
                 <div>
                   <Label htmlFor="email">Email (Read-only)</Label>
                   <Input id="email" value={targetUser?.email || ""} readOnly disabled className="mt-1 bg-muted/50"/>

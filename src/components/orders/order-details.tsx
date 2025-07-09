@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { CheckCircle, Clock, CookingPot, Bike, Home, Package, UserCheck, User as UserIcon, Mail, Phone } from "lucide-react";
+import { CheckCircle, Clock, CookingPot, Bike, Home, Package, UserCheck, User as UserIcon, Mail, Phone, Fingerprint } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 
@@ -71,6 +71,7 @@ export function OrderDetailsDisplay({ order, customer }: OrderDetailsProps) {
                     <h4 className="font-semibold mb-2 flex items-center gap-2"><UserIcon className="h-4 w-4 text-primary" /> Customer Information</h4>
                     <div className="pl-6 space-y-1 text-muted-foreground">
                         <p><strong>Name:</strong> {customer.fullName || 'N/A'}</p>
+                        <p className="flex items-center gap-2"><strong>ID:</strong> <span className="font-mono text-xs">{customer.customId || 'N/A'}</span></p>
                         <p><strong>Email:</strong> {customer.email || 'N/A'}</p>
                         <p><strong>Phone:</strong> {customer.phone || 'N/A'}</p>
                     </div>

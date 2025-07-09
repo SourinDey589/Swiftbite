@@ -64,7 +64,8 @@ export default function UserManagementPage() {
     return usersToFilter.filter(u => 
         (u.fullName?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
         (u.email?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-        (u.phone?.toLowerCase() || '').includes(searchTerm.toLowerCase())
+        (u.phone?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+        (u.customId?.toLowerCase() || '').includes(searchTerm.toLowerCase())
     );
   };
   
@@ -116,6 +117,7 @@ export default function UserManagementPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Full Name</TableHead>
+              <TableHead>Custom ID</TableHead>
               <TableHead>Email</TableHead>
               <TableHead>Role</TableHead>
               <TableHead>Deliveries</TableHead>
@@ -128,6 +130,7 @@ export default function UserManagementPage() {
             {data.map((user) => (
               <TableRow key={user.uid}>
                 <TableCell className="font-medium">{user.fullName || user.displayName || "N/A"}</TableCell>
+                <TableCell className="font-mono text-xs">{user.customId || 'N/A'}</TableCell>
                 <TableCell>{user.email}</TableCell>
                 <TableCell>
                   <Badge 
@@ -188,7 +191,7 @@ export default function UserManagementPage() {
           <CardDescription>Browse and manage registered users, organized by their assigned role.</CardDescription>
            <Input 
             type="search" 
-            placeholder="Search by name, email, or phone..." 
+            placeholder="Search by name, email, or ID..." 
             className="max-w-sm mt-2"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
