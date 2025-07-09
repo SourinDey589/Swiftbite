@@ -16,10 +16,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { createRestaurantApplication } from "@/data/db";
-import { Loader2, Send, ArrowLeft, ArrowRight, User, Mail, Phone, Store, Utensils, MapPin, Palette } from "lucide-react";
+import { Loader2, Send, ArrowLeft, ArrowRight, User, Mail, Phone, Store, Utensils, MapPin, Palette, FileText, Fingerprint } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Progress } from "../ui/progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
@@ -40,9 +39,9 @@ const onboardingSchema = z.object({
   cuisineType: z.string().min(3, "Cuisine type is required."),
   logoUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
   bannerUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
-  hasFssai: z.boolean().default(false).refine(val => val === true, {
-    message: "You must have a valid FSSAI license to register."
-  }),
+  fssaiLicenseNumber: z.string().min(14, "A valid 14-digit FSSAI license number is required.").max(14, "FSSAI license must be 14 digits."),
+  gstin: z.string().min(15, "GSTIN must be 15 characters.").max(15, "GSTIN must be 15 characters.").optional().or(z.literal('')),
+  pan: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, "Please enter a valid 10-character PAN.").optional().or(z.literal('')),
 });
 
 type OnboardingFormValues = z.infer<typeof onboardingSchema>;
@@ -50,8 +49,7 @@ type OnboardingFormValues = z.infer<typeof onboardingSchema>;
 const steps = [
   { id: 'Step 1', name: 'Contact Information', fields: ['ownerName', 'email', 'phone'], icon: User },
   { id: 'Step 2', name: 'Restaurant Details', fields: ['restaurantName', 'address', 'city', 'cuisineType'], icon: Store },
-  { id: 'Step 3', name: 'Branding (Optional)', fields: ['logoUrl', 'bannerUrl'], icon: Palette },
-  { id: 'Step 4', name: 'Legal Confirmation', fields: ['hasFssai'], icon: Checkbox }
+  { id: 'Step 3', name: 'Documents & Branding', fields: ['logoUrl', 'bannerUrl', 'fssaiLicenseNumber', 'gstin', 'pan'], icon: FileText },
 ];
 
 export function OnboardingForm() {
@@ -81,7 +79,9 @@ export function OnboardingForm() {
       cuisineType: "",
       logoUrl: "",
       bannerUrl: "",
-      hasFssai: false,
+      fssaiLicenseNumber: "",
+      gstin: "",
+      pan: "",
     },
   });
 
@@ -145,7 +145,7 @@ export function OnboardingForm() {
     }
   };
 
-  const progressValue = ((currentStep + 1) / steps.length) * 100;
+  const progressValue = ((currentStep + 1) / (steps.length + 1)) * 100;
 
   if (isSuccess) {
     return (
@@ -254,32 +254,10 @@ export function OnboardingForm() {
                             <div className="space-y-6">
                                 <FormField control={form.control} name="logoUrl" render={({ field }) => (<FormItem><FormLabel>Logo URL</FormLabel><FormControl><Input placeholder="https://example.com/logo.png" {...field} /></FormControl><FormDescription>A direct link to your restaurant's logo image.</FormDescription><FormMessage /></FormItem>)}/>
                                 <FormField control={form.control} name="bannerUrl" render={({ field }) => (<FormItem><FormLabel>Banner URL</FormLabel><FormControl><Input placeholder="https://example.com/banner.jpg" {...field} /></FormControl><FormDescription>A link to a wide image for your restaurant page.</FormDescription><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="fssaiLicenseNumber" render={({ field }) => (<FormItem><FormLabel>FSSAI License Number</FormLabel><FormControl><div className="relative"><FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="14-digit number" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="gstin" render={({ field }) => (<FormItem><FormLabel>GSTIN (Optional)</FormLabel><FormControl><div className="relative"><FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="15-character number" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="pan" render={({ field }) => (<FormItem><FormLabel>PAN (Optional)</FormLabel><FormControl><div className="relative"><Fingerprint className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="10-character number" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                             </div>
-                        )}
-                        {currentStep === 3 && (
-                             <FormField
-                                control={form.control}
-                                name="hasFssai"
-                                render={({ field }) => (
-                                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-                                    <FormControl>
-                                        <Checkbox
-                                        checked={field.value}
-                                        onCheckedChange={field.onChange}
-                                        />
-                                    </FormControl>
-                                    <div className="space-y-1 leading-none">
-                                        <FormLabel>
-                                        I confirm that my restaurant has a valid FSSAI license.
-                                        </FormLabel>
-                                        <FormDescription>
-                                        This is required for partnership verification.
-                                        </FormDescription>
-                                         <FormMessage />
-                                    </div>
-                                    </FormItem>
-                                )}
-                                />
                         )}
                     </motion.div>
                 </AnimatePresence>
@@ -295,7 +273,7 @@ export function OnboardingForm() {
                     ) : (
                         <Button type="submit" disabled={isSubmitting}>
                             {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                            Submit Application
+                            Submit for Approval
                         </Button>
                     )}
                 </div>

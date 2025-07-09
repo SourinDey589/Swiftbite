@@ -191,7 +191,9 @@ export interface RestaurantApplication {
   cuisineType: string;
   logoUrl?: string;
   bannerUrl?: string;
-  hasFssai: boolean;
+  fssaiLicenseNumber: string;
+  gstin?: string;
+  pan?: string;
   status: 'pending' | 'approved' | 'rejected';
   createdAt: Date;
   updatedAt?: Date;
