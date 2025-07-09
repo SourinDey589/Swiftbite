@@ -44,41 +44,74 @@ export async function generateMenuForRestaurant(input: GenerateMenuInput): Promi
   return generateMenuFlow(input);
 }
 
-const prompt = ai.definePrompt({
-  name: 'generateMenuPrompt',
-  input: {schema: GenerateMenuInputSchema},
-  output: {schema: GenerateMenuOutputSchema},
-  prompt: `You are a professional menu consultant for a food delivery app. Your task is to create a compelling and realistic starter menu for a new restaurant partner.
-
-Restaurant Name: {{{restaurantName}}}
-Cuisine: {{{cuisine}}}
-
-Generate a list of 5 to 7 menu items that fit the restaurant's concept. For each item, provide all the required fields in the output schema.
-- The 'name' and 'description' should be appealing and concise.
-- 'price' should be a realistic number for a typical delivery restaurant.
-- 'rating' should be a high number to make the menu attractive, between 3.5 and 5.0.
-- For 'category', you MUST choose one of the options from the provided list.
-- For 'imageUrl', use placehold.co with appropriate dimensions (e.g., 400x300.png). Do NOT add text to the URL.
-- The 'data-ai-hint' should be 1-2 keywords for finding a real image later (e.g., 'margherita pizza').
-- The 'portionSize' should be a typical serving size, like 'Serves 1' or '12-inch'.
-- The 'flavorProfile' should be a short, descriptive phrase like 'Spicy & Tangy' or 'Rich & Creamy'.
-
-Please provide the response in the required JSON format.
-`,
-});
-
 const generateMenuFlow = ai.defineFlow(
   {
     name: 'generateMenuFlow',
     inputSchema: GenerateMenuInputSchema,
     outputSchema: GenerateMenuOutputSchema,
   },
-  async input => {
-    const {output} = await prompt(input);
-    if (!output || !output.menuItems) {
-      console.warn('AI did not return menu items in the expected format.', output);
-      return { menuItems: [] };
+  async (input) => {
+    const promptText = `You are a professional menu consultant for a food delivery app. Your task is to create a compelling and realistic starter menu for a new restaurant partner.
+
+Restaurant Name: ${input.restaurantName}
+Cuisine: ${input.cuisine}
+
+Generate a list of 5 to 7 menu items that fit the restaurant's concept.
+For each item, you must provide: name, description, price, category, imageUrl, data-ai-hint, isVegetarian, rating, portionSize, and flavorProfile.
+- The 'name' and 'description' should be appealing and concise.
+- 'price' should be a realistic number for a typical delivery restaurant.
+- 'rating' should be a high number to make the menu attractive, between 3.5 and 5.0.
+- For 'category', you MUST choose one of the following options: ${foodCategories.join(', ')}.
+- For 'imageUrl', use placehold.co with appropriate dimensions (e.g., 400x300.png). Do NOT add text to the URL.
+- The 'data-ai-hint' should be 1-2 keywords for finding a real image later (e.g., 'margherita pizza').
+- The 'portionSize' should be a typical serving size, like 'Serves 1' or '12-inch'.
+- The 'flavorProfile' should be a short, descriptive phrase like 'Spicy & Tangy' or 'Rich & Creamy'.
+
+Your entire response MUST be only a valid JSON object that conforms to the following structure:
+{
+  "menuItems": [
+    {
+      "name": "string",
+      "description": "string",
+      "price": 12.99,
+      "category": "Pizza",
+      "imageUrl": "https://placehold.co/400x300.png",
+      "data-ai-hint": "string",
+      "isVegetarian": true,
+      "rating": 4.5,
+      "portionSize": "string",
+      "flavorProfile": "string"
     }
-    return output;
+  ]
+}
+`;
+
+    const { text } = await ai.generate({
+        prompt: promptText,
+        config: {
+            temperature: 0.8,
+            responseMimeType: 'application/json'
+        }
+    });
+
+    try {
+        const parsedJson = JSON.parse(text);
+        const validationResult = GenerateMenuOutputSchema.safeParse(parsedJson);
+
+        if (!validationResult.success) {
+            console.error("AI output failed Zod validation:", validationResult.error.flatten());
+            throw new Error("The AI returned data in an unexpected format. Please try again.");
+        }
+
+        if (!validationResult.data || !validationResult.data.menuItems) {
+            console.warn('AI did not return menu items in the expected format.', validationResult.data);
+            return { menuItems: [] };
+        }
+        return validationResult.data;
+    } catch (e: any) {
+        console.error("Error parsing or validating AI response:", e);
+        console.log("Raw AI response text:", text);
+        throw new Error("Failed to process the generated menu from the AI. Please check the logs.");
+    }
   }
 );
