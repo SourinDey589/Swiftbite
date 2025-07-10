@@ -18,7 +18,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { createRestaurantApplication } from "@/data/db";
-import { Loader2, Send, ArrowLeft, ArrowRight, User, Mail, Phone, Store, Utensils, MapPin, Palette, FileText, Fingerprint } from "lucide-react";
+import { Loader2, Send, ArrowLeft, ArrowRight, User, Mail, Phone, Store, Utensils, MapPin, Palette, FileText, Fingerprint, LocateFixed, Hash } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Progress } from "../ui/progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
@@ -36,12 +36,15 @@ import { Country, State, City, ICountry, IState, ICity } from 'country-state-cit
 const onboardingSchema = z.object({
   ownerName: z.string().min(2, "Owner name is required."),
   email: z.string().email("Please enter a valid email address."),
-  phone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number."),
+  phone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number including country code (e.g., +911234567890)."),
   restaurantName: z.string().min(2, "Restaurant name is required."),
   address: z.string().min(5, "Please enter a valid street address."),
   country: z.string().min(1, "Please select a country."),
   state: z.string().min(1, "Please select a state."),
   city: z.string().min(1, "Please select a city."),
+  pincode: z.string().min(3, "Please enter a valid pincode/zipcode."),
+  latitude: z.coerce.number().min(-90).max(90).optional().or(z.literal("")),
+  longitude: z.coerce.number().min(-180).max(180).optional().or(z.literal("")),
   cuisineType: z.string().min(3, "Cuisine type is required."),
   logoUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
   bannerUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
@@ -54,7 +57,7 @@ type OnboardingFormValues = z.infer<typeof onboardingSchema>;
 
 const steps = [
   { id: 'Step 1', name: 'Contact Information', fields: ['ownerName', 'email', 'phone'], icon: User },
-  { id: 'Step 2', name: 'Restaurant Details', fields: ['restaurantName', 'country', 'state', 'city', 'address', 'cuisineType'], icon: Store },
+  { id: 'Step 2', name: 'Restaurant Details', fields: ['restaurantName', 'country', 'state', 'city', 'address', 'pincode', 'cuisineType', 'latitude', 'longitude'], icon: Store },
   { id: 'Step 3', name: 'Documents & Branding', fields: ['logoUrl', 'bannerUrl', 'fssaiLicenseNumber', 'gstin', 'pan'], icon: FileText },
 ];
 
@@ -82,6 +85,9 @@ export function OnboardingForm() {
       country: "",
       state: "",
       city: "",
+      pincode: "",
+      latitude: "",
+      longitude: "",
       cuisineType: "",
       logoUrl: "",
       bannerUrl: "",
@@ -114,11 +120,17 @@ export function OnboardingForm() {
   const processForm = async (values: OnboardingFormValues) => {
     setIsSubmitting(true);
     try {
-      const fullAddress = `${values.address}, ${values.city}, ${values.state}, ${Country.getCountryByCode(values.country)?.name}`;
-      await createRestaurantApplication({
+      const fullAddress = `${values.address}, ${values.city}, ${values.pincode}, ${values.state}, ${Country.getCountryByCode(values.country)?.name}`;
+      
+      const applicationData = {
           ...values,
-          address: fullAddress, // Combine address parts
-      });
+          latitude: values.latitude ? Number(values.latitude) : undefined,
+          longitude: values.longitude ? Number(values.longitude) : undefined,
+          address: fullAddress, // The full concatenated address for storage
+      };
+
+      await createRestaurantApplication(applicationData);
+      
       setIsSuccess(true);
       form.reset();
       toast({
@@ -150,7 +162,7 @@ export function OnboardingForm() {
 
   const prev = () => {
     if (currentStep > 0) {
-      setCurrentStep(step => step + 1);
+      setCurrentStep(step => step - 1);
     }
   };
 
@@ -195,20 +207,27 @@ export function OnboardingForm() {
                             <div className="space-y-6">
                                 <FormField control={form.control} name="ownerName" render={({ field }) => (<FormItem><FormLabel>Owner's Full Name</FormLabel><FormControl><div className="relative"><User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="John Doe" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                                 <FormField control={form.control} name="email" render={({ field }) => (<FormItem><FormLabel>Contact Email</FormLabel><FormControl><div className="relative"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" type="email" placeholder="contact@goldenspoon.com" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
-                                <FormField control={form.control} name="phone" render={({ field }) => (<FormItem><FormLabel>Contact Phone</FormLabel><FormControl><div className="relative"><Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" type="tel" placeholder="+1234567890" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="phone" render={({ field }) => (<FormItem><FormLabel>Contact Phone</FormLabel><FormControl><div className="relative"><Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" type="tel" placeholder="+911234567890" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                             </div>
                         )}
                         {currentStep === 1 && (
                             <div className="space-y-6">
                                 <FormField control={form.control} name="restaurantName" render={({ field }) => (<FormItem><FormLabel>Restaurant Name</FormLabel><FormControl><div className="relative"><Store className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="The Golden Spoon" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                                 
-                                <FormField control={form.control} name="country" render={({ field }) => (<FormItem><FormLabel>Country</FormLabel><Select onValueChange={(value) => { field.onChange(value); setSelectedCountry(value); }} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a country" /></SelectTrigger></FormControl><SelectContent>{countries.map((country) => (<SelectItem key={country.isoCode} value={country.isoCode}>{country.name}</SelectItem>))}</SelectContent></Select><FormMessage /></FormItem>)}/>
-                                <FormField control={form.control} name="state" render={({ field }) => (<FormItem><FormLabel>State</FormLabel><Select onValueChange={(value) => { field.onChange(value); setSelectedState(value); }} value={field.value} disabled={!selectedCountry}><FormControl><SelectTrigger><SelectValue placeholder="Select a state" /></SelectTrigger></FormControl><SelectContent>{states.map((state) => (<SelectItem key={state.isoCode} value={state.isoCode}>{state.name}</SelectItem>))}</SelectContent></Select><FormMessage /></FormItem>)}/>
-                                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel>City</FormLabel><Select onValueChange={field.onChange} value={field.value} disabled={!selectedState}><FormControl><SelectTrigger><SelectValue placeholder="Select a city" /></SelectTrigger></FormControl><SelectContent>{cities.map((city) => (<SelectItem key={city.name} value={city.name}>{city.name}</SelectItem>))}</SelectContent></Select><FormMessage /></FormItem>)}/>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                  <FormField control={form.control} name="country" render={({ field }) => (<FormItem><FormLabel>Country</FormLabel><Select onValueChange={(value) => { field.onChange(value); setSelectedCountry(value); }} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a country" /></SelectTrigger></FormControl><SelectContent>{countries.map((country) => (<SelectItem key={country.isoCode} value={country.isoCode}>{country.name}</SelectItem>))}</SelectContent></Select><FormMessage /></FormItem>)}/>
+                                  <FormField control={form.control} name="state" render={({ field }) => (<FormItem><FormLabel>State</FormLabel><Select onValueChange={(value) => { field.onChange(value); setSelectedState(value); }} value={field.value} disabled={!selectedCountry}><FormControl><SelectTrigger><SelectValue placeholder="Select a state" /></SelectTrigger></FormControl><SelectContent>{states.map((state) => (<SelectItem key={state.isoCode} value={state.isoCode}>{state.name}</SelectItem>))}</SelectContent></Select><FormMessage /></FormItem>)}/>
+                                  <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel>City</FormLabel><Select onValueChange={field.onChange} value={field.value} disabled={!selectedState}><FormControl><SelectTrigger><SelectValue placeholder="Select a city" /></SelectTrigger></FormControl><SelectContent>{cities.map((city) => (<SelectItem key={city.name} value={city.name}>{city.name}</SelectItem>))}</SelectContent></Select><FormMessage /></FormItem>)}/>
+                                  <FormField control={form.control} name="pincode" render={({ field }) => (<FormItem><FormLabel>Pincode / Zip Code</FormLabel><FormControl><div className="relative"><Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="400050" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                </div>
 
-                                <FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel>Street Address & Pincode</FormLabel><FormControl><div className="relative"><MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="e.g., 123 Foodie Lane, 400050" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
-
+                                <FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel>Street Address</FormLabel><FormControl><div className="relative"><MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="e.g., 123 Foodie Lane" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                                 <FormField control={form.control} name="cuisineType" render={({ field }) => (<FormItem><FormLabel>Primary Cuisine</FormLabel><FormControl><div className="relative"><Utensils className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="Italian, Mexican" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                  <FormField control={form.control} name="latitude" render={({ field }) => (<FormItem><FormLabel>Latitude (Optional)</FormLabel><FormControl><div className="relative"><LocateFixed className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input type="number" className="pl-10" placeholder="19.0760" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                  <FormField control={form.control} name="longitude" render={({ field }) => (<FormItem><FormLabel>Longitude (Optional)</FormLabel><FormControl><div className="relative"><LocateFixed className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input type="number" className="pl-10" placeholder="72.8777" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                </div>
                             </div>
                         )}
                          {currentStep === 2 && (

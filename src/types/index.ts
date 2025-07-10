@@ -1,5 +1,4 @@
 
-
 export type UserRole = 'customer' | 'admin' | 'agent' | 'restaurant';
 export type AgentAvailabilityStatus = 'available' | 'on_delivery' | 'offline';
 export type VerificationStatus = 'pending' | 'approved' | 'rejected';
@@ -187,10 +186,13 @@ export interface RestaurantApplication {
   restaurantName: string;
   email: string;
   phone: string;
-  country?: string;
-  state?: string;
+  country: string;
+  state: string;
   city: string;
   address: string;
+  pincode: string;
+  latitude?: number;
+  longitude?: number;
   cuisineType: string;
   logoUrl?: string;
   bannerUrl?: string;
