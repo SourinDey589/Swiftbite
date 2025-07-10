@@ -3,6 +3,7 @@ import { getRestaurants } from "@/data/db";
 import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-preview-card";
 import type { Restaurant } from "@/types";
 import { RestaurantSearch } from "@/components/restaurants/restaurant-search";
+import { foodSearch } from "@/ai/flows/food-search-flow";
 
 interface RestaurantsPageProps {
   searchParams?: {
@@ -18,18 +19,30 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
   // Only show active and approved restaurants to customers
   const availableRestaurants: Restaurant[] = allRestaurants.filter(r => r.isActive && r.verificationStatus === 'approved');
   
-  const filteredRestaurants = query ? availableRestaurants.filter(restaurant => {
-    const nameMatch = restaurant.name.toLowerCase().includes(query);
-    const cuisineMatch = restaurant.cuisine.toLowerCase().includes(query);
-    
-    const menuMatch = restaurant.menu?.some(item => 
-      item.name.toLowerCase().includes(query) || 
-      item.description.toLowerCase().includes(query) ||
-      item.category.toLowerCase().includes(query)
-    );
+  let filteredRestaurants = availableRestaurants;
 
-    return nameMatch || cuisineMatch || menuMatch;
-  }) : availableRestaurants;
+  if (query) {
+    // Use the new AI flow to get a list of potential dish names
+    const searchResults = await foodSearch({ query });
+    const searchTerms = searchResults.dishNames.map(name => name.toLowerCase());
+
+    filteredRestaurants = availableRestaurants.filter(restaurant => {
+      const nameMatch = restaurant.name.toLowerCase().includes(query);
+      const cuisineMatch = restaurant.cuisine.toLowerCase().includes(query);
+      
+      // Check if any of the AI-generated search terms match a menu item
+      const menuMatch = restaurant.menu?.some(item => 
+        searchTerms.some(term => 
+          item.name.toLowerCase().includes(term) || 
+          item.description.toLowerCase().includes(term) ||
+          item.category.toLowerCase().includes(term)
+        )
+      );
+
+      return nameMatch || cuisineMatch || menuMatch;
+    });
+  }
+
 
   return (
     <div className="container py-8">
