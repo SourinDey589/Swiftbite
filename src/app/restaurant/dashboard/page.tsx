@@ -9,8 +9,8 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import type { Order, Restaurant, OrderStatus } from "@/types";
 import { getRestaurantsByOwnerId, restaurantUpdateOrderStatus } from "@/data/db";
 import { useToast } from "@/hooks/use-toast";
-import { ChefHat, Loader2, ShieldAlert, ListOrdered, CheckCircle, XCircle, CookingPot, Bike, Store, DollarSign, ClipboardList, Package, Utensils, ChevronsUpDown } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { ChefHat, Loader2, ShieldAlert, ListOrdered, Store, DollarSign, ClipboardList, Package, Utensils } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { VisualTableLayout } from "@/components/restaurants/visual-table-layout";
 
 
 const FADE_DURATION_MS = 700;
@@ -207,33 +208,11 @@ export default function RestaurantDashboardPage() {
     }
   };
   
-  const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
-    if (!selectedRestaurant) return;
-    try {
-        await restaurantUpdateOrderStatus(orderId, selectedRestaurant.id, newStatus);
-        toast({
-            title: "Order Updated",
-            description: `Status changed to ${newStatus.replace(/_/g, " ")}.`,
-            variant: "default",
-        });
-    } catch (error: any) {
-        toast({ title: "Update Failed", description: error.message || String(error), variant: "destructive" });
-    }
-  };
-
   const filteredOrdersForSelectedRestaurant = useMemo(() => {
     if (!selectedRestaurant) return [];
     return orders.filter(o => o.restaurantId === selectedRestaurant.id)
                  .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
   }, [orders, selectedRestaurant]);
-
-  const { newOrders, preparingOrders, activeOrders, completedOrders } = useMemo(() => {
-    const newOrders = filteredOrdersForSelectedRestaurant.filter(o => o.status === 'pending');
-    const preparingOrders = filteredOrdersForSelectedRestaurant.filter(o => ['confirmed', 'preparing'].includes(o.status));
-    const activeOrders = filteredOrdersForSelectedRestaurant.filter(o => ['pending', 'confirmed', 'preparing', 'ready_for_pickup', 'pending_agent_acceptance', 'out_for_delivery'].includes(o.status));
-    const completedOrders = filteredOrdersForSelectedRestaurant.filter(o => ['delivered', 'cancelled'].includes(o.status));
-    return { newOrders, preparingOrders, activeOrders, completedOrders };
-  }, [filteredOrdersForSelectedRestaurant]);
 
   const stats = useMemo(() => {
     if (!filteredOrdersForSelectedRestaurant) {
@@ -280,34 +259,6 @@ export default function RestaurantDashboardPage() {
       </div>
     );
   }
-  
-  const renderKitchenOrderCard = (order: Order) => (
-    <Card key={order.id} className="shadow-lg">
-        <CardHeader>
-            <CardTitle>Order #{order.id.slice(-6)}</CardTitle>
-            <CardDescription>{format(new Date(order.orderDate), "PPp")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <ul className="space-y-1">
-                {order.items.map(item => <li key={item.menuItemId} className="flex justify-between"><span>{item.quantity} x {item.name}</span> <span>${(item.price * item.quantity).toFixed(2)}</span></li>)}
-            </ul>
-        </CardContent>
-        <CardFooter className="flex flex-col gap-2">
-            {order.status === 'pending' && (
-              <div className="flex w-full gap-2">
-                <Button className="w-full" onClick={() => handleStatusUpdate(order.id, 'confirmed')}><CheckCircle className="mr-2 h-4 w-4"/>Confirm</Button>
-                <Button className="w-full" variant="destructive" onClick={() => handleStatusUpdate(order.id, 'cancelled')}><XCircle className="mr-2 h-4 w-4"/>Reject</Button>
-              </div>
-            )}
-             {order.status === 'confirmed' && (
-              <Button size="sm" className="w-full" onClick={() => handleStatusUpdate(order.id, 'preparing')}><CookingPot className="mr-2 h-4 w-4"/> Start Preparing</Button>
-            )}
-            {order.status === 'preparing' && (
-              <Button size="sm" className="w-full" onClick={() => handleStatusUpdate(order.id, 'ready_for_pickup')}><Bike className="mr-2 h-4 w-4"/> Ready for Pickup</Button>
-            )}
-        </CardFooter>
-    </Card>
-  );
 
   return (
     <>
@@ -414,37 +365,21 @@ export default function RestaurantDashboardPage() {
 
         <Separator className="my-10" />
         
-        <Tabs defaultValue="kitchen">
+        <Tabs defaultValue="tables">
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="kitchen">Kitchen View</TabsTrigger>
-              <TabsTrigger value="all_orders">All Orders</TabsTrigger>
+              <TabsTrigger value="tables">Table Management View</TabsTrigger>
+              <TabsTrigger value="all_orders">All Orders List</TabsTrigger>
             </TabsList>
-            <TabsContent value="kitchen" className="mt-6">
-                {loadingOrders ? (
+            <TabsContent value="tables" className="mt-6">
+                {loadingOrders || loadingData ? (
                     <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
                 ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <div>
-                            <h2 className="text-2xl font-bold font-headline mb-4">New Orders ({newOrders.length})</h2>
-                            {newOrders.length === 0 ? (
-                                <p className="text-muted-foreground text-center py-10 border-2 border-dashed rounded-lg">No new orders.</p>
-                            ) : (
-                                <div className="space-y-4">
-                                    {newOrders.map(renderKitchenOrderCard)}
-                                </div>
-                            )}
-                        </div>
-                        <div>
-                            <h2 className="text-2xl font-bold font-headline mb-4">Preparing ({preparingOrders.length})</h2>
-                            {preparingOrders.length === 0 ? (
-                                <p className="text-muted-foreground text-center py-10 border-2 border-dashed rounded-lg">No orders being prepared.</p>
-                            ) : (
-                                <div className="space-y-4">
-                                    {preparingOrders.map(renderKitchenOrderCard)}
-                                </div>
-                            )}
-                        </div>
-                    </div>
+                   selectedRestaurant && (
+                     <VisualTableLayout 
+                        tables={selectedRestaurant.tables || []} 
+                        orders={filteredOrdersForSelectedRestaurant} 
+                     />
+                   )
                 )}
             </TabsContent>
             <TabsContent value="all_orders" className="mt-4">
