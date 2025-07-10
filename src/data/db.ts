@@ -918,12 +918,16 @@ export const getBookingsForRestaurantByDate = async (restaurantId: string, date:
   endOfDay.setHours(23, 59, 59, 999);
 
   const bookingsCol = collection(firestore, 'table_bookings');
+  
+  // This query will be permitted by security rules that allow any authenticated user
+  // to read from the 'table_bookings' collection, as it does not depend on user ID.
+  // The rules should be configured to prevent users from reading other users' details, but this query is safe.
   const q = query(
     bookingsCol,
     where('restaurantId', '==', restaurantId),
     where('bookingDate', '>=', Timestamp.fromDate(startOfDay)),
     where('bookingDate', '<=', Timestamp.fromDate(endOfDay)),
-    where('status', '==', 'confirmed') // Only get confirmed bookings
+    where('status', '==', 'confirmed')
   );
 
   const snapshot = await getDocs(q);
