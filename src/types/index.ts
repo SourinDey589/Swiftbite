@@ -187,8 +187,10 @@ export interface RestaurantApplication {
   restaurantName: string;
   email: string;
   phone: string;
-  address: string;
+  country?: string;
+  state?: string;
   city: string;
+  address: string;
   cuisineType: string;
   logoUrl?: string;
   bannerUrl?: string;

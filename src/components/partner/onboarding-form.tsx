@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
@@ -23,19 +23,25 @@ import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Progress } from "../ui/progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { AnimatePresence, motion } from "framer-motion";
-import { useLoadScript, Autocomplete } from "@react-google-maps/api";
-import { AlertTriangle } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Country, State, City, ICountry, IState, ICity } from 'country-state-city';
 
-
-const libraries: "places"[] = ["places"];
 
 const onboardingSchema = z.object({
   ownerName: z.string().min(2, "Owner name is required."),
   email: z.string().email("Please enter a valid email address."),
   phone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number."),
   restaurantName: z.string().min(2, "Restaurant name is required."),
-  address: z.string().min(10, "Please select a valid, full address.").describe("Autocompleted address"),
-  city: z.string().min(2, "City is required."),
+  address: z.string().min(5, "Please enter a valid street address."),
+  country: z.string().min(1, "Please select a country."),
+  state: z.string().min(1, "Please select a state."),
+  city: z.string().min(1, "Please select a city."),
   cuisineType: z.string().min(3, "Cuisine type is required."),
   logoUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
   bannerUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
@@ -48,7 +54,7 @@ type OnboardingFormValues = z.infer<typeof onboardingSchema>;
 
 const steps = [
   { id: 'Step 1', name: 'Contact Information', fields: ['ownerName', 'email', 'phone'], icon: User },
-  { id: 'Step 2', name: 'Restaurant Details', fields: ['restaurantName', 'address', 'city', 'cuisineType'], icon: Store },
+  { id: 'Step 2', name: 'Restaurant Details', fields: ['restaurantName', 'country', 'state', 'city', 'address', 'cuisineType'], icon: Store },
   { id: 'Step 3', name: 'Documents & Branding', fields: ['logoUrl', 'bannerUrl', 'fssaiLicenseNumber', 'gstin', 'pan'], icon: FileText },
 ];
 
@@ -58,14 +64,12 @@ export function OnboardingForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-  const isApiKeyValid = !!(apiKey && !apiKey.includes("YOUR_KEY_HERE") && apiKey !== "GOOGLE_API_KEY");
-
-  const { isLoaded, loadError } = useLoadScript({
-      googleMapsApiKey: isApiKeyValid ? apiKey : "",
-      libraries,
-  });
-  const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
+  const [countries, setCountries] = useState<ICountry[]>([]);
+  const [states, setStates] = useState<IState[]>([]);
+  const [cities, setCities] = useState<ICity[]>([]);
+  
+  const [selectedCountry, setSelectedCountry] = useState<string>('');
+  const [selectedState, setSelectedState] = useState<string>('');
 
   const form = useForm<OnboardingFormValues>({
     resolver: zodResolver(onboardingSchema),
@@ -75,6 +79,8 @@ export function OnboardingForm() {
       email: "",
       phone: "",
       address: "",
+      country: "",
+      state: "",
       city: "",
       cuisineType: "",
       logoUrl: "",
@@ -85,31 +91,34 @@ export function OnboardingForm() {
     },
   });
 
-  const onAutocompleteLoad = (autocomplete: google.maps.places.Autocomplete) => {
-    autocompleteRef.current = autocomplete;
-  };
+  useEffect(() => {
+    setCountries(Country.getAllCountries());
+  }, []);
 
-  const onPlaceChanged = () => {
-    if (autocompleteRef.current) {
-        const place = autocompleteRef.current.getPlace();
-        if (place && place.formatted_address && place.address_components) {
-            form.setValue("address", place.formatted_address);
-
-            const cityComponent = place.address_components.find(c => 
-                c.types.includes("locality") || c.types.includes("administrative_area_level_2")
-            );
-            if (cityComponent) {
-                form.setValue("city", cityComponent.long_name);
-            }
-            form.trigger(["address", "city"]);
-        }
+  useEffect(() => {
+    if (selectedCountry) {
+      setStates(State.getStatesOfCountry(selectedCountry));
+      setCities([]);
+      form.setValue('state', '');
+      form.setValue('city', '');
     }
-  };
+  }, [selectedCountry, form]);
+
+  useEffect(() => {
+    if (selectedCountry && selectedState) {
+      setCities(City.getCitiesOfState(selectedCountry, selectedState));
+      form.setValue('city', '');
+    }
+  }, [selectedCountry, selectedState, form]);
 
   const processForm = async (values: OnboardingFormValues) => {
     setIsSubmitting(true);
     try {
-      await createRestaurantApplication(values);
+      const fullAddress = `${values.address}, ${values.city}, ${values.state}, ${Country.getCountryByCode(values.country)?.name}`;
+      await createRestaurantApplication({
+          ...values,
+          address: fullAddress, // Combine address parts
+      });
       setIsSuccess(true);
       form.reset();
       toast({
@@ -141,7 +150,7 @@ export function OnboardingForm() {
 
   const prev = () => {
     if (currentStep > 0) {
-      setCurrentStep(step => step - 1);
+      setCurrentStep(step => step + 1);
     }
   };
 
@@ -193,67 +202,19 @@ export function OnboardingForm() {
                             <div className="space-y-6">
                                 <FormField control={form.control} name="restaurantName" render={({ field }) => (<FormItem><FormLabel>Restaurant Name</FormLabel><FormControl><div className="relative"><Store className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="The Golden Spoon" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                                 
-                                <FormField
-                                    control={form.control}
-                                    name="address"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Restaurant Address</FormLabel>
-                                        <FormControl>
-                                            {isApiKeyValid && isLoaded ? (
-                                                <Autocomplete
-                                                onLoad={onAutocompleteLoad}
-                                                onPlaceChanged={onPlaceChanged}
-                                                fields={["address_components", "formatted_address", "geometry"]}
-                                                >
-                                                <div className="relative">
-                                                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                                    <Input
-                                                        className="pl-10"
-                                                        placeholder="Start typing your restaurant's address..."
-                                                        {...field}
-                                                    />
-                                                </div>
-                                                </Autocomplete>
-                                            ) : (
-                                                 <div className="relative">
-                                                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                                    <Input
-                                                        className="pl-10"
-                                                        placeholder="Enter address manually"
-                                                        {...field}
-                                                    />
-                                                </div>
-                                            )}
-                                        </FormControl>
-                                        {!isApiKeyValid ? (
-                                            <Alert variant="destructive" className="mt-2 text-xs">
-                                                <AlertTriangle className="h-4 w-4" />
-                                                <AlertTitle>Autocomplete Disabled</AlertTitle>
-                                                <AlertDescription>
-                                                   Please add a valid `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` to your .env file to enable address suggestions.
-                                                </AlertDescription>
-                                            </Alert>
-                                        ) : loadError ? (
-                                            <FormDescription className="text-destructive">
-                                                Could not load Google Maps. Please check your connection and API key settings.
-                                            </FormDescription>
-                                        ) : (
-                                            <FormDescription>Select your address from the list for accuracy.</FormDescription>
-                                        )}
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
+                                <FormField control={form.control} name="country" render={({ field }) => (<FormItem><FormLabel>Country</FormLabel><Select onValueChange={(value) => { field.onChange(value); setSelectedCountry(value); }} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a country" /></SelectTrigger></FormControl><SelectContent>{countries.map((country) => (<SelectItem key={country.isoCode} value={country.isoCode}>{country.name}</SelectItem>))}</SelectContent></Select><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="state" render={({ field }) => (<FormItem><FormLabel>State</FormLabel><Select onValueChange={(value) => { field.onChange(value); setSelectedState(value); }} value={field.value} disabled={!selectedCountry}><FormControl><SelectTrigger><SelectValue placeholder="Select a state" /></SelectTrigger></FormControl><SelectContent>{states.map((state) => (<SelectItem key={state.isoCode} value={state.isoCode}>{state.name}</SelectItem>))}</SelectContent></Select><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel>City</FormLabel><Select onValueChange={field.onChange} value={field.value} disabled={!selectedState}><FormControl><SelectTrigger><SelectValue placeholder="Select a city" /></SelectTrigger></FormControl><SelectContent>{cities.map((city) => (<SelectItem key={city.name} value={city.name}>{city.name}</SelectItem>))}</SelectContent></Select><FormMessage /></FormItem>)}/>
 
-                                <FormField control={form.control} name="city" render={({ field }) => (<FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="City will be auto-filled" {...field} /></FormControl><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel>Street Address & Pincode</FormLabel><FormControl><div className="relative"><MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="e.g., 123 Foodie Lane, 400050" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+
                                 <FormField control={form.control} name="cuisineType" render={({ field }) => (<FormItem><FormLabel>Primary Cuisine</FormLabel><FormControl><div className="relative"><Utensils className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="Italian, Mexican" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                             </div>
                         )}
                          {currentStep === 2 && (
                             <div className="space-y-6">
-                                <FormField control={form.control} name="logoUrl" render={({ field }) => (<FormItem><FormLabel>Logo URL</FormLabel><FormControl><Input placeholder="https://example.com/logo.png" {...field} /></FormControl><FormDescription>A direct link to your restaurant's logo image.</FormDescription><FormMessage /></FormItem>)}/>
-                                <FormField control={form.control} name="bannerUrl" render={({ field }) => (<FormItem><FormLabel>Banner URL</FormLabel><FormControl><Input placeholder="https://example.com/banner.jpg" {...field} /></FormControl><FormDescription>A link to a wide image for your restaurant page.</FormDescription><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="logoUrl" render={({ field }) => (<FormItem><FormLabel>Logo URL (Optional)</FormLabel><FormControl><Input placeholder="https://example.com/logo.png" {...field} /></FormControl><FormDescription>A direct link to your restaurant's logo image.</FormDescription><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="bannerUrl" render={({ field }) => (<FormItem><FormLabel>Banner URL (Optional)</FormLabel><FormControl><Input placeholder="https://example.com/banner.jpg" {...field} /></FormControl><FormDescription>A link to a wide image for your restaurant page.</FormDescription><FormMessage /></FormItem>)}/>
                                 <FormField control={form.control} name="fssaiLicenseNumber" render={({ field }) => (<FormItem><FormLabel>FSSAI License Number</FormLabel><FormControl><div className="relative"><FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="14-digit number" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                                 <FormField control={form.control} name="gstin" render={({ field }) => (<FormItem><FormLabel>GSTIN (Optional)</FormLabel><FormControl><div className="relative"><FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="15-character number" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                                 <FormField control={form.control} name="pan" render={({ field }) => (<FormItem><FormLabel>PAN (Optional)</FormLabel><FormControl><div className="relative"><Fingerprint className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="10-character number" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
