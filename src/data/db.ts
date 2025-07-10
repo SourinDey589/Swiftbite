@@ -1,5 +1,5 @@
 
-import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication } from '@/types';
+import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, TableBooking, Table } from '@/types';
 import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
 import { initializeApp, deleteApp, type User as FirebaseUser } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
@@ -881,4 +881,51 @@ export const approveApplicationAndCreateRestaurant = async (
     console.error("[DB] Final batch commit failed in approveApplicationAndCreateRestaurant:", error);
     throw new Error('An unexpected error occurred during the final step of the approval process.');
   }
+};
+
+
+// === TABLE BOOKING FUNCTIONS ===
+
+export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 'createdAt' | 'status'>): Promise<TableBooking> => {
+  if (!firestore) {
+    throw new Error('Firestore not initialized');
+  }
+
+  const newBookingData = {
+    ...bookingData,
+    createdAt: Timestamp.now(),
+    status: 'confirmed' as const,
+  };
+
+  const docRef = await addDoc(collection(firestore, 'table_bookings'), newBookingData);
+  
+  const newBookingSnap = await getDoc(docRef);
+  const createdBooking = transformDocument<TableBooking>(newBookingSnap);
+  if (!createdBooking) {
+    throw new Error('Failed to create or retrieve table booking.');
+  }
+  return createdBooking;
+};
+
+export const getBookingsForRestaurantByDate = async (restaurantId: string, date: Date): Promise<TableBooking[]> => {
+  if (!firestore) return [];
+
+  // Create start and end of the day timestamps for the query
+  const startOfDay = new Date(date);
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const endOfDay = new Date(date);
+  endOfDay.setHours(23, 59, 59, 999);
+
+  const bookingsCol = collection(firestore, 'table_bookings');
+  const q = query(
+    bookingsCol,
+    where('restaurantId', '==', restaurantId),
+    where('bookingDate', '>=', Timestamp.fromDate(startOfDay)),
+    where('bookingDate', '<=', Timestamp.fromDate(endOfDay)),
+    where('status', '==', 'confirmed') // Only get confirmed bookings
+  );
+
+  const snapshot = await getDocs(q);
+  return transformDocuments<TableBooking>(snapshot.docs);
 };
