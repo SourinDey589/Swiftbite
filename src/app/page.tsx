@@ -53,6 +53,7 @@ export default function HomePage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const [searchQuery, setSearchQuery] = useState("");
 
   // States for hero text animation
   const [textIndex, setTextIndex] = useState(0);
@@ -160,6 +161,12 @@ export default function HomePage() {
 
     fetchRestaurants();
   }, []);
+  
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const encodedQuery = encodeURIComponent(searchQuery);
+    router.push(`/restaurants?q=${encodedQuery}`);
+  };
 
   const isTyping = displayedSubtitle.length < dynamicTexts[textIndex].subtitle.length;
 
@@ -177,25 +184,24 @@ export default function HomePage() {
               <span className={`inline-block ml-1 transition-opacity duration-300 ${isTyping ? 'animate-pulse opacity-100' : 'opacity-0'}`}>|</span>
             </p>
             <div className="mt-8 max-w-lg mx-auto lg:mx-0 animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
-              <div className="relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                <Input
-                  type="search"
-                  placeholder={displayedPlaceholder ? `${displayedPlaceholder}|` : '|'}
-                  className="w-full h-14 pl-12 pr-32 rounded-full shadow-lg text-card-foreground placeholder:text-muted-foreground placeholder:transition-opacity placeholder:duration-300"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      router.push('/restaurants');
-                    }
-                  }}
-                />
-                <Button
-                  className="absolute right-2 top-1/2 -translate-y-1/2 h-10 rounded-full px-6 bg-primary text-primary-foreground hover:bg-primary/90 animate-subtle-bounce"
-                  onClick={() => router.push('/restaurants')}
-                >
-                  Find Food
-                </Button>
-              </div>
+              <form onSubmit={handleSearchSubmit}>
+                <div className="relative">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    placeholder={displayedPlaceholder ? `${displayedPlaceholder}|` : '|'}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full h-14 pl-12 pr-32 rounded-full shadow-lg text-card-foreground placeholder:text-muted-foreground placeholder:transition-opacity placeholder:duration-300"
+                  />
+                  <Button
+                    type="submit"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 h-10 rounded-full px-6 bg-primary text-primary-foreground hover:bg-primary/90 animate-subtle-bounce"
+                  >
+                    Find Food
+                  </Button>
+                </div>
+              </form>
             </div>
           </div>
           <div className="hidden lg:flex justify-center">

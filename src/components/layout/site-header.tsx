@@ -20,12 +20,21 @@ import { useCart } from "@/hooks/use-cart";
 import { Badge } from "@/components/ui/badge";
 import { useState, useEffect } from "react";
 import { getPendingRestaurantApplications } from "@/data/db";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { RestaurantSearch } from "@/components/restaurants/restaurant-search";
 
 export function SiteHeader() {
   const { user, isLoggedIn, loading, isAdmin, isAgent, isRestaurantOwner } = useAuth();
   const { totalItems } = useCart();
   const router = useRouter();
   const [pendingApplicationsCount, setPendingApplicationsCount] = useState(0);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   useEffect(() => {
     // Only admins need to see this count
@@ -111,11 +120,22 @@ export function SiteHeader() {
               </Link>
             </>
           )}
+           
+          <Dialog open={isSearchOpen} onOpenChange={setIsSearchOpen}>
+            <DialogTrigger asChild>
+                <Button variant="ghost" size="icon" className="hidden md:inline-flex">
+                    <Search className="h-5 w-5" />
+                    <span className="sr-only">Search</span>
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-xl">
+                <DialogHeader>
+                    <DialogTitle>Search for Restaurants or Dishes</DialogTitle>
+                </DialogHeader>
+                <RestaurantSearch onSearch={() => setIsSearchOpen(false)} />
+            </DialogContent>
+          </Dialog>
 
-           <Button variant="ghost" size="icon" className="hidden md:inline-flex">
-            <Search className="h-5 w-5" />
-            <span className="sr-only">Search</span>
-          </Button>
 
           {/* Cart for guests and customers */}
           {isGuestOrCustomer && (
