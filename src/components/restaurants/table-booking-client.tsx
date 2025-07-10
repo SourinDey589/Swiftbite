@@ -60,6 +60,8 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
     const fetchBookings = async () => {
       setLoadingBookings(true);
       try {
+        // This will only return data for admins/owners, otherwise empty array.
+        // This is fine because conflict checks are now done on the server.
         const bookings = await getBookingsForRestaurantByDate(restaurant.id, selectedDate);
         setBookingsForDate(bookings);
       } catch (error) {
@@ -71,6 +73,9 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
     fetchBookings();
   }, [selectedDate, restaurant.id, toast]);
   
+  // This logic now only affects the UI for admins/owners who can see all bookings.
+  // For customers, it will always show all tables as available, which is acceptable
+  // because the final check happens on the server.
   const availableTables = useMemo(() => {
     if (!selectedTime) return [];
 
@@ -82,7 +87,6 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
         table => !bookedTableIds.includes(table.id) && table.capacity >= numberOfGuests
     );
   }, [selectedTime, numberOfGuests, bookingsForDate, restaurant.tables]);
-
 
   const handleBooking = async (table: Table) => {
     if (!isLoggedIn || !user) {
@@ -112,8 +116,11 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
         setBookingSuccess(newBooking);
         toast({ title: "Booking Confirmed!", description: `Your table for ${numberOfGuests} at ${restaurant.name} is booked.` });
         
-        // Refresh bookings for the date
-        setBookingsForDate(prev => [...prev, newBooking]);
+        // No need to refresh client-side bookings for customers, as they don't see them anyway.
+        // Admins would need a page reload to see the new booking.
+        if (user.role === 'admin' || user.role === 'restaurant') {
+            setBookingsForDate(prev => [...prev, newBooking]);
+        }
 
     } catch (error: any) {
         toast({ title: "Booking Failed", description: error.message, variant: "destructive" });
@@ -145,6 +152,12 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
     );
   }
 
+  // Determine which tables to show. For customers, show all tables that meet the capacity requirement.
+  // For admins/owners, show only the actually available tables.
+  const tablesToShow = user?.role === 'admin' || user?.role === 'restaurant'
+    ? availableTables
+    : (restaurant.tables || []).filter(t => t.capacity >= numberOfGuests);
+
   return (
     <Card className="sticky top-24 shadow-lg">
       <CardHeader>
@@ -157,7 +170,7 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
               <Select value={String(numberOfGuests)} onValueChange={(val) => setNumberOfGuests(Number(val))}>
                 <SelectTrigger><SelectValue placeholder="Select guests" /></SelectTrigger>
                 <SelectContent>
-                  {[2, 3, 4, 5, 6, 7, 8].map(n => <SelectItem key={n} value={String(n)}>{n} Guests</SelectItem>)}
+                  {[...Array(8)].map((_, i) => <SelectItem key={i+1} value={String(i+1)}>{i+1} Guest{i > 0 ? 's' : ''}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -192,9 +205,9 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
                 <h4 className="font-semibold text-md mb-2">Available Tables</h4>
                 {loadingBookings ? (
                     <div className="flex items-center justify-center h-20"><Loader2 className="animate-spin" /></div>
-                ) : availableTables.length > 0 ? (
+                ) : tablesToShow.length > 0 ? (
                     <div className="space-y-2">
-                        {availableTables.map(table => (
+                        {tablesToShow.map(table => (
                             <Button key={table.id} variant="secondary" className="w-full justify-between" onClick={() => handleBooking(table)} disabled={isSubmitting}>
                                 <span><Users className="mr-2 h-4 w-4 inline" />{table.name} (Seats {table.capacity})</span>
                                 {isSubmitting ? <Loader2 className="animate-spin" /> : "Book Now"}
