@@ -4,7 +4,9 @@ import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-previ
 import type { Restaurant, MenuItem } from "@/types";
 import { RestaurantSearch } from "@/components/restaurants/restaurant-search";
 import { foodSearch } from "@/ai/flows/food-search-flow";
-import { MenuItemCard } from "@/components/restaurants/menu-item"; // Re-using MenuItemCard for dish results
+import { MenuItemCard } from "@/components/restaurants/menu-item";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Lightbulb } from "lucide-react";
 
 interface RestaurantsPageProps {
   searchParams?: {
@@ -21,12 +23,13 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
   const availableRestaurants: Restaurant[] = allRestaurants.filter(r => r.isActive && r.verificationStatus === 'approved');
   
   let dishSearchResults: MenuItem[] = [];
-  let filteredRestaurants = availableRestaurants;
 
   if (query) {
     // Use the new AI flow to get a list of potential dish names
     const searchResults = await foodSearch({ query });
     const searchTerms = searchResults.dishNames.map(name => name.toLowerCase());
+
+    const restaurantMap = new Map(availableRestaurants.map(r => [r.id, r]));
 
     // Instead of filtering restaurants, we now collect all matching menu items
     availableRestaurants.forEach(restaurant => {
@@ -37,7 +40,16 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
           item.category.toLowerCase().includes(term)
         );
         if (itemMatches) {
-          dishSearchResults.push({ ...item, restaurantId: restaurant.id }); // Ensure restaurantId is attached
+          const restaurantDetails = restaurantMap.get(restaurant.id);
+          dishSearchResults.push({ 
+            ...item, 
+            restaurantId: restaurant.id,
+            // Attach restaurant-level data for the card
+            // @ts-ignore
+            restaurantName: restaurantDetails?.name,
+            // @ts-ignore
+            deliveryTime: restaurantDetails?.deliveryTime,
+          });
         }
       });
     });
@@ -67,9 +79,15 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
             </div>
           </div>
         ) : (
-          <p className="text-center text-muted-foreground py-10">
-            No dishes found matching "{query}". Try a different search!
-          </p>
+          <div className="text-center py-10 max-w-lg mx-auto">
+             <Alert>
+              <Lightbulb className="h-4 w-4" />
+              <AlertTitle>No Results Found</AlertTitle>
+              <AlertDescription>
+                We couldn't find any dishes matching "{query}". Try searching for a different cuisine or dish.
+              </AlertDescription>
+            </Alert>
+          </div>
         )
       ) : (
         // Display all restaurants if no search query

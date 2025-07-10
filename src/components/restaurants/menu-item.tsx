@@ -2,7 +2,7 @@
 "use client";
 
 import Image from "next/image";
-import { PlusCircle, Star, Store } from "lucide-react";
+import { PlusCircle, Star, Store, Clock } from "lucide-react";
 import type { MenuItem as MenuItemType } from "@/types";
 import { Button } from "@/components/ui/button";
 import { 
@@ -29,8 +29,8 @@ import { getRestaurantById } from "@/data/db";
 import type { Restaurant } from "@/types";
 import Link from "next/link";
 
-interface MenuItemProps {
-  item: MenuItemType;
+interface MenuItemCardProps {
+  item: MenuItemType & { restaurantName?: string; deliveryTime?: string };
 }
 
 const VegNonVegIcon = ({ isVegetarian }: { isVegetarian: boolean }) => (
@@ -53,21 +53,24 @@ const StarRating = ({ rating }: { rating: number }) => (
   </div>
 );
 
-export function MenuItemCard({ item }: MenuItemProps) {
+export function MenuItemCard({ item }: MenuItemCardProps) {
   const { addToCart } = useCart();
-  const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
+  const [restaurantName, setRestaurantName] = useState(item.restaurantName);
+  const [deliveryTime, setDeliveryTime] = useState(item.deliveryTime);
 
   useEffect(() => {
-    async function fetchRestaurant() {
-      if (item.restaurantId) {
+    async function fetchRestaurantDetails() {
+      // Fetch only if the details aren't already provided
+      if (item.restaurantId && (!item.restaurantName || !item.deliveryTime)) {
         const fetchedRestaurant = await getRestaurantById(item.restaurantId);
         if (fetchedRestaurant) {
-          setRestaurant(fetchedRestaurant);
+          setRestaurantName(fetchedRestaurant.name);
+          setDeliveryTime(fetchedRestaurant.deliveryTime);
         }
       }
     }
-    fetchRestaurant();
-  }, [item.restaurantId]);
+    fetchRestaurantDetails();
+  }, [item.restaurantId, item.restaurantName, item.deliveryTime]);
 
   const handleAddToCart = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation(); // Prevent dialog from opening when clicking add to cart
@@ -94,10 +97,17 @@ export function MenuItemCard({ item }: MenuItemProps) {
               <CardTitle className="text-lg font-headline mb-1">{item.name}</CardTitle>
               <StarRating rating={item.rating} />
             </div>
-            {restaurant && (
-              <Link href={`/restaurants/${restaurant.id}`} className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1 mb-2" onClick={e => e.stopPropagation()}>
-                <Store className="h-3 w-3" /> {restaurant.name}
-              </Link>
+            {restaurantName && (
+              <div className="flex justify-between items-center text-xs text-muted-foreground mb-2">
+                <Link href={`/restaurants/${item.restaurantId}`} className="hover:text-primary transition-colors flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                  <Store className="h-3 w-3" /> {restaurantName}
+                </Link>
+                {deliveryTime && (
+                  <span className="flex items-center gap-1">
+                    <Clock className="h-3 w-3" /> {deliveryTime}
+                  </span>
+                )}
+              </div>
             )}
             <CardDescription className="text-sm text-muted-foreground mb-3 line-clamp-2 flex-grow min-h-[40px]">
               {item.description}
@@ -139,10 +149,17 @@ export function MenuItemCard({ item }: MenuItemProps) {
                  <Badge variant="secondary">{item.category}</Badge>
                  <Badge variant="outline">{item.flavorProfile}</Badge>
               </DialogDescription>
-               {restaurant && (
-                <Link href={`/restaurants/${restaurant.id}`} className="text-sm text-primary hover:underline transition-colors flex items-center gap-1 mt-2">
-                  <Store className="h-4 w-4" /> From {restaurant.name}
-                </Link>
+               {restaurantName && (
+                <div className="flex flex-wrap justify-between items-center text-sm text-primary mt-2 gap-2">
+                  <Link href={`/restaurants/${item.restaurantId}`} className="hover:underline transition-colors flex items-center gap-1">
+                    <Store className="h-4 w-4" /> From {restaurantName}
+                  </Link>
+                  {deliveryTime && (
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-4 w-4" /> {deliveryTime}
+                    </span>
+                  )}
+                </div>
               )}
             </DialogHeader>
             <div className="my-4 flex-grow">
