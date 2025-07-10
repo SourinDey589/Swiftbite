@@ -1,9 +1,10 @@
 
-import { getRestaurants } from "@/data/db"; 
+import { getRestaurants } from "@/data/db";
 import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-preview-card";
-import type { Restaurant } from "@/types";
+import type { Restaurant, MenuItem } from "@/types";
 import { RestaurantSearch } from "@/components/restaurants/restaurant-search";
 import { foodSearch } from "@/ai/flows/food-search-flow";
+import { MenuItemCard } from "@/components/restaurants/menu-item"; // Re-using MenuItemCard for dish results
 
 interface RestaurantsPageProps {
   searchParams?: {
@@ -19,6 +20,7 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
   // Only show active and approved restaurants to customers
   const availableRestaurants: Restaurant[] = allRestaurants.filter(r => r.isActive && r.verificationStatus === 'approved');
   
+  let dishSearchResults: MenuItem[] = [];
   let filteredRestaurants = availableRestaurants;
 
   if (query) {
@@ -26,20 +28,18 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
     const searchResults = await foodSearch({ query });
     const searchTerms = searchResults.dishNames.map(name => name.toLowerCase());
 
-    filteredRestaurants = availableRestaurants.filter(restaurant => {
-      const nameMatch = restaurant.name.toLowerCase().includes(query);
-      const cuisineMatch = restaurant.cuisine.toLowerCase().includes(query);
-      
-      // Check if any of the AI-generated search terms match a menu item
-      const menuMatch = restaurant.menu?.some(item => 
-        searchTerms.some(term => 
+    // Instead of filtering restaurants, we now collect all matching menu items
+    availableRestaurants.forEach(restaurant => {
+      restaurant.menu?.forEach(item => {
+        const itemMatches = searchTerms.some(term => 
           item.name.toLowerCase().includes(term) || 
           item.description.toLowerCase().includes(term) ||
           item.category.toLowerCase().includes(term)
-        )
-      );
-
-      return nameMatch || cuisineMatch || menuMatch;
+        );
+        if (itemMatches) {
+          dishSearchResults.push({ ...item, restaurantId: restaurant.id }); // Ensure restaurantId is attached
+        }
+      });
     });
   }
 
@@ -55,16 +55,35 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
         <RestaurantSearch initialQuery={query} />
       </div>
 
-      {filteredRestaurants.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {filteredRestaurants.map((restaurant) => (
-            <RestaurantPreviewCard key={restaurant.id} restaurant={restaurant} />
-          ))}
-        </div>
+      {query ? (
+        // Display dish-first search results
+        dishSearchResults.length > 0 ? (
+          <div>
+            <h2 className="text-2xl font-bold font-headline mb-6">Showing results for "{query}"</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {dishSearchResults.map((item) => (
+                <MenuItemCard key={`${item.restaurantId}-${item.id}`} item={item} />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="text-center text-muted-foreground py-10">
+            No dishes found matching "{query}". Try a different search!
+          </p>
+        )
       ) : (
-        <p className="text-center text-muted-foreground py-10">
-          No restaurants found matching "{query}". Try a different search!
-        </p>
+        // Display all restaurants if no search query
+        availableRestaurants.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {availableRestaurants.map((restaurant) => (
+              <RestaurantPreviewCard key={restaurant.id} restaurant={restaurant} />
+            ))}
+          </div>
+        ) : (
+          <p className="text-center text-muted-foreground py-10">
+            There are currently no restaurants available. Please check back later.
+          </p>
+        )
       )}
     </div>
   );

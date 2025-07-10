@@ -2,7 +2,7 @@
 "use client";
 
 import Image from "next/image";
-import { PlusCircle, Star } from "lucide-react";
+import { PlusCircle, Star, Store } from "lucide-react";
 import type { MenuItem as MenuItemType } from "@/types";
 import { Button } from "@/components/ui/button";
 import { 
@@ -24,6 +24,10 @@ import {
 } from "@/components/ui/dialog";
 import { useCart } from "@/hooks/use-cart";
 import { Badge } from "@/components/ui/badge";
+import { useState, useEffect } from "react";
+import { getRestaurantById } from "@/data/db";
+import type { Restaurant } from "@/types";
+import Link from "next/link";
 
 interface MenuItemProps {
   item: MenuItemType;
@@ -51,6 +55,19 @@ const StarRating = ({ rating }: { rating: number }) => (
 
 export function MenuItemCard({ item }: MenuItemProps) {
   const { addToCart } = useCart();
+  const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
+
+  useEffect(() => {
+    async function fetchRestaurant() {
+      if (item.restaurantId) {
+        const fetchedRestaurant = await getRestaurantById(item.restaurantId);
+        if (fetchedRestaurant) {
+          setRestaurant(fetchedRestaurant);
+        }
+      }
+    }
+    fetchRestaurant();
+  }, [item.restaurantId]);
 
   const handleAddToCart = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation(); // Prevent dialog from opening when clicking add to cart
@@ -77,6 +94,11 @@ export function MenuItemCard({ item }: MenuItemProps) {
               <CardTitle className="text-lg font-headline mb-1">{item.name}</CardTitle>
               <StarRating rating={item.rating} />
             </div>
+            {restaurant && (
+              <Link href={`/restaurants/${restaurant.id}`} className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1 mb-2" onClick={e => e.stopPropagation()}>
+                <Store className="h-3 w-3" /> {restaurant.name}
+              </Link>
+            )}
             <CardDescription className="text-sm text-muted-foreground mb-3 line-clamp-2 flex-grow min-h-[40px]">
               {item.description}
             </CardDescription>
@@ -117,6 +139,11 @@ export function MenuItemCard({ item }: MenuItemProps) {
                  <Badge variant="secondary">{item.category}</Badge>
                  <Badge variant="outline">{item.flavorProfile}</Badge>
               </DialogDescription>
+               {restaurant && (
+                <Link href={`/restaurants/${restaurant.id}`} className="text-sm text-primary hover:underline transition-colors flex items-center gap-1 mt-2">
+                  <Store className="h-4 w-4" /> From {restaurant.name}
+                </Link>
+              )}
             </DialogHeader>
             <div className="my-4 flex-grow">
               <p className="text-sm text-muted-foreground">{item.description}</p>
