@@ -403,6 +403,7 @@ export default function RestaurantDashboardPage() {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Order ID</TableHead>
+                                        <TableHead>Type</TableHead>
                                         <TableHead>Date</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead>Items</TableHead>
@@ -413,6 +414,11 @@ export default function RestaurantDashboardPage() {
                                     {filteredOrdersForSelectedRestaurant.map(order => (
                                         <TableRow key={order.id}>
                                             <TableCell className="font-mono text-xs">{order.id}</TableCell>
+                                            <TableCell>
+                                                <Badge variant={order.tableId ? "secondary" : "outline"}>
+                                                    {order.tableId ? `Dine-in (T: ${order.tableName})` : 'Delivery'}
+                                                </Badge>
+                                            </TableCell>
                                             <TableCell>{format(new Date(order.orderDate), "PPp")}</TableCell>
                                             <TableCell>
                                                 <Badge variant={getBadgeVariant(order.status)} className="capitalize">{order.status.replace(/_/g, ' ')}</Badge>

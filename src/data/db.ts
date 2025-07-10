@@ -433,6 +433,7 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
     agentName: null,
     earningsCalculated: false,
     deliveryFeeForAgent: 0,
+    tableName: orderData.tableId ? restaurant.tables?.find(t => t.id === orderData.tableId)?.name : undefined,
   };
   
   // Use setDoc with the custom ID

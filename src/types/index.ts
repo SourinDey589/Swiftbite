@@ -141,6 +141,7 @@ export interface Order {
   agentId?: string | null; // ID of the assigned delivery agent
   agentName?: string | null; // Name of the assigned delivery agent (denormalized for display)
   tableId?: string | null; // ID of the table for dine-in orders
+  tableName?: string; // Denormalized for display in lists
   
   // Earnings related fields
   deliveryFeeForAgent?: number;
