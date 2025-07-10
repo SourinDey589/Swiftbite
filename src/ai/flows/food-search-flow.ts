@@ -47,7 +47,6 @@ const foodSearchFlow = ai.defineFlow(
 
     const { output } = await ai.generate({
       prompt: prompt,
-      model: ai.getModel(),
       config: {
         temperature: 0.5,
       },
