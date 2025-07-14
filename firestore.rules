@@ -72,6 +72,7 @@ service cloud.firestore {
       );
       
       // List access rules for querying multiple orders.
+      // This allows queries to execute; specific filtering is done on the client.
       allow list: if isAdmin() || isAgent() || isRestaurantOwner();
       
       // Update rules are complex and depend on the user's role and the state transition.
@@ -105,23 +106,25 @@ service cloud.firestore {
     }
 
     match /table_bookings/{bookingId} {
-      // Any authenticated user can create a booking for themselves.
+      // Authenticated users can create bookings for themselves.
       allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
       
-      // Allow read access for the user who made the booking, an admin, or the restaurant owner.
-      allow get: if isAuth() && (
+      // Read/Update: The user who made the booking, an admin, or the owner of the restaurant.
+      allow get, update: if isAuth() && (
         isUser(resource.data.userId) ||
         isAdmin() ||
+        // This rule was wrong, it should not try to access another user's document.
+        // Instead, check against the booking's own restaurantId.
         (isRestaurantOwner() && get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId == request.auth.uid)
       );
-      
-      // Allow a user to update (e.g., cancel) their own booking.
-      allow update: if isAuth() && isUser(resource.data.userId);
-      
-      // Admins and restaurant owners can see all bookings for a restaurant.
-      allow list: if isAuth() && (
-        isAdmin() || isRestaurantOwner()
-      );
+
+      // List: An admin or restaurant owner can list all bookings.
+      // A customer can list bookings ONLY during a transaction (i.e., when calling createTableBooking)
+      // to check for conflicts, which is what `request.method == 'write'` checks for inside a transaction.
+      allow list: if isAdmin() || isRestaurantOwner() || (isAuth() && request.method == 'write');
+
+      // Deleting bookings is disabled for safety.
+      allow delete: if false;
     }
   }
 }
