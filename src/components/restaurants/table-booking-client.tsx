@@ -123,7 +123,9 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
         }
 
     } catch (error: any) {
-        toast({ title: "Booking Failed", description: error.message, variant: "destructive" });
+        // Safely extract the error message
+        const message = error instanceof Error ? error.message : "An unexpected error occurred.";
+        toast({ title: "Booking Failed", description: message, variant: "destructive" });
     } finally {
         setIsSubmitting(false);
     }

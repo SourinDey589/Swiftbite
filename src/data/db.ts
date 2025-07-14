@@ -893,8 +893,7 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
   if (!firestore) throw new Error('Firestore not initialized');
 
   try {
-    return await runTransaction(firestore, async (transaction) => {
-      // Check for existing bookings for the same table at the same time
+    const createdBooking = await runTransaction(firestore, async (transaction) => {
       const bookingsCol = collection(firestore, 'table_bookings');
       const conflictQuery = query(
         bookingsCol,
@@ -905,35 +904,32 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
       );
 
       const conflictingDocsSnap = await transaction.get(conflictQuery);
+
       if (!conflictingDocsSnap.empty) {
+        // This throw is caught by the outer catch block.
         throw new Error("This table is already booked for the selected time. Please choose another slot.");
       }
-
-      // If no conflicts, create the new booking
+      
+      const docRef = doc(collection(firestore, "table_bookings"));
       const newBookingData = {
         ...bookingData,
         createdAt: Timestamp.now(),
         status: 'confirmed' as const,
       };
-      
-      const docRef = doc(collection(firestore, "table_bookings")); // Let Firestore generate ID
-      transaction.set(docRef, newBookingData);
 
-      // Return a plain object that matches the TableBooking type for the client
+      transaction.set(docRef, newBookingData);
+      
       return {
         ...newBookingData,
         id: docRef.id,
-        bookingDate: bookingData.bookingDate, 
+        bookingDate: bookingData.bookingDate,
         createdAt: new Date(),
       };
     });
-  } catch(error: any) {
-    // Ensure that any error thrown from the transaction is a standard Error object
-    if (error instanceof Error) {
-        throw error;
-    }
-    // Handle cases where the thrown object might not be an error instance
-    throw new Error(String(error) || "An unknown booking error occurred.");
+    return createdBooking;
+  } catch (error: any) {
+    // Re-throw the original error message from the transaction or a generic one.
+    throw new Error(error.message || "An unknown booking error occurred.");
   }
 };
 
@@ -943,6 +939,7 @@ export const getBookingsForRestaurantByDate = async (restaurantId: string, date:
   const authInstance = getAuth();
   const currentUser = authInstance.currentUser;
   
+  // For unauthenticated users, return empty.
   if (!currentUser) {
     return [];
   }
