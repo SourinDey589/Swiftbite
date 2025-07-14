@@ -27,6 +27,15 @@ service cloud.firestore {
     function isRestaurantOwner() {
       return isAuth() && getUserData(request.auth.uid).role == 'restaurant';
     }
+    
+    function isRestaurantOwnerOf(restaurantId) {
+      let restaurantData = get(/databases/$(database)/documents/restaurants/$(restaurantId)).data;
+      return isRestaurantOwner() && restaurantData.ownerId == request.auth.uid;
+    }
+    
+    function isUnchanged(field) {
+    	return request.resource.data[field] == resource.data[field];
+    }
 
     // --- Start of Document Rules ---
 
@@ -42,8 +51,10 @@ service cloud.firestore {
     match /restaurants/{restaurantId} {
       // Anyone can view restaurant listings.
       allow get, list: if true;
-      // Only admins can create, update, or delete restaurants.
-      allow create, update, delete: if isAdmin();
+      // Only admins can create or delete restaurants.
+      allow create, delete: if isAdmin();
+      // An admin can update any restaurant. A restaurant owner can update their own, but cannot change ownership or verification status.
+      allow update: if isAdmin() || (isRestaurantOwnerOf(restaurantId) && isUnchanged('ownerId') && isUnchanged('verificationStatus'));
     }
     
     match /restaurant_applications/{applicationId} {
@@ -51,6 +62,23 @@ service cloud.firestore {
       allow create: if true;
       // Only admins can read, update, or delete applications.
       allow read, update, delete: if isAdmin();
+    }
+    
+    match /table_bookings/{bookingId} {
+      // Allow creation if the user is booking for themselves.
+      // Also allow a query check during creation transaction.
+      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
+      allow list: if isAuth() && request.method == 'create';
+
+      // Allow read/update only by the user who made it, an admin, or the restaurant owner.
+      allow read, update: if isAuth() && (
+        isUser(resource.data.userId) ||
+        isAdmin() ||
+        (isRestaurantOwner() && get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId == request.auth.uid)
+      );
+
+      // Deleting bookings is a destructive action, disabled for safety.
+      allow delete: if false;
     }
 
     match /orders/{orderId} {
@@ -103,28 +131,6 @@ service cloud.firestore {
           )
         )
       );
-    }
-
-    match /table_bookings/{bookingId} {
-      // Authenticated users can create bookings for themselves.
-      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
-      
-      // Read/Update: The user who made the booking, an admin, or the owner of the restaurant.
-      allow get, update: if isAuth() && (
-        isUser(resource.data.userId) ||
-        isAdmin() ||
-        // This rule was wrong, it should not try to access another user's document.
-        // Instead, check against the booking's own restaurantId.
-        (isRestaurantOwner() && get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId == request.auth.uid)
-      );
-
-      // List: An admin or restaurant owner can list all bookings.
-      // A customer can list bookings ONLY during a transaction (i.e., when calling createTableBooking)
-      // to check for conflicts, which is what `request.method == 'write'` checks for inside a transaction.
-      allow list: if isAdmin() || isRestaurantOwner() || (isAuth() && request.method == 'write');
-
-      // Deleting bookings is disabled for safety.
-      allow delete: if false;
     }
   }
 }
