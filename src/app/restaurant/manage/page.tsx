@@ -30,8 +30,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
-  DialogTitle,
-  DialogTrigger
+  DialogTitle
 } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -44,6 +43,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { generateMenuForRestaurant } from "@/ai/flows/generate-menu-flow";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
 
 export default function ManageRestaurantPage() {
   const { user, isLoggedIn, loading: authLoading, isRestaurantOwner } = useAuth();
@@ -361,6 +362,31 @@ export default function ManageRestaurantPage() {
     setTableToDelete(table);
     setIsDeleteTableDialogOpen(true);
   };
+  
+  const handleTableCapacityChange = async (tableId: string, newCapacity: number) => {
+    if (!restaurant) return;
+
+    const updatedTables = (restaurant.tables || []).map(table =>
+      table.id === tableId ? { ...table, capacity: newCapacity } : table
+    );
+
+    try {
+      await updateRestaurant(restaurant.id, { tables: updatedTables });
+      setRestaurant(prev => prev ? { ...prev, tables: updatedTables } : null);
+      toast({
+        title: "Capacity Updated!",
+        description: `Table capacity has been changed to ${newCapacity}.`,
+        variant: "default",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Failed to Update Capacity",
+        description: error.message || "An unexpected error occurred.",
+        variant: "destructive",
+      });
+    }
+  };
+
 
   const confirmDeleteTable = async () => {
     if (!restaurant || !tableToDelete) return;
@@ -584,15 +610,31 @@ export default function ManageRestaurantPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Table Name / Number</TableHead>
-                    <TableHead>Capacity (Seats)</TableHead>
+                    <TableHead className="w-1/3">Capacity (Seats)</TableHead>
                     <TableHead className="text-right w-[180px]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {restaurant.tables.map((table: TableType) => (
+                  {restaurant.tables.sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric: true})).map((table: TableType) => (
                     <TableRow key={table.id}>
                       <TableCell className="font-medium">{table.name}</TableCell>
-                      <TableCell>{table.capacity}</TableCell>
+                       <TableCell>
+                        <Select
+                          value={String(table.capacity)}
+                          onValueChange={(value) => handleTableCapacityChange(table.id, Number(value))}
+                        >
+                          <SelectTrigger className="w-[120px]">
+                            <SelectValue placeholder="Capacity" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {[...Array(12)].map((_, i) => (
+                              <SelectItem key={i + 1} value={String(i + 1)}>
+                                {i + 1} Seat{i > 0 ? 's' : ''}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
                       <TableCell className="text-right space-x-1">
                         <Button variant="outline" size="sm" onClick={() => handleOpenEditTableDialog(table)}>
                             <Edit2 className="h-3 w-3 mr-1 md:mr-1.5" /> <span className="hidden md:inline">Edit</span>
@@ -687,4 +729,5 @@ export default function ManageRestaurantPage() {
 
     </div>
   );
-}
+
+    
