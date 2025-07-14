@@ -124,6 +124,7 @@ export const addRestaurant = async (data: Omit<Restaurant, 'id'>): Promise<Resta
     const newRestaurantData = { 
       ...data, 
       menu: [], 
+      tables: [],
       rating: data.rating || 0, 
       createdAt: Timestamp.now(), 
       updatedAt: Timestamp.now(),
@@ -892,11 +893,6 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
 
   return await runTransaction(firestore, async (transaction) => {
     // Check for existing bookings for the same table at the same time
-    const startOfDay = new Date(bookingData.bookingDate);
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(bookingData.bookingDate);
-    endOfDay.setHours(23, 59, 59, 999);
-
     const bookingsCol = collection(firestore, 'table_bookings');
     const conflictQuery = query(
       bookingsCol,
@@ -984,3 +980,5 @@ export const getBookingsForRestaurantByDate = async (restaurantId: string, date:
       return [];
   }
 };
+
+    
