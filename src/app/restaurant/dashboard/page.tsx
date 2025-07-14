@@ -9,7 +9,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import type { Order, Restaurant, OrderStatus } from "@/types";
 import { getRestaurantsByOwnerId, restaurantUpdateOrderStatus } from "@/data/db";
 import { useToast } from "@/hooks/use-toast";
-import { ChefHat, Loader2, ShieldAlert, ListOrdered, Store, DollarSign, ClipboardList, Package, Utensils } from "lucide-react";
+import { ChefHat, Loader2, ShieldAlert, ListOrdered, Store, DollarSign, ClipboardList, Package, Utensils, Edit } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { VisualTableLayout } from "@/components/restaurants/visual-table-layout";
+import Link from "next/link";
 
 
 const FADE_DURATION_MS = 700;
@@ -149,7 +150,11 @@ export default function RestaurantDashboardPage() {
           const ownedRestaurants = await getRestaurantsByOwnerId(user.uid);
           if (ownedRestaurants.length > 0) {
             setAllRestaurants(ownedRestaurants);
-            setSelectedRestaurant(ownedRestaurants[0]);
+            // Check for a specific restaurant ID from URL params or use the first one
+            const params = new URLSearchParams(window.location.search);
+            const restaurantIdFromUrl = params.get('restaurantId');
+            const targetRestaurant = ownedRestaurants.find(r => r.id === restaurantIdFromUrl) || ownedRestaurants[0];
+            setSelectedRestaurant(targetRestaurant);
           } else {
             setSelectedRestaurant(null);
             setAllRestaurants([]);
@@ -205,6 +210,8 @@ export default function RestaurantDashboardPage() {
     const newSelected = allRestaurants.find(r => r.id === restaurantId);
     if (newSelected) {
       setSelectedRestaurant(newSelected);
+      // Update URL without reloading page
+      router.push(`/restaurant/dashboard?restaurantId=${restaurantId}`, { scroll: false });
     }
   };
   
@@ -300,20 +307,27 @@ export default function RestaurantDashboardPage() {
               Manage your incoming orders and kitchen workflow.
             </p>
           </div>
-          {allRestaurants.length > 1 && (
-            <div className="w-full md:w-auto md:min-w-[250px]">
-              <Select value={selectedRestaurant?.id} onValueChange={handleRestaurantChange}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Switch Restaurant..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {allRestaurants.map(r => (
-                    <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
+          <div className="flex gap-2">
+            {allRestaurants.length > 1 && (
+              <div className="w-full md:w-auto md:min-w-[250px]">
+                <Select value={selectedRestaurant?.id} onValueChange={handleRestaurantChange}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Switch Restaurant..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allRestaurants.map(r => (
+                      <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <Button asChild>
+                <Link href={`/restaurant/manage?restaurantId=${selectedRestaurant?.id}`}>
+                    <Edit className="mr-2 h-4 w-4"/> Manage My Restaurant
+                </Link>
+            </Button>
+          </div>
         </header>
         
         <section className="mb-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">

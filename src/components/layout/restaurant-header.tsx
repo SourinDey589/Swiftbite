@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { LogOut, User as UserIcon, ChefHat, LayoutDashboard } from "lucide-react";
+import { LogOut, User as UserIcon, ChefHat, LayoutDashboard, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -57,6 +57,10 @@ export function RestaurantHeader() {
                 <DropdownMenuItem onClick={() => router.push('/restaurant/dashboard')}>
                   <LayoutDashboard className="mr-2 h-4 w-4" />
                   <span>Dashboard</span>
+                </DropdownMenuItem>
+                 <DropdownMenuItem onClick={() => router.push(`/restaurant/manage?restaurantId=${user?.restaurantId}`)}>
+                  <Settings className="mr-2 h-4 w-4" />
+                  <span>Manage Restaurant</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleLogout}>
                   <LogOut className="mr-2 h-4 w-4" />

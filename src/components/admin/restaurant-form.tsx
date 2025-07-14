@@ -21,7 +21,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import type { Restaurant, User, VerificationStatus } from "@/types";
 import { verificationStatusList } from "@/types";
-import { useState, useEffect } from "react";
 
 const restaurantFormSchema = z.object({
   name: z.string().min(2, "Restaurant name must be at least 2 characters.").max(100),
@@ -44,7 +43,7 @@ const restaurantFormSchema = z.object({
   openingHours: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)."),
   closingHours: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)."),
 
-  verificationStatus: z.enum(verificationStatusList as [VerificationStatus, ...VerificationStatus[]]),
+  verificationStatus: z.enum(verificationStatusList as [VerificationStatus, ...VerificationStatus[]]).optional(),
   isActive: z.boolean(),
   
   supportManagerId: z.string().optional(),
@@ -76,6 +75,8 @@ export function RestaurantForm({
   hideSubmitButton = false,
 }: RestaurantFormProps) {
 
+  const isOwnerView = owners.length === 0 && supportManagers.length === 0 && !isApprovalFlow;
+
   const form = useForm<RestaurantFormValues>({
     resolver: zodResolver(restaurantFormSchema),
     defaultValues: {
@@ -103,7 +104,7 @@ export function RestaurantForm({
 
   const handleSubmit = (values: RestaurantFormValues) => {
     // In manual flow, ownerId is required. In approval flow, it's not present in the form.
-    if (!isApprovalFlow && !values.ownerId) {
+    if (!isApprovalFlow && !isOwnerView && !values.ownerId) {
         form.setError("ownerId", { type: "manual", message: "An owner must be assigned for a manual entry." });
         return;
     }
@@ -150,58 +151,75 @@ export function RestaurantForm({
           <div className="grid md:grid-cols-2 gap-6">
             <FormField control={form.control} name="openingHours" render={({ field }) => ( <FormItem><FormLabel>Opening Hours</FormLabel><FormControl><Input type="time" {...field} /></FormControl><FormMessage /></FormItem> )}/>
             <FormField control={form.control} name="closingHours" render={({ field }) => ( <FormItem><FormLabel>Closing Hours</FormLabel><FormControl><Input type="time" {...field} /></FormControl><FormMessage /></FormItem> )}/>
-            <FormField control={form.control} name="fssaiLicense" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>FSSAI License (Optional)</FormLabel><FormControl><Input placeholder="12345678901234" {...field} /></FormControl><FormMessage /></FormItem> )}/>
+            <FormField control={form.control} name="fssaiLicense" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>FSSAI License</FormLabel><FormControl><Input placeholder="12345678901234" {...field} /></FormControl><FormMessage /></FormItem> )}/>
           </div>
         </div>
         
         {/* Admin & Ownership */}
-        <div className="p-4 border rounded-lg">
-          <h3 className="text-lg font-medium mb-4">Ownership & Status</h3>
-           <div className="grid md:grid-cols-2 gap-6">
-              {!isApprovalFlow && (
-                <FormField control={form.control} name="ownerId" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Restaurant Owner</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl><SelectTrigger><SelectValue placeholder="Select an owner..." /></SelectTrigger></FormControl>
-                      <SelectContent>{owners.map(o => <SelectItem key={o.uid} value={o.uid}>{o.fullName || o.email} ({o.role})</SelectItem>)}</SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
+        {!isOwnerView && (
+            <div className="p-4 border rounded-lg">
+                <h3 className="text-lg font-medium mb-4">Ownership & Status</h3>
+                <div className="grid md:grid-cols-2 gap-6">
+                    {!isApprovalFlow && (
+                        <FormField control={form.control} name="ownerId" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Restaurant Owner</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl><SelectTrigger><SelectValue placeholder="Select an owner..." /></SelectTrigger></FormControl>
+                            <SelectContent>{owners.map(o => <SelectItem key={o.uid} value={o.uid}>{o.fullName || o.email} ({o.role})</SelectItem>)}</SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
+                        )}/>
+                    )}
+                    <FormField control={form.control} name="supportManagerId" render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Support Manager (Optional)</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl><SelectTrigger><SelectValue placeholder="Assign a manager" /></SelectTrigger></FormControl>
+                            <SelectContent>{supportManagers.map(m => <SelectItem key={m.uid} value={m.uid}>{m.fullName}</SelectItem>)}</SelectContent>
+                        </Select>
+                        <FormMessage />
+                        </FormItem>
+                    )}/>
+                    <FormField control={form.control} name="verificationStatus" render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Verification Status</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl><SelectTrigger><SelectValue placeholder="Set status" /></SelectTrigger></FormControl>
+                            <SelectContent>{verificationStatusList.map(s => <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>)}</SelectContent>
+                        </Select>
+                        <FormMessage />
+                        </FormItem>
+                    )}/>
+                    <FormField control={form.control} name="isActive" render={({ field }) => (
+                        <FormItem className="flex flex-col rounded-lg border p-3">
+                        <FormLabel>Is Active?</FormLabel>
+                        <div className="flex items-center gap-4">
+                        <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+                        <FormDescription>{field.value ? "Restaurant is visible to customers." : "Restaurant is hidden from customers."}</FormDescription>
+                        </div>
+                        <FormMessage />
+                        </FormItem>
+                    )}/>
+                </div>
+            </div>
+        )}
+        
+        {isOwnerView && (
+             <div className="p-4 border rounded-lg">
+                <h3 className="text-lg font-medium mb-4">Restaurant Status</h3>
+                <FormField control={form.control} name="isActive" render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                        <div className="space-y-0.5">
+                            <FormLabel>Active for Orders</FormLabel>
+                             <FormDescription>{field.value ? "Your restaurant is visible to customers." : "Your restaurant is hidden from customers."}</FormDescription>
+                        </div>
+                        <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+                    </FormItem>
                 )}/>
-              )}
-              <FormField control={form.control} name="supportManagerId" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Support Manager (Optional)</FormLabel>
-                   <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl><SelectTrigger><SelectValue placeholder="Assign a manager" /></SelectTrigger></FormControl>
-                    <SelectContent>{supportManagers.map(m => <SelectItem key={m.uid} value={m.uid}>{m.fullName}</SelectItem>)}</SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}/>
-               <FormField control={form.control} name="verificationStatus" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Verification Status</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl><SelectTrigger><SelectValue placeholder="Set status" /></SelectTrigger></FormControl>
-                    <SelectContent>{verificationStatusList.map(s => <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>)}</SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}/>
-              <FormField control={form.control} name="isActive" render={({ field }) => (
-                <FormItem className="flex flex-col rounded-lg border p-3">
-                  <FormLabel>Is Active?</FormLabel>
-                  <div className="flex items-center gap-4">
-                  <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
-                  <FormDescription>{field.value ? "Restaurant is visible to customers." : "Restaurant is hidden from customers."}</FormDescription>
-                  </div>
-                  <FormMessage />
-                </FormItem>
-              )}/>
-           </div>
-        </div>
+             </div>
+        )}
 
         {/* AI Customization */}
         <div className="p-4 border rounded-lg">
