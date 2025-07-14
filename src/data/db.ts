@@ -927,9 +927,14 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
       };
     });
     return createdBooking;
-  } catch (error: any) {
-    // Re-throw the original error message from the transaction or a generic one.
-    throw new Error(error.message || "An unknown booking error occurred.");
+  } catch (error) {
+    // The error from the transaction is often a complex object.
+    // We ensure we throw a standard Error object with a readable message.
+    if (error instanceof Error) {
+        throw error; // Re-throw the specific error from the transaction (e.g., "This table is already booked...")
+    }
+    console.error("Unknown error during booking transaction:", error);
+    throw new Error("An unknown error occurred while trying to book the table.");
   }
 };
 
