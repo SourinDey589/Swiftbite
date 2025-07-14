@@ -30,7 +30,8 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
-  DialogTitle
+  DialogTitle,
+  DialogTrigger
 } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -729,5 +730,4 @@ export default function ManageRestaurantPage() {
 
     </div>
   );
-
-    
+}
