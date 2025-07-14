@@ -1,4 +1,5 @@
 
+
 import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, TableBooking, Table } from '@/types';
 import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
 import { initializeApp, deleteApp, type User as FirebaseUser } from 'firebase/app';
@@ -891,41 +892,49 @@ export const approveApplicationAndCreateRestaurant = async (
 export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 'createdAt' | 'status'>): Promise<TableBooking> => {
   if (!firestore) throw new Error('Firestore not initialized');
 
-  return await runTransaction(firestore, async (transaction) => {
-    // Check for existing bookings for the same table at the same time
-    const bookingsCol = collection(firestore, 'table_bookings');
-    const conflictQuery = query(
-      bookingsCol,
-      where('restaurantId', '==', bookingData.restaurantId),
-      where('tableId', '==', bookingData.tableId),
-      where('bookingDate', '==', Timestamp.fromDate(bookingData.bookingDate)),
-      where('status', '==', 'confirmed')
-    );
+  try {
+    return await runTransaction(firestore, async (transaction) => {
+      // Check for existing bookings for the same table at the same time
+      const bookingsCol = collection(firestore, 'table_bookings');
+      const conflictQuery = query(
+        bookingsCol,
+        where('restaurantId', '==', bookingData.restaurantId),
+        where('tableId', '==', bookingData.tableId),
+        where('bookingDate', '==', Timestamp.fromDate(bookingData.bookingDate)),
+        where('status', '==', 'confirmed')
+      );
 
-    const conflictingDocsSnap = await transaction.get(conflictQuery);
-    if (!conflictingDocsSnap.empty) {
-      throw new Error("This table is already booked for the selected time. Please choose another slot.");
+      const conflictingDocsSnap = await transaction.get(conflictQuery);
+      if (!conflictingDocsSnap.empty) {
+        throw new Error("This table is already booked for the selected time. Please choose another slot.");
+      }
+
+      // If no conflicts, create the new booking
+      const newBookingData = {
+        ...bookingData,
+        createdAt: Timestamp.now(),
+        status: 'confirmed' as const,
+      };
+      
+      const docRef = doc(collection(firestore, "table_bookings")); // Let Firestore generate ID
+      transaction.set(docRef, newBookingData);
+
+      // Return a plain object that matches the TableBooking type for the client
+      return {
+        ...newBookingData,
+        id: docRef.id,
+        bookingDate: bookingData.bookingDate, 
+        createdAt: new Date(),
+      };
+    });
+  } catch(error: any) {
+    // Ensure that any error thrown from the transaction is a standard Error object
+    if (error instanceof Error) {
+        throw error;
     }
-
-    // If no conflicts, create the new booking
-    const newBookingData = {
-      ...bookingData,
-      createdAt: Timestamp.now(),
-      status: 'confirmed' as const,
-    };
-    
-    const docRef = doc(collection(firestore, "table_bookings")); // Let Firestore generate ID
-    transaction.set(docRef, newBookingData);
-
-    // After the transaction, we can't return the transformed document directly.
-    // We return a "promise" of what it will look like.
-    return {
-      ...newBookingData,
-      id: docRef.id,
-      bookingDate: bookingData.bookingDate, // Convert timestamp back to Date for consistency
-      createdAt: new Date(),
-    };
-  });
+    // Handle cases where the thrown object might not be an error instance
+    throw new Error(String(error) || "An unknown booking error occurred.");
+  }
 };
 
 export const getBookingsForRestaurantByDate = async (restaurantId: string, date: Date): Promise<TableBooking[]> => {
@@ -941,6 +950,8 @@ export const getBookingsForRestaurantByDate = async (restaurantId: string, date:
   const userDoc = await getUserDocument(currentUser.uid);
   const userRole = userDoc?.role;
 
+  // Only admins and restaurant owners can see a list of bookings.
+  // Regular customers cannot. This check prevents permission errors for customers.
   if (userRole !== 'admin' && userRole !== 'restaurant') {
     return [];
   }
