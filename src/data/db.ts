@@ -902,8 +902,8 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
       where('status', '==', 'confirmed')
     );
 
-    const conflictingDocs = await getDocs(conflictQuery);
-    if (!conflictingDocs.empty) {
+    const conflictingDocsSnap = await transaction.get(conflictQuery);
+    if (!conflictingDocsSnap.empty) {
       throw new Error("This table is already booked for the selected time. Please choose another slot.");
     }
 
@@ -931,32 +931,20 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
 export const getBookingsForRestaurantByDate = async (restaurantId: string, date: Date): Promise<TableBooking[]> => {
   if (!firestore) return [];
 
-  // This function is called from the client-side by customers.
-  // Security rules will prevent a customer from reading all booking documents to see other users' details.
-  // Therefore, this function should NOT attempt to read the collection for regular users.
-  // It should only return bookings for an admin or the restaurant owner.
-  
-  // A simple way to check roles on the client is not perfectly secure, but prevents errors.
-  // A real solution might involve a Cloud Function that can check roles securely.
   const authInstance = getAuth();
   const currentUser = authInstance.currentUser;
   
   if (!currentUser) {
-    // Not logged in, can't fetch bookings.
     return [];
   }
 
-  // Get user role from Firestore
   const userDoc = await getUserDocument(currentUser.uid);
   const userRole = userDoc?.role;
 
   if (userRole !== 'admin' && userRole !== 'restaurant') {
-    // If the user is just a customer, return an empty array to prevent a permission error.
-    // The conflict check will be handled securely on the server-side during the booking creation transaction.
     return [];
   }
 
-  // If the user is an admin or restaurant owner, proceed to fetch the data.
   const startOfDay = new Date(date);
   startOfDay.setHours(0, 0, 0, 0);
   const endOfDay = new Date(date);
@@ -976,9 +964,6 @@ export const getBookingsForRestaurantByDate = async (restaurantId: string, date:
     return transformDocuments<TableBooking>(snapshot.docs);
   } catch(e) {
       console.error("Permission error fetching bookings, even for a privileged user. Check Firestore rules.", e);
-      // Return empty array on error to prevent crashing the client UI.
       return [];
   }
 };
-
-    
