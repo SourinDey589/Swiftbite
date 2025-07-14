@@ -906,7 +906,6 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
       const conflictingDocsSnap = await transaction.get(conflictQuery);
 
       if (!conflictingDocsSnap.empty) {
-        // This throw is caught by the outer catch block.
         throw new Error("This table is already booked for the selected time. Please choose another slot.");
       }
       
@@ -928,10 +927,9 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
     });
     return createdBooking;
   } catch (error) {
-    // The error from the transaction is often a complex object.
-    // We ensure we throw a standard Error object with a readable message.
+    // Ensure that no matter what, a standard Error object is thrown.
     if (error instanceof Error) {
-        throw error; // Re-throw the specific error from the transaction (e.g., "This table is already booked...")
+        throw error;
     }
     console.error("Unknown error during booking transaction:", error);
     throw new Error("An unknown error occurred while trying to book the table.");
