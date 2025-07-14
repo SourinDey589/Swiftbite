@@ -9,7 +9,8 @@ import type { Restaurant, MenuItem as MenuItemType, Table as TableType } from "@
 import { RestaurantForm, type RestaurantFormValues } from "@/components/admin/restaurant-form";
 import { MenuItemForm, type MenuItemFormValues } from "@/components/admin/menu-item-form";
 import { TableForm, type TableFormValues } from "@/components/admin/table-form";
-import { Loader2, ShieldAlert, ArrowLeft, Store, Utensils, PlusCircle, Edit2, Trash2, ShoppingBag, Wand2, Armchair } from "lucide-react";
+import { BulkTableForm, type BulkTableFormValues } from "@/components/restaurants/bulk-table-form";
+import { Loader2, ShieldAlert, ArrowLeft, Store, Utensils, PlusCircle, Edit2, Trash2, ShoppingBag, Wand2, Armchair, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -70,6 +71,8 @@ export default function ManageRestaurantPage() {
   const [isEditTableDialogOpen, setIsEditTableDialogOpen] = useState(false);
   const [tableToDelete, setTableToDelete] = useState<TableType | null>(null);
   const [isDeleteTableDialogOpen, setIsDeleteTableDialogOpen] = useState(false);
+
+  const [isBulkAddTableDialogOpen, setIsBulkAddTableDialogOpen] = useState(false);
 
 
   useEffect(() => {
@@ -304,6 +307,32 @@ export default function ManageRestaurantPage() {
     }
   };
 
+  const handleBulkAddTables = async (values: BulkTableFormValues) => {
+    if (!restaurant) return;
+    setIsSubmittingTable(true);
+    
+    const newTables: TableType[] = [];
+    for (let i = values.startNumber; i <= values.endNumber; i++) {
+        newTables.push({
+            id: `table-${Date.now()}-${i}`,
+            name: `${values.namePrefix} ${i}`,
+            capacity: values.capacity,
+        });
+    }
+    
+    const updatedTables = [...(restaurant.tables || []), ...newTables];
+    try {
+      await updateRestaurant(restaurant.id, { tables: updatedTables });
+      setRestaurant(prev => prev ? { ...prev, tables: updatedTables } : null);
+      toast({ title: "Tables Added!", description: `${newTables.length} new tables have been added.`, variant: "default" });
+      setIsBulkAddTableDialogOpen(false);
+    } catch (error: any) {
+      toast({ title: "Failed to Add Tables", description: error.message, variant: "destructive" });
+    } finally {
+      setIsSubmittingTable(false);
+    }
+  };
+
   const handleOpenEditTableDialog = (table: TableType) => {
     setEditingTable(table);
     setIsEditTableDialogOpen(true);
@@ -510,24 +539,43 @@ export default function ManageRestaurantPage() {
                 </CardTitle>
                 <CardDescription>Define the seating arrangement for table bookings.</CardDescription>
             </div>
-            <Dialog open={isAddTableDialogOpen} onOpenChange={setIsAddTableDialogOpen}>
-              <DialogTrigger asChild>
-                <Button variant="default" size="sm">
-                    <PlusCircle className="mr-2 h-4 w-4" /> Add New Table
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                  <DialogTitle className="font-headline text-xl">Add New Table</DialogTitle>
-                </DialogHeader>
-                <TableForm 
-                  onSubmit={handleAddNewTable} 
-                  isSubmitting={isSubmittingTable}
-                  onClose={() => setIsAddTableDialogOpen(false)}
-                  mode="add"
-                />
-              </DialogContent>
-            </Dialog>
+            <div className="flex items-center gap-2">
+                <Dialog open={isBulkAddTableDialogOpen} onOpenChange={setIsBulkAddTableDialogOpen}>
+                  <DialogTrigger asChild>
+                     <Button variant="outline" size="sm">
+                        <Layers className="mr-2 h-4 w-4" /> Bulk Add Tables
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                      <DialogTitle className="font-headline text-xl">Bulk Add Tables</DialogTitle>
+                    </DialogHeader>
+                    <BulkTableForm 
+                      onSubmit={handleBulkAddTables} 
+                      isSubmitting={isSubmittingTable}
+                      onClose={() => setIsBulkAddTableDialogOpen(false)}
+                    />
+                  </DialogContent>
+                </Dialog>
+                <Dialog open={isAddTableDialogOpen} onOpenChange={setIsAddTableDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button variant="default" size="sm">
+                        <PlusCircle className="mr-2 h-4 w-4" /> Add Single Table
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                      <DialogTitle className="font-headline text-xl">Add New Table</DialogTitle>
+                    </DialogHeader>
+                    <TableForm 
+                      onSubmit={handleAddNewTable} 
+                      isSubmitting={isSubmittingTable}
+                      onClose={() => setIsAddTableDialogOpen(false)}
+                      mode="add"
+                    />
+                  </DialogContent>
+                </Dialog>
+            </div>
         </CardHeader>
         <CardContent>
           {(restaurant?.tables && restaurant.tables.length > 0) ? (
