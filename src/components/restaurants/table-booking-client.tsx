@@ -13,7 +13,8 @@ import { CalendarIcon, Users, Clock, Loader2, PartyPopper } from "lucide-react";
 import { format, add, startOfDay } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
-import { getBookingsForRestaurantByDate, createTableBooking } from "@/data/db";
+import { getBookingsForRestaurantByDate } from "@/data/db";
+import { createBookingFlow } from "@/ai/flows/create-booking-flow";
 
 interface TableBookingClientProps {
   restaurant: Restaurant;
@@ -31,7 +32,7 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
   
   const [loadingBookings, setLoadingBookings] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [bookingSuccess, setBookingSuccess] = useState<TableBooking | null>(null);
+  const [bookingSuccess, setBookingSuccess] = useState<any | null>(null); // Use `any` for Genkit flow output initially
 
   // Regenerate time slots based on restaurant hours
   const timeSlots = useMemo(() => {
@@ -54,14 +55,12 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
     return slots;
   }, [restaurant.openingHours, restaurant.closingHours]);
 
-  // Fetch bookings when the date changes
+  // Fetch bookings when the date changes (for admin/owner view)
   useEffect(() => {
     if (!selectedDate) return;
     const fetchBookings = async () => {
       setLoadingBookings(true);
       try {
-        // This will only return data for admins/owners, otherwise empty array.
-        // This is fine because conflict checks are now done on the server.
         const bookings = await getBookingsForRestaurantByDate(restaurant.id, selectedDate);
         setBookingsForDate(bookings);
       } catch (error) {
@@ -74,19 +73,19 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
   }, [selectedDate, restaurant.id, toast]);
   
   // This logic now only affects the UI for admins/owners who can see all bookings.
-  // For customers, it will always show all tables as available, which is acceptable
-  // because the final check happens on the server.
   const availableTables = useMemo(() => {
-    if (!selectedTime) return [];
-
+    if (!selectedTime || !user || (user.role !== 'admin' && user.role !== 'restaurant')) {
+      return (restaurant.tables || []).filter(t => t.capacity >= numberOfGuests);
+    }
+    
     const bookedTableIds = bookingsForDate
-        .filter(b => b.bookingDate.toTimeString().startsWith(selectedTime))
-        .map(b => b.tableId);
+      .filter(b => b.bookingDate && format(b.bookingDate, 'HH:mm') === selectedTime)
+      .map(b => b.tableId);
         
     return (restaurant.tables || []).filter(
-        table => !bookedTableIds.includes(table.id) && table.capacity >= numberOfGuests
+      table => !bookedTableIds.includes(table.id) && table.capacity >= numberOfGuests
     );
-  }, [selectedTime, numberOfGuests, bookingsForDate, restaurant.tables]);
+  }, [selectedTime, numberOfGuests, bookingsForDate, restaurant.tables, user]);
 
   const handleBooking = async (table: Table) => {
     if (!isLoggedIn || !user) {
@@ -104,7 +103,8 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
         const bookingDate = new Date(selectedDate);
         bookingDate.setHours(hour, minute);
 
-        const newBooking = await createTableBooking({
+        // Call the secure Genkit flow instead of the direct DB function
+        const newBooking = await createBookingFlow({
             restaurantId: restaurant.id,
             userId: user.uid,
             tableId: table.id,
@@ -116,14 +116,13 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
         setBookingSuccess(newBooking);
         toast({ title: "Booking Confirmed!", description: `Your table for ${numberOfGuests} at ${restaurant.name} is booked.` });
         
-        // No need to refresh client-side bookings for customers, as they don't see them anyway.
-        // Admins would need a page reload to see the new booking.
+        // Admins/owners can see the updated booking list immediately
         if (user.role === 'admin' || user.role === 'restaurant') {
-            setBookingsForDate(prev => [...prev, newBooking]);
+            // Manually add the new booking to the local state to update the UI
+            setBookingsForDate(prev => [...prev, { ...newBooking, bookingDate, createdAt: new Date() }]);
         }
 
     } catch (error: any) {
-        // This catch block is now robust because createTableBooking always throws a standard Error.
         const errorMessage = error?.message || "An unknown error occurred.";
         toast({ title: "Booking Failed", description: errorMessage, variant: "destructive" });
     } finally {
@@ -141,8 +140,8 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
             </CardHeader>
             <CardContent className="text-sm space-y-2 text-green-800">
                 <p><strong>Restaurant:</strong> {restaurant.name}</p>
-                <p><strong>Date:</strong> {format(bookingSuccess.bookingDate, "PPP")}</p>
-                <p><strong>Time:</strong> {format(bookingSuccess.bookingDate, "p")}</p>
+                <p><strong>Date:</strong> {format(new Date(bookingSuccess.bookingDate), "PPP")}</p>
+                <p><strong>Time:</strong> {format(new Date(bookingSuccess.bookingDate), "p")}</p>
                 <p><strong>Guests:</strong> {bookingSuccess.numberOfGuests}</p>
                 <p><strong>Table:</strong> {bookingSuccess.tableName}</p>
                 <p className="pt-2 text-xs">A confirmation has been sent to your email.</p>
@@ -154,11 +153,7 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
     );
   }
 
-  // Determine which tables to show. For customers, show all tables that meet the capacity requirement.
-  // For admins/owners, show only the actually available tables.
-  const tablesToShow = user?.role === 'admin' || user?.role === 'restaurant'
-    ? availableTables
-    : (restaurant.tables || []).filter(t => t.capacity >= numberOfGuests);
+  const tablesToShow = availableTables;
 
   return (
     <Card className="sticky top-24 shadow-lg">

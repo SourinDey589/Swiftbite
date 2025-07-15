@@ -889,56 +889,6 @@ export const approveApplicationAndCreateRestaurant = async (
 
 // === TABLE BOOKING FUNCTIONS ===
 
-export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 'createdAt' | 'status'>): Promise<TableBooking> => {
-  if (!firestore) throw new Error('Firestore not initialized');
-
-  try {
-    const createdBooking = await runTransaction(firestore, async (transaction) => {
-      const bookingsCol = collection(firestore, 'table_bookings');
-      
-      const conflictQuery = query(
-        bookingsCol,
-        where('restaurantId', '==', bookingData.restaurantId),
-        where('tableId', '==', bookingData.tableId),
-        where('bookingDate', '==', Timestamp.fromDate(bookingData.bookingDate)),
-        where('status', '==', 'confirmed')
-      );
-
-      // This query now runs securely on the server with backend permissions.
-      const conflictingDocsSnap = await getDocs(conflictQuery);
-
-      if (!conflictingDocsSnap.empty) {
-        throw new Error("This table is already booked for the selected time. Please choose another slot.");
-      }
-      
-      const docRef = doc(collection(firestore, "table_bookings"));
-      const newBookingData = {
-        ...bookingData,
-        createdAt: Timestamp.now(),
-        status: 'confirmed' as const,
-      };
-
-      transaction.set(docRef, newBookingData);
-      
-      return {
-        ...bookingData,
-        id: docRef.id,
-        createdAt: new Date(),
-        status: 'confirmed' as const,
-      };
-    });
-    return createdBooking;
-  } catch (error: any) {
-      // This robust catch block ensures any error, whether our custom one or a generic
-      // Firestore error, is converted to a standard Error object with a clean message.
-      if (error && typeof error.message === 'string') {
-          throw new Error(error.message);
-      }
-      console.error("Unknown error during booking transaction:", error);
-      throw new Error("An unknown server error occurred while trying to book the table.");
-  }
-};
-
 export const getBookingsForRestaurantByDate = async (restaurantId: string, date: Date): Promise<TableBooking[]> => {
   if (!firestore) return [];
 
