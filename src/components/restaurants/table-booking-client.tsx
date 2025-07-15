@@ -122,9 +122,9 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
             setBookingsForDate(prev => [...prev, newBooking]);
         }
 
-    } catch (error) {
-        // This catch block is now more robust because createTableBooking always throws a standard Error.
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+    } catch (error: any) {
+        // This catch block is now robust because createTableBooking always throws a standard Error.
+        const errorMessage = error?.message || "An unknown error occurred.";
         toast({ title: "Booking Failed", description: errorMessage, variant: "destructive" });
     } finally {
         setIsSubmitting(false);

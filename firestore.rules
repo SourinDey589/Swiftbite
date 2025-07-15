@@ -25,12 +25,8 @@ service cloud.firestore {
       return isAuth() && getUserData(request.auth.uid).role == 'agent';
     }
 
-    function isRestaurantOwner() {
-      return isAuth() && getUserData(request.auth.uid).role == 'restaurant';
-    }
-    
-    function isOwnerOfRestaurant(restaurantId) {
-    	return isRestaurantOwner() && get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.ownerId == request.auth.uid;
+    function isRestaurantOwner(ownerId) {
+      return isAuth() && isUser(ownerId) && getUserData(ownerId).role == 'restaurant';
     }
 
     // --- Start of Document Rules ---
@@ -47,10 +43,9 @@ service cloud.firestore {
     match /restaurants/{restaurantId} {
       // Anyone can view restaurant listings.
       allow get, list: if true;
-      // Only admins can create or delete restaurants.
+      // Only admins or the restaurant's owner can update. Admins can create/delete.
       allow create, delete: if isAdmin();
-      // An admin or the owner of the restaurant can update it.
-      allow update: if isAdmin() || isOwnerOfRestaurant(restaurantId);
+      allow update: if isAdmin() || isRestaurantOwner(request.resource.data.ownerId);
     }
     
     match /restaurant_applications/{applicationId} {
@@ -73,13 +68,13 @@ service cloud.firestore {
         // The agent assigned to the order can read it.
         (isAgent() && resource.data.agentId == request.auth.uid) ||
         // The owner of the restaurant for the order can read it.
-        (isRestaurantOwner() && resource.data.ownerId == request.auth.uid) ||
+        (isRestaurantOwner(resource.data.ownerId)) ||
         // Any agent can read an order that is available for pickup.
         (isAgent() && resource.data.status == 'ready_for_pickup' && resource.data.agentId == null)
       );
       
       // List access rules for querying multiple orders.
-      allow list: if isAdmin() || isAgent() || isRestaurantOwner();
+      allow list: if isAdmin() || isAgent() || isRestaurantOwner(request.auth.uid);
       
       // Update rules are complex and depend on the user's role and the state transition.
       allow update: if isAuth() && (
@@ -88,7 +83,7 @@ service cloud.firestore {
         
         // Restaurant owner can manage their order states.
         (
-          isRestaurantOwner() && request.auth.uid == resource.data.ownerId && (
+          isRestaurantOwner(resource.data.ownerId) && (
             (resource.data.status == 'pending' && (request.resource.data.status == 'confirmed' || request.resource.data.status == 'cancelled')) ||
             (resource.data.status == 'confirmed' && request.resource.data.status == 'preparing') ||
             (resource.data.status == 'preparing' && request.resource.data.status == 'ready_for_pickup')
@@ -112,24 +107,30 @@ service cloud.firestore {
     }
     
     match /table_bookings/{bookingId} {
-    	// CREATE: A user can create a booking if the booking is for themself.
-    	allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
-      
-      // READ: A user can read their own booking. Admins and the relevant restaurant owner can also read it.
+      // Who can read bookings? The user who made it, an admin, or the owner of the restaurant.
       allow get: if isAuth() && (
-      	isUser(resource.data.userId) || 
-        isAdmin() || 
-        isOwnerOfRestaurant(resource.data.restaurantId)
+        isUser(resource.data.userId) ||
+        isAdmin() ||
+        isRestaurantOwner(get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId)
+      );
+
+      // Who can query bookings? Only admins and restaurant owners.
+      allow list: if isAuth() && (
+        isAdmin() ||
+        isRestaurantOwner(request.auth.uid)
+      );
+
+      // A user can create a booking for themselves.
+      allow create: if isAuth() && isUser(request.resource.data.userId);
+
+      // A user can update (e.g., cancel) their own booking. Admins/owners can too.
+      allow update: if isAuth() && (
+        isUser(resource.data.userId) ||
+        isAdmin() ||
+        isRestaurantOwner(get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId)
       );
       
-      // LIST: Only admins and restaurant owners can list bookings.
-      // A regular user cannot list all bookings for a restaurant.
-      allow list: if isAdmin() || isRestaurantOwner();
-      
-      // UPDATE: A user can update (e.g., cancel) their own booking.
-      allow update: if isAuth() && isUser(resource.data.userId);
-      
-      // DELETE: Disabled for safety to preserve booking history.
+      // Nobody can delete bookings directly to maintain history.
       allow delete: if false;
     }
   }

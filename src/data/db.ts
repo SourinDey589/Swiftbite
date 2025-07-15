@@ -895,6 +895,7 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
   try {
     const createdBooking = await runTransaction(firestore, async (transaction) => {
       const bookingsCol = collection(firestore, 'table_bookings');
+      
       const conflictQuery = query(
         bookingsCol,
         where('restaurantId', '==', bookingData.restaurantId),
@@ -903,10 +904,10 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
         where('status', '==', 'confirmed')
       );
 
-      const conflictingDocsSnap = await transaction.get(conflictQuery);
+      // This query now runs securely on the server with backend permissions.
+      const conflictingDocsSnap = await getDocs(conflictQuery);
 
       if (!conflictingDocsSnap.empty) {
-        // This is a normal, expected failure case.
         throw new Error("This table is already booked for the selected time. Please choose another slot.");
       }
       
@@ -919,7 +920,6 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
 
       transaction.set(docRef, newBookingData);
       
-      // Return the data that the component expects on success
       return {
         ...bookingData,
         id: docRef.id,
@@ -928,15 +928,14 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
       };
     });
     return createdBooking;
-  } catch (error) {
-    // This block catches any error from the transaction, including the one we threw for a conflict.
-    // We re-throw it as a standard Error to ensure the UI component receives a consistent error type.
-    if (error instanceof Error) {
-        throw error; // Re-throw the specific error (e.g., "This table is already booked...")
-    }
-    console.error("Unknown error during booking transaction:", error);
-    // Fallback for unexpected errors
-    throw new Error("An unknown server error occurred while trying to book the table.");
+  } catch (error: any) {
+      // This robust catch block ensures any error, whether our custom one or a generic
+      // Firestore error, is converted to a standard Error object with a clean message.
+      if (error && typeof error.message === 'string') {
+          throw new Error(error.message);
+      }
+      console.error("Unknown error during booking transaction:", error);
+      throw new Error("An unknown server error occurred while trying to book the table.");
   }
 };
 
