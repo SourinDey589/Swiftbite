@@ -7,16 +7,15 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
+import { firestore, Timestamp } from '@/lib/firebase-config';
 import {
-  firestore,
-  Timestamp,
   collection,
   query,
   where,
-  getDocs,
   runTransaction,
   doc,
-} from '@/lib/firebase-config';
+} from 'firebase/firestore';
+
 
 // Define input schema for the flow
 export const CreateBookingInputSchema = z.object({
