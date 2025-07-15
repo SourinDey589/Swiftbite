@@ -38,13 +38,15 @@ const createBookingInternalFlow = ai.defineFlow(
     try {
       const createdBooking = await runTransaction(firestore, async (transaction) => {
         const bookingsCol = collection(firestore, 'table_bookings');
+        
+        const bookingDateTime = new Date(bookingData.bookingDate);
 
         // This query now runs securely on the server with backend permissions.
         const conflictQuery = query(
           bookingsCol,
           where('restaurantId', '==', bookingData.restaurantId),
           where('tableId', '==', bookingData.tableId),
-          where('bookingDate', '==', Timestamp.fromDate(bookingData.bookingDate)),
+          where('bookingDate', '==', Timestamp.fromDate(bookingDateTime)),
           where('status', '==', 'confirmed')
         );
 
@@ -59,6 +61,7 @@ const createBookingInternalFlow = ai.defineFlow(
         const docRef = doc(collection(firestore, 'table_bookings'));
         const newBookingData = {
           ...bookingData,
+          bookingDate: Timestamp.fromDate(bookingDateTime), // Convert string back to Timestamp for Firestore
           createdAt: Timestamp.now(),
           status: 'confirmed' as const,
         };
@@ -66,8 +69,13 @@ const createBookingInternalFlow = ai.defineFlow(
         transaction.set(docRef, newBookingData);
 
         return {
-          ...bookingData,
           id: docRef.id,
+          restaurantId: bookingData.restaurantId,
+          userId: bookingData.userId,
+          tableId: bookingData.tableId,
+          tableName: bookingData.tableName,
+          numberOfGuests: bookingData.numberOfGuests,
+          bookingDate: bookingDateTime, // Return a JS Date object
           createdAt: new Date(), // Return a JS Date object
           status: 'confirmed' as const,
         };

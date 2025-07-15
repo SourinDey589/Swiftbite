@@ -54,7 +54,7 @@ export const CreateBookingInputSchema = z.object({
   userId: z.string(),
   tableId: z.string(),
   tableName: z.string(),
-  bookingDate: z.date(),
+  bookingDate: z.string().datetime(), // Expecting ISO string from client
   numberOfGuests: z.number(),
 });
 export type CreateBookingInput = z.infer<typeof CreateBookingInputSchema>;
@@ -65,9 +65,9 @@ export const CreateBookingOutputSchema = z.object({
   userId: z.string(),
   tableId: z.string(),
   tableName: z.string(),
-  bookingDate: z.date(),
   numberOfGuests: z.number(),
   status: z.enum(['confirmed', 'cancelled', 'completed']),
+  bookingDate: z.date(), // Will return a Date object
   createdAt: z.date(),
 });
 export type CreateBookingOutput = z.infer<typeof CreateBookingOutputSchema>;

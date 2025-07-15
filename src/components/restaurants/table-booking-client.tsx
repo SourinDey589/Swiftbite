@@ -79,7 +79,7 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
     }
     
     const bookedTableIds = bookingsForDate
-      .filter(b => b.bookingDate && format(b.bookingDate, 'HH:mm') === selectedTime)
+      .filter(b => b.bookingDate && format(new Date(b.bookingDate), 'HH:mm') === selectedTime)
       .map(b => b.tableId);
         
     return (restaurant.tables || []).filter(
@@ -109,7 +109,7 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
             userId: user.uid,
             tableId: table.id,
             tableName: table.name,
-            bookingDate: bookingDate,
+            bookingDate: bookingDate.toISOString(), // Convert to string before sending
             numberOfGuests: numberOfGuests,
         });
         
@@ -119,7 +119,7 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
         // Admins/owners can see the updated booking list immediately
         if (user.role === 'admin' || user.role === 'restaurant') {
             // Manually add the new booking to the local state to update the UI
-            setBookingsForDate(prev => [...prev, { ...newBooking, bookingDate, createdAt: new Date() }]);
+            setBookingsForDate(prev => [...prev, { ...newBooking, bookingDate: new Date(newBooking.bookingDate), createdAt: new Date(newBooking.createdAt) }]);
         }
 
     } catch (error: any) {
