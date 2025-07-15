@@ -906,6 +906,7 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
       const conflictingDocsSnap = await transaction.get(conflictQuery);
 
       if (!conflictingDocsSnap.empty) {
+        // This is a normal, expected failure case.
         throw new Error("This table is already booked for the selected time. Please choose another slot.");
       }
       
@@ -918,21 +919,24 @@ export const createTableBooking = async (bookingData: Omit<TableBooking, 'id' | 
 
       transaction.set(docRef, newBookingData);
       
+      // Return the data that the component expects on success
       return {
-        ...newBookingData,
+        ...bookingData,
         id: docRef.id,
-        bookingDate: bookingData.bookingDate,
         createdAt: new Date(),
+        status: 'confirmed' as const,
       };
     });
     return createdBooking;
   } catch (error) {
-    // Ensure that no matter what, a standard Error object is thrown.
+    // This block catches any error from the transaction, including the one we threw for a conflict.
+    // We re-throw it as a standard Error to ensure the UI component receives a consistent error type.
     if (error instanceof Error) {
-        throw error;
+        throw error; // Re-throw the specific error (e.g., "This table is already booked...")
     }
     console.error("Unknown error during booking transaction:", error);
-    throw new Error("An unknown error occurred while trying to book the table.");
+    // Fallback for unexpected errors
+    throw new Error("An unknown server error occurred while trying to book the table.");
   }
 };
 
