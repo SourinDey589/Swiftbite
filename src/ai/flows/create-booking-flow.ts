@@ -15,32 +15,8 @@ import {
   runTransaction,
   doc,
 } from 'firebase/firestore';
+import { CreateBookingInput, CreateBookingInputSchema, CreateBookingOutput, CreateBookingOutputSchema } from '@/types';
 
-
-// Define input schema for the flow
-export const CreateBookingInputSchema = z.object({
-  restaurantId: z.string(),
-  userId: z.string(),
-  tableId: z.string(),
-  tableName: z.string(),
-  bookingDate: z.date(),
-  numberOfGuests: z.number(),
-});
-export type CreateBookingInput = z.infer<typeof CreateBookingInputSchema>;
-
-// Define output schema for the flow
-const CreateBookingOutputSchema = z.object({
-  id: z.string(),
-  restaurantId: z.string(),
-  userId: z.string(),
-  tableId: z.string(),
-  tableName: z.string(),
-  bookingDate: z.date(),
-  numberOfGuests: z.number(),
-  status: z.enum(['confirmed', 'cancelled', 'completed']),
-  createdAt: z.date(),
-});
-export type CreateBookingOutput = z.infer<typeof CreateBookingOutputSchema>;
 
 // The exported function that the client will call
 export async function createBookingFlow(

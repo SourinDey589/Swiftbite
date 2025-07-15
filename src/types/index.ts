@@ -1,4 +1,6 @@
 
+import { z } from 'zod';
+
 export type UserRole = 'customer' | 'admin' | 'agent' | 'restaurant';
 export type AgentAvailabilityStatus = 'available' | 'on_delivery' | 'offline';
 export type VerificationStatus = 'pending' | 'approved' | 'rejected';
@@ -45,6 +47,31 @@ export interface Table {
   name: string; // e.g., "T1", "Window Booth 1"
   capacity: number; // e.g., 4
 }
+
+// TableBooking schema and types moved here from create-booking-flow.ts
+export const CreateBookingInputSchema = z.object({
+  restaurantId: z.string(),
+  userId: z.string(),
+  tableId: z.string(),
+  tableName: z.string(),
+  bookingDate: z.date(),
+  numberOfGuests: z.number(),
+});
+export type CreateBookingInput = z.infer<typeof CreateBookingInputSchema>;
+
+export const CreateBookingOutputSchema = z.object({
+  id: z.string(),
+  restaurantId: z.string(),
+  userId: z.string(),
+  tableId: z.string(),
+  tableName: z.string(),
+  bookingDate: z.date(),
+  numberOfGuests: z.number(),
+  status: z.enum(['confirmed', 'cancelled', 'completed']),
+  createdAt: z.date(),
+});
+export type CreateBookingOutput = z.infer<typeof CreateBookingOutputSchema>;
+
 
 export interface TableBooking {
   id: string;
