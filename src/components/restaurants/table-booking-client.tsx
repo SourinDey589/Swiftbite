@@ -32,7 +32,7 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
   
   const [loadingBookings, setLoadingBookings] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [bookingSuccess, setBookingSuccess] = useState<any | null>(null); // Use `any` for Genkit flow output initially
+  const [bookingSuccess, setBookingSuccess] = useState<any | null>(null);
 
   // Regenerate time slots based on restaurant hours
   const timeSlots = useMemo(() => {
@@ -74,10 +74,13 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
   
   // This logic now only affects the UI for admins/owners who can see all bookings.
   const availableTables = useMemo(() => {
+    // For regular users or if no time is selected, show all tables that meet capacity.
+    // The server will handle conflict checks.
     if (!selectedTime || !user || (user.role !== 'admin' && user.role !== 'restaurant')) {
       return (restaurant.tables || []).filter(t => t.capacity >= numberOfGuests);
     }
     
+    // For admins/owners, show a preview of availability.
     const bookedTableIds = bookingsForDate
       .filter(b => b.bookingDate && format(new Date(b.bookingDate), 'HH:mm') === selectedTime)
       .map(b => b.tableId);
@@ -123,6 +126,7 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
         }
 
     } catch (error: any) {
+        // This safer catch block prevents crashes.
         const errorMessage = error?.message || "An unknown error occurred.";
         toast({ title: "Booking Failed", description: errorMessage, variant: "destructive" });
     } finally {
@@ -153,6 +157,7 @@ export function TableBookingClient({ restaurant, initialBookings }: TableBooking
     );
   }
 
+  // Use the memoized availableTables for display
   const tablesToShow = availableTables;
 
   return (

@@ -83,6 +83,7 @@ const createBookingInternalFlow = ai.defineFlow(
 
       return createdBooking;
     } catch (error: any) {
+      // This robust catch block ensures a clean error message is always thrown.
       if (error && typeof error.message === 'string') {
         throw new Error(error.message);
       }
