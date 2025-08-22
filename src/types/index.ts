@@ -42,10 +42,14 @@ export interface MenuItem {
   flavorProfile: string; // e.g., "Spicy", "Sweet", "Savory"
 }
 
+export type TableShape = 'rectangle' | 'square' | 'circle';
+export const tableShapes: TableShape[] = ['rectangle', 'square', 'circle'];
+
 export interface Table {
   id: string;
   name: string; // e.g., "T1", "Window Booth 1"
   capacity: number; // e.g., 4
+  shape: TableShape;
 }
 
 // TableBooking schema and types moved here from create-booking-flow.ts

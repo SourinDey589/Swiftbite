@@ -1,7 +1,7 @@
 
 "use client";
 
-import type { Order, Table, OrderStatus } from "@/types";
+import type { Order, Table, OrderStatus, TableShape } from "@/types";
 import { cn } from "@/lib/utils";
 import { Armchair, Circle, CookingPot, CheckCircle, Package } from "lucide-react";
 
@@ -69,27 +69,40 @@ const StatusIcon = ({ status }: { status?: OrderStatus }) => {
     }
 }
 
-export function VisualTableLayout({ tables, orders }: VisualTableLayoutProps) {
+const shapeStyles: Record<TableShape, string> = {
+    rectangle: 'w-32 h-20 rounded-lg',
+    square: 'w-24 h-24 rounded-lg',
+    circle: 'w-24 h-24 rounded-full',
+};
 
-  const renderChairs = (capacity: number) => {
+const renderChairs = (capacity: number, shape: TableShape) => {
     const chairs = [];
-    const topBottomCount = Math.ceil(capacity / 2);
-    
-    // Top chairs
-    for (let i = 0; i < topBottomCount; i++) {
-      chairs.push(
-        <Circle key={`top-${i}`} className="h-4 w-4 fill-current absolute -top-2" style={{ left: `${(i + 0.5) * (100 / topBottomCount)}%`, transform: 'translateX(-50%)' }} />
-      );
-    }
-    // Bottom chairs
-    for (let i = 0; i < topBottomCount; i++) {
-        chairs.push(
-            <Circle key={`bottom-${i}`} className="h-4 w-4 fill-current absolute -bottom-2" style={{ left: `${(i + 0.5) * (100 / topBottomCount)}%`, transform: 'translateX(-50%)' }} />
-        );
-    }
+    const chairClass = "h-4 w-4 fill-current absolute";
 
+    if (shape === 'circle') {
+        for (let i = 0; i < capacity; i++) {
+            const angle = (i / capacity) * 2 * Math.PI;
+            const top = `calc(50% - 1.25rem * ${Math.cos(angle)} - 0.5rem)`;
+            const left = `calc(50% + 1.25rem * ${Math.sin(angle)} - 0.5rem)`;
+            chairs.push(<Circle key={`c-${i}`} className={chairClass} style={{ top, left }} />);
+        }
+    } else { // rectangle or square
+        const topBottomCount = Math.ceil(capacity / 2);
+        const sideCount = Math.floor((capacity - topBottomCount * 2) / 2); // Not used yet, for future side chairs
+        
+        // Top chairs
+        for (let i = 0; i < topBottomCount; i++) {
+          chairs.push( <Circle key={`top-${i}`} className={cn(chairClass, "-top-2")} style={{ left: `${(i + 0.5) * (100 / topBottomCount)}%`, transform: 'translateX(-50%)' }} /> );
+        }
+        // Bottom chairs
+        for (let i = 0; i < capacity - topBottomCount; i++) {
+            chairs.push( <Circle key={`bottom-${i}`} className={cn(chairClass, "-bottom-2")} style={{ left: `${(i + 0.5) * (100 / (capacity - topBottomCount))}%`, transform: 'translateX(-50%)' }} /> );
+        }
+    }
     return chairs;
-  };
+};
+
+export function VisualTableLayout({ tables, orders }: VisualTableLayoutProps) {
 
   return (
     <div className="p-4 bg-gray-50 rounded-lg border border-dashed min-h-[600px]">
@@ -99,14 +112,15 @@ export function VisualTableLayout({ tables, orders }: VisualTableLayoutProps) {
         <div className="flex items-center gap-2 text-sm"><div className="h-3 w-3 rounded-full bg-blue-400 border border-blue-600" /> Served</div>
         <div className="flex items-center gap-2 text-sm"><div className="h-3 w-3 rounded-full bg-green-400 border border-green-600" /> Billed</div>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-x-8 gap-y-12 p-8">
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-x-8 gap-y-16 p-8">
         {tables.map((table) => {
           const { status, orderStatus } = getTableInfo(table.id, orders);
           const tableStyles = statusStyles[status];
+          const tableShapeStyle = shapeStyles[table.shape || 'rectangle'];
 
           return (
             <div key={table.id} className="relative flex flex-col items-center justify-center p-4">
-              <div className={cn("relative w-32 h-20 rounded-lg border-2 flex items-center justify-center transition-all duration-300", tableStyles)}>
+              <div className={cn("relative border-2 flex items-center justify-center transition-all duration-300", tableStyles, tableShapeStyle)}>
                 <div className="text-center font-bold">
                   <p className="text-lg">{table.name}</p>
                    {orderStatus ? (
@@ -121,7 +135,7 @@ export function VisualTableLayout({ tables, orders }: VisualTableLayoutProps) {
                   )}
                 </div>
                 <div className="text-white">
-                    {renderChairs(table.capacity)}
+                    {renderChairs(table.capacity, table.shape || 'rectangle')}
                 </div>
               </div>
             </div>

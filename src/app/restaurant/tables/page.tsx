@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getRestaurantById, updateRestaurant, getRestaurantsByOwnerId } from "@/data/db";
-import type { Restaurant, Table as TableType } from "@/types";
+import type { Restaurant, Table as TableType, TableShape } from "@/types";
 import { TableForm, type TableFormValues } from "@/components/admin/table-form";
 import { BulkTableForm, type BulkTableFormValues } from "@/components/restaurants/bulk-table-form";
 import { Loader2, ShieldAlert, Store, Utensils, PlusCircle, Edit2, Trash2, Armchair, Layers } from "lucide-react";
@@ -42,6 +42,7 @@ import { VisualTableLayout } from "@/components/restaurants/visual-table-layout"
 import { collection, onSnapshot, query, where, Timestamp } from "firebase/firestore";
 import { firestore } from "@/lib/firebase-config";
 import type { Order } from "@/types";
+import { tableShapes } from "@/types";
 
 export default function ManageTablesPage() {
   const { user, isLoggedIn, loading: authLoading, isRestaurantOwner } = useAuth();
@@ -146,6 +147,7 @@ export default function ManageTablesPage() {
             id: `table-${Date.now()}-${i}`,
             name: `${values.namePrefix} ${i}`,
             capacity: values.capacity,
+            shape: values.shape,
         });
     }
     const updatedTables = [...(selectedRestaurant.tables || []), ...newTables];
@@ -185,22 +187,21 @@ export default function ManageTablesPage() {
     }
   };
   
-  const handleTableCapacityChange = async (tableId: string, newCapacity: number) => {
+  const handleTableUpdate = async (tableId: string, field: 'capacity' | 'shape', value: number | string) => {
     if (!selectedRestaurant) return;
     const updatedTables = (selectedRestaurant.tables || []).map(table =>
-      table.id === tableId ? { ...table, capacity: newCapacity } : table
+      table.id === tableId ? { ...table, [field]: value } : table
     );
     try {
       await updateRestaurant(selectedRestaurant.id, { tables: updatedTables });
       setSelectedRestaurant(prev => prev ? { ...prev, tables: updatedTables } : null);
       toast({
-        title: "Capacity Updated!",
-        description: `Table capacity has been changed to ${newCapacity}.`,
+        title: `Table ${field} Updated!`,
         variant: "default",
       });
     } catch (error: any) {
       toast({
-        title: "Failed to Update Capacity",
+        title: `Failed to Update ${field}`,
         description: error.message || "An unexpected error occurred.",
         variant: "destructive",
       });
@@ -345,8 +346,9 @@ export default function ManageTablesPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Table Name / Number</TableHead>
-                    <TableHead className="w-1/3">Capacity (Seats)</TableHead>
+                    <TableHead>Name / Number</TableHead>
+                    <TableHead>Capacity</TableHead>
+                    <TableHead>Shape</TableHead>
                     <TableHead className="text-right w-[180px]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -357,7 +359,7 @@ export default function ManageTablesPage() {
                        <TableCell>
                         <Select
                           value={String(table.capacity)}
-                          onValueChange={(value) => handleTableCapacityChange(table.id, Number(value))}
+                          onValueChange={(value) => handleTableUpdate(table.id, 'capacity', Number(value))}
                         >
                           <SelectTrigger className="w-[120px]">
                             <SelectValue placeholder="Capacity" />
@@ -366,6 +368,23 @@ export default function ManageTablesPage() {
                             {[...Array(12)].map((_, i) => (
                               <SelectItem key={i + 1} value={String(i + 1)}>
                                 {i + 1} Seat{i > 0 ? 's' : ''}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                       <TableCell>
+                         <Select
+                          value={table.shape}
+                          onValueChange={(value: TableShape) => handleTableUpdate(table.id, 'shape', value)}
+                        >
+                          <SelectTrigger className="w-[120px]">
+                            <SelectValue placeholder="Shape" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {tableShapes.map((shape) => (
+                              <SelectItem key={shape} value={shape} className="capitalize">
+                                {shape}
                               </SelectItem>
                             ))}
                           </SelectContent>

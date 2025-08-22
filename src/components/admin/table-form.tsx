@@ -16,10 +16,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Loader2, Save } from "lucide-react";
 import { useEffect } from "react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import { tableShapes } from "@/types";
 
 export const tableFormSchema = z.object({
   name: z.string().min(1, "Table name or number is required.").max(50),
   capacity: z.coerce.number().min(1, "Capacity must be at least 1.").max(20, "Capacity seems too high."),
+  shape: z.enum(tableShapes),
 });
 
 export type TableFormValues = z.infer<typeof tableFormSchema>;
@@ -38,6 +41,7 @@ export function TableForm({ onSubmit, isSubmitting, defaultValues, onClose, mode
     defaultValues: {
       name: "",
       capacity: 2,
+      shape: 'rectangle',
       ...defaultValues
     },
   });
@@ -56,7 +60,10 @@ export function TableForm({ onSubmit, isSubmitting, defaultValues, onClose, mode
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
         <FormField control={form.control} name="name" render={({ field }) => ( <FormItem><FormLabel>Table Name / Number</FormLabel><FormControl><Input placeholder="Table 5" {...field} /></FormControl><FormMessage /></FormItem> )}/>
-        <FormField control={form.control} name="capacity" render={({ field }) => ( <FormItem><FormLabel>Capacity (Number of Seats)</FormLabel><FormControl><Input type="number" placeholder="4" {...field} /></FormControl><FormMessage /></FormItem> )}/>
+        <div className="grid grid-cols-2 gap-4">
+            <FormField control={form.control} name="capacity" render={({ field }) => ( <FormItem><FormLabel>Capacity (Seats)</FormLabel><FormControl><Input type="number" placeholder="4" {...field} /></FormControl><FormMessage /></FormItem> )}/>
+            <FormField control={form.control} name="shape" render={({ field }) => ( <FormItem><FormLabel>Shape</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select shape" /></SelectTrigger></FormControl><SelectContent>{tableShapes.map(shape => <SelectItem key={shape} value={shape} className="capitalize">{shape}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem> )}/>
+        </div>
         
         <div className="flex justify-end gap-2 pt-4">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
