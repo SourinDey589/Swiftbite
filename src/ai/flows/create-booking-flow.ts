@@ -31,12 +31,6 @@ const createBookingInternalFlow = ai.defineFlow(
     name: 'createBookingFlow',
     inputSchema: CreateBookingInputSchema,
     outputSchema: CreateBookingOutputSchema,
-    auth: {
-      // By specifying a service account for impersonation, this flow runs with
-      // admin-like privileges, allowing it to securely query the bookings
-      // collection for conflicts without violating security rules.
-      serviceAccount: 'firebase-sa',
-    },
   },
   async (bookingData) => {
     if (!firestore) throw new Error('Firestore not initialized');
