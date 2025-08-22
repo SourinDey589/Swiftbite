@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { firestore, Timestamp } from "@/lib/firebase-config";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import type { Order, Restaurant, OrderStatus } from "@/types";
-import { getRestaurantsByOwnerId, restaurantUpdateOrderStatus } from "@/data/db";
+import { getRestaurantsByOwnerId } from "@/data/db";
 import { useToast } from "@/hooks/use-toast";
 import { ChefHat, Loader2, ShieldAlert, ListOrdered, Store, DollarSign, ClipboardList, Package, Utensils, Edit } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Image from "next/image";
 import ChefHeroImage from "@/components/Assets/chief_hero_section.png";
 import {
@@ -26,7 +25,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { VisualTableLayout } from "@/components/restaurants/visual-table-layout";
 import Link from "next/link";
 
 
@@ -379,76 +377,55 @@ export default function RestaurantDashboardPage() {
 
         <Separator className="my-10" />
         
-        <Tabs defaultValue="tables">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="tables">Table Management View</TabsTrigger>
-              <TabsTrigger value="all_orders">All Orders List</TabsTrigger>
-            </TabsList>
-            <TabsContent value="tables" className="mt-6">
-                {loadingOrders || loadingData ? (
+        <Card>
+            <CardHeader>
+                <CardTitle className="text-2xl font-headline flex items-center gap-2">
+                    <ListOrdered className="h-7 w-7"/> Full Order History
+                </CardTitle>
+                <CardDescription>Full history of your restaurant's orders.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                {loadingOrders ? (
                     <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                ) : filteredOrdersForSelectedRestaurant.length === 0 ? (
+                    <div className="text-center py-8">
+                        <Utensils className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+                        <p className="text-muted-foreground">No orders found for this restaurant yet.</p>
+                    </div>
                 ) : (
-                   selectedRestaurant && (
-                     <VisualTableLayout 
-                        tables={selectedRestaurant.tables || []} 
-                        orders={filteredOrdersForSelectedRestaurant} 
-                     />
-                   )
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Order ID</TableHead>
+                                <TableHead>Type</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead>Items</TableHead>
+                                <TableHead>Total</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {filteredOrdersForSelectedRestaurant.map(order => (
+                                <TableRow key={order.id}>
+                                    <TableCell className="font-mono text-xs">{order.id}</TableCell>
+                                    <TableCell>
+                                        <Badge variant={order.tableId ? "secondary" : "outline"}>
+                                            {order.tableId ? `Dine-in (T: ${order.tableName})` : 'Delivery'}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell>{format(new Date(order.orderDate), "PPp")}</TableCell>
+                                    <TableCell>
+                                        <Badge variant={getBadgeVariant(order.status)} className="capitalize">{order.status.replace(/_/g, ' ')}</Badge>
+                                    </TableCell>
+                                    <TableCell>{order.items.reduce((acc, item) => acc + item.quantity, 0)}</TableCell>
+                                    <TableCell>${order.totalAmount.toFixed(2)}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
                 )}
-            </TabsContent>
-            <TabsContent value="all_orders" className="mt-4">
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="text-2xl font-headline flex items-center gap-2">
-                            <ListOrdered className="h-7 w-7"/> Full Order History
-                        </CardTitle>
-                        <CardDescription>Full history of your restaurant's orders.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {loadingOrders ? (
-                            <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                        ) : filteredOrdersForSelectedRestaurant.length === 0 ? (
-                            <div className="text-center py-8">
-                                <Utensils className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-                                <p className="text-muted-foreground">No orders found for this restaurant yet.</p>
-                            </div>
-                        ) : (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Order ID</TableHead>
-                                        <TableHead>Type</TableHead>
-                                        <TableHead>Date</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead>Items</TableHead>
-                                        <TableHead>Total</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {filteredOrdersForSelectedRestaurant.map(order => (
-                                        <TableRow key={order.id}>
-                                            <TableCell className="font-mono text-xs">{order.id}</TableCell>
-                                            <TableCell>
-                                                <Badge variant={order.tableId ? "secondary" : "outline"}>
-                                                    {order.tableId ? `Dine-in (T: ${order.tableName})` : 'Delivery'}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell>{format(new Date(order.orderDate), "PPp")}</TableCell>
-                                            <TableCell>
-                                                <Badge variant={getBadgeVariant(order.status)} className="capitalize">{order.status.replace(/_/g, ' ')}</Badge>
-                                            </TableCell>
-                                            <TableCell>{order.items.reduce((acc, item) => acc + item.quantity, 0)}</TableCell>
-                                            <TableCell>${order.totalAmount.toFixed(2)}</TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        )}
-                    </CardContent>
-                </Card>
-            </TabsContent>
-        </Tabs>
-        
+            </CardContent>
+        </Card>
       </div>
     </>
   );

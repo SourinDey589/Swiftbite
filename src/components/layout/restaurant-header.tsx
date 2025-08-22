@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { LogOut, User as UserIcon, ChefHat, LayoutDashboard, Settings } from "lucide-react";
+import { LogOut, User as UserIcon, ChefHat, LayoutDashboard, Settings, Armchair } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -40,6 +40,9 @@ export function RestaurantHeader() {
         <nav className="flex items-center gap-4 md:gap-6">
            <Link href="/restaurant/dashboard" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
               <LayoutDashboard className="h-4 w-4" /> Dashboard
+            </Link>
+            <Link href="/restaurant/tables" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
+              <Armchair className="h-4 w-4" /> Tables
             </Link>
           {loading ? (
             <div className="h-9 w-9 animate-pulse rounded-full bg-muted" />
