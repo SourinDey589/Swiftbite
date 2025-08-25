@@ -5,17 +5,21 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { getOrdersByUserId } from "@/data/db"; // Updated import
+import { firestore, Timestamp } from "@/lib/firebase-config";
+import { collection, query, where, orderBy, onSnapshot } from "firebase/firestore";
 import type { Order } from "@/types";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, History, ShoppingBasket, PackageSearch } from "lucide-react";
+import { Loader2, History, PackageSearch } from "lucide-react";
 import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 
 export default function MyOrdersPage() {
   const { user, isLoggedIn, loading: authLoading } = useAuth();
   const router = useRouter();
+  const { toast } = useToast();
+  
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
 
@@ -27,23 +31,46 @@ export default function MyOrdersPage() {
 
   useEffect(() => {
     if (user && isLoggedIn) {
-      const fetchOrders = async () => {
-        setLoadingOrders(true);
-        try {
-          const userOrders = await getOrdersByUserId(user.uid);
-          setOrders(userOrders.sort((a,b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()));
-        } catch (error) {
-          console.error("Failed to fetch orders:", error);
-          // Handle error (e.g., show a toast)
-        } finally {
+      setLoadingOrders(true);
+      const ordersCol = collection(firestore, "orders");
+      const q = query(
+        ordersCol, 
+        where("userId", "==", user.uid), 
+        orderBy("orderDate", "desc")
+      );
+
+      const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          const fetchedOrders = snapshot.docs.map((doc) => {
+            const data = doc.data();
+            // Ensure Timestamps are converted to Dates
+            const orderDate = data.orderDate instanceof Timestamp ? data.orderDate.toDate() : new Date(data.orderDate);
+            const updatedAt = data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : (data.updatedAt ? new Date(data.updatedAt) : undefined);
+
+            return {
+              ...data,
+              id: doc.id,
+              orderDate,
+              updatedAt,
+            } as Order;
+          });
+          setOrders(fetchedOrders);
+          setLoadingOrders(false);
+        },
+        (error) => {
+          console.error("Failed to fetch real-time orders:", error);
+          toast({ title: "Failed to load orders", description: String(error), variant: "destructive" });
           setLoadingOrders(false);
         }
-      };
-      fetchOrders();
-    }
-  }, [user, isLoggedIn]);
+      );
 
-  if (authLoading || loadingOrders) {
+      // Cleanup listener on component unmount
+      return () => unsubscribe();
+    }
+  }, [user, isLoggedIn, toast]);
+
+  if (authLoading || (isLoggedIn && loadingOrders)) {
     return (
       <div className="container py-12 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)]">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
@@ -71,7 +98,11 @@ export default function MyOrdersPage() {
         <p className="text-lg text-muted-foreground mt-2">Track your past and current orders with SwiftBites.</p>
       </header>
 
-      {orders.length === 0 ? (
+      {loadingOrders ? (
+         <div className="flex justify-center items-center py-10">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+         </div>
+      ) : orders.length === 0 ? (
         <div className="text-center py-10">
           <PackageSearch className="mx-auto h-24 w-24 text-muted-foreground mb-6" />
           <h2 className="text-2xl font-semibold mb-2 font-headline">No Orders Yet!</h2>
