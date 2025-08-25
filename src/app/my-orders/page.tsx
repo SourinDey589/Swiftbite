@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { firestore, Timestamp } from "@/lib/firebase-config";
-import { collection, query, where, orderBy, onSnapshot } from "firebase/firestore";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
 import type { Order } from "@/types";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,10 +33,11 @@ export default function MyOrdersPage() {
     if (user && isLoggedIn) {
       setLoadingOrders(true);
       const ordersCol = collection(firestore, "orders");
+      // The orderBy clause was removed from the query to prevent a composite index requirement.
+      // Sorting will now be handled on the client-side after data is fetched.
       const q = query(
         ordersCol, 
-        where("userId", "==", user.uid), 
-        orderBy("orderDate", "desc")
+        where("userId", "==", user.uid)
       );
 
       const unsubscribe = onSnapshot(
@@ -55,12 +56,14 @@ export default function MyOrdersPage() {
               updatedAt,
             } as Order;
           });
-          setOrders(fetchedOrders);
+          // Sort the orders by date on the client side.
+          const sortedOrders = fetchedOrders.sort((a, b) => b.orderDate.getTime() - a.orderDate.getTime());
+          setOrders(sortedOrders);
           setLoadingOrders(false);
         },
         (error) => {
           console.error("Failed to fetch real-time orders:", error);
-          toast({ title: "Failed to load orders", description: String(error), variant: "destructive" });
+          toast({ title: "Failed to load orders", description: String(error.message), variant: "destructive" });
           setLoadingOrders(false);
         }
       );
