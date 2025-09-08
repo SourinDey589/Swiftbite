@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview A secure flow for creating table bookings.
@@ -33,33 +32,42 @@ const createBookingInternalFlow = ai.defineFlow(
     outputSchema: CreateBookingOutputSchema,
   },
   async (bookingData) => {
-    if (!firestore) throw new Error('Firestore not initialized');
+    if (!firestore) {
+      throw new Error('Firestore is not initialized.');
+    }
 
     try {
       const createdBooking = await runTransaction(firestore, async (transaction) => {
         const bookingsCol = collection(firestore, 'table_bookings');
-        
         const bookingDateTime = new Date(bookingData.bookingDate);
 
+        // Define the time range for checking conflicts (e.g., +/- 2 hours)
+        const conflictWindowStart = new Date(bookingDateTime.getTime() - 2 * 60 * 60 * 1000);
+        const conflictWindowEnd = new Date(bookingDateTime.getTime() + 2 * 60 * 60 * 1000);
+
+        // Query for any confirmed bookings for the same table within the time window.
         // This query now runs securely on the server with backend permissions.
         const conflictQuery = query(
           bookingsCol,
           where('restaurantId', '==', bookingData.restaurantId),
           where('tableId', '==', bookingData.tableId),
-          where('bookingDate', '==', Timestamp.fromDate(bookingDateTime)),
-          where('status', '==', 'confirmed')
+          where('status', '==', 'confirmed'),
+          where('bookingDate', '>=', Timestamp.fromDate(conflictWindowStart)),
+          where('bookingDate', '<=', Timestamp.fromDate(conflictWindowEnd))
         );
 
         // This get() runs with the flow's elevated permissions
         const conflictingDocsSnap = await transaction.get(conflictQuery);
 
         if (!conflictingDocsSnap.empty) {
+          // A conflicting booking was found.
           throw new Error(
             'This table is already booked for the selected time. Please choose another slot.'
           );
         }
 
-        const docRef = doc(collection(firestore, 'table_bookings'));
+        // No conflicts found, proceed with creating the booking.
+        const newBookingRef = doc(collection(firestore, 'table_bookings'));
         const newBookingData = {
           ...bookingData,
           bookingDate: Timestamp.fromDate(bookingDateTime), // Convert string back to Timestamp for Firestore
@@ -67,17 +75,19 @@ const createBookingInternalFlow = ai.defineFlow(
           status: 'confirmed' as const,
         };
 
-        transaction.set(docRef, newBookingData);
+        transaction.set(newBookingRef, newBookingData);
 
+        // Return a plain object that matches the CreateBookingOutput schema.
+        // Convert Timestamps back to JS Date objects for the client.
         return {
-          id: docRef.id,
+          id: newBookingRef.id,
           restaurantId: bookingData.restaurantId,
           userId: bookingData.userId,
           tableId: bookingData.tableId,
           tableName: bookingData.tableName,
           numberOfGuests: bookingData.numberOfGuests,
-          bookingDate: bookingDateTime, // Return a JS Date object
-          createdAt: new Date(), // Return a JS Date object
+          bookingDate: bookingDateTime,
+          createdAt: new Date(),
           status: 'confirmed' as const,
         };
       });
