@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { firestore, Timestamp } from "@/lib/firebase-config";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import type { Order, Restaurant, OrderStatus } from "@/types";
-import { getRestaurantsByOwnerId, restaurantUpdateOrderStatus } from "@/data/db";
+import { getRestaurantsByOwnerId } from "@/data/db";
 import { useToast } from "@/hooks/use-toast";
 import { ChefHat, Loader2, ShieldAlert, ListOrdered, Store, DollarSign, ClipboardList, Package, Utensils, Edit, ArrowRight, CheckCircle, CookingPot, ShoppingBag } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import Link from "next/link";
 import { motion, AnimatePresence } from 'framer-motion';
+import { updateOrderStatus } from "@/ai/flows/update-order-status-flow";
 
 
 const FADE_DURATION_MS = 700;
@@ -214,17 +215,22 @@ export default function RestaurantDashboardPage() {
   }, [selectedRestaurant, toast]);
 
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
-    if (!selectedRestaurant) return;
+    if (!selectedRestaurant || !user) return;
     setProcessingOrderId(orderId);
     try {
-      await restaurantUpdateOrderStatus(orderId, selectedRestaurant.id, newStatus);
+      await updateOrderStatus({ 
+        orderId, 
+        newStatus,
+        ownerId: user.uid,
+        restaurantId: selectedRestaurant.id,
+      });
       toast({
         title: "Order Status Updated!",
         description: `Order #${orderId.substring(0,5)}... moved to "${newStatus.replace(/_/g, ' ')}".`,
         variant: "default",
       });
-    } catch (error) {
-       toast({ title: "Update Failed", description: String(error), variant: "destructive" });
+    } catch (error: any) {
+       toast({ title: "Update Failed", description: error.message, variant: "destructive" });
     } finally {
       setProcessingOrderId(null);
     }
@@ -496,7 +502,6 @@ export default function RestaurantDashboardPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Order ID</TableHead>
-                                <TableHead>Type</TableHead>
                                 <TableHead>Date</TableHead>
                                 <TableHead>Status</TableHead>
                                 <TableHead>Items</TableHead>
@@ -507,11 +512,6 @@ export default function RestaurantDashboardPage() {
                             {pastOrders.map(order => (
                                 <TableRow key={order.id}>
                                     <TableCell className="font-mono text-xs">{order.id}</TableCell>
-                                    <TableCell>
-                                        <Badge variant={order.tableId ? "secondary" : "outline"}>
-                                            {order.tableId ? `Dine-in (T: ${order.tableName})` : 'Delivery'}
-                                        </Badge>
-                                    </TableCell>
                                     <TableCell>{format(new Date(order.orderDate), "PPp")}</TableCell>
                                     <TableCell>
                                         <Badge variant={getBadgeVariant(order.status)} className="capitalize">{order.status.replace(/_/g, ' ')}</Badge>

@@ -433,8 +433,6 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
     agentName: null,
     earningsCalculated: false,
     deliveryFeeForAgent: 0,
-    tableId: orderData.tableId === undefined ? null : orderData.tableId,
-    tableName: orderData.tableName === undefined ? null : orderData.tableName,
   };
   
   const docRef = doc(firestore, 'orders', newOrderId);
@@ -678,27 +676,6 @@ export const getRestaurantsByOwnerId = async (ownerId: string): Promise<Restaura
     return [];
   }
   return transformDocuments<Restaurant>(snapshot.docs);
-};
-
-
-export const restaurantUpdateOrderStatus = async (orderId: string, restaurantId: string, newStatus: OrderStatus): Promise<void> => {
-  if (!firestore) throw new Error('Firestore not initialized');
-  
-  const orderDocRef = doc(firestore, 'orders', orderId);
-
-  try {
-    // The security check happens in the Firestore rules.
-    // We only need to attempt the update. If the restaurantId doesn't match,
-    // the rules will reject this operation, and the catch block will handle it.
-    await updateDoc(orderDocRef, {
-      status: newStatus,
-      updatedAt: Timestamp.now(),
-    });
-  } catch (error) {
-      console.error(`[DB] Error updating order ${orderId} by restaurant ${restaurantId}:`, error);
-      // Re-throw the error so the client-side can display a toast notification.
-      throw new Error("Failed to update order status. You may not have permission for this order.");
-  }
 };
 
 
