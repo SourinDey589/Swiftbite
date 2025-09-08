@@ -433,7 +433,8 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
     agentName: null,
     earningsCalculated: false,
     deliveryFeeForAgent: 0,
-    tableName: orderData.tableName || null,
+    tableId: orderData.tableId === undefined ? null : orderData.tableId,
+    tableName: orderData.tableName === undefined ? null : orderData.tableName,
   };
   
   const docRef = doc(firestore, 'orders', newOrderId);
