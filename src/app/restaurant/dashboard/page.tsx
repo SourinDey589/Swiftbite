@@ -167,16 +167,16 @@ export default function RestaurantDashboardPage() {
     }
   }, [user, isRestaurantOwner, toast]);
 
-  // Listen for ALL orders for the owner, then filter on the client.
+  // Listen for ALL orders for the selected restaurant
   useEffect(() => {
-    if (!user || !isRestaurantOwner) {
+    if (!selectedRestaurant) {
       setOrders([]);
       setLoadingOrders(false);
       return;
     }
     
     setLoadingOrders(true);
-    const q = query(collection(firestore, 'orders'), where('ownerId', '==', user.uid));
+    const q = query(collection(firestore, 'orders'), where('restaurantId', '==', selectedRestaurant.id));
 
     const unsubscribe = onSnapshot(
       q,
@@ -194,14 +194,14 @@ export default function RestaurantDashboardPage() {
         setLoadingOrders(false);
       },
       (error) => {
-        console.error(`Error fetching real-time orders for owner ${user.uid}:`, error);
+        console.error(`Error fetching real-time orders for restaurant ${selectedRestaurant.id}:`, error);
         toast({ title: 'Failed to load orders', description: 'You may not have permission to view these orders. Check security rules.', variant: 'destructive' });
         setLoadingOrders(false);
       }
     );
 
     return () => unsubscribe();
-  }, [user, isRestaurantOwner, toast]);
+  }, [selectedRestaurant, toast]);
 
 
   const handleRestaurantChange = (restaurantId: string) => {
@@ -215,8 +215,8 @@ export default function RestaurantDashboardPage() {
   
   const filteredOrdersForSelectedRestaurant = useMemo(() => {
     if (!selectedRestaurant) return [];
-    return orders.filter(o => o.restaurantId === selectedRestaurant.id)
-                 .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+    // The filtering is now done by the query, but we still sort here.
+    return [...orders].sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
   }, [orders, selectedRestaurant]);
 
   const stats = useMemo(() => {
