@@ -1,7 +1,7 @@
 
 
 import Image from "next/image";
-import { getRestaurantById, getBookingsForRestaurantByDate } from "@/data/db";
+import { getRestaurantById } from "@/data/db";
 import { MenuItemCard } from "@/components/restaurants/menu-item";
 import { Star, Clock, Utensils, MapPin, Map, ShieldX, Phone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { RestaurantMap } from "@/components/map/restaurant-map";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { TableBookingClient } from "@/components/restaurants/table-booking-client";
 
 
 interface RestaurantPageParams {
@@ -39,11 +38,6 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
       </div>
     );
   }
-
-  // Fetch today's bookings to pass to the client component
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const initialBookings = await getBookingsForRestaurantByDate(restaurant.id, today);
 
   // Group menu items by category
   const menuByCategory: { [category: string]: typeof restaurant.menu } = {};
@@ -124,11 +118,6 @@ export default async function RestaurantPage({ params }: RestaurantPageParams) {
           )}
         </div>
         <div className="lg:col-span-1 space-y-8">
-           <TableBookingClient 
-              restaurant={restaurant}
-              initialBookings={initialBookings}
-            />
-
           <Card className="sticky top-24 shadow-lg">
             <CardHeader>
               <CardTitle className="text-xl font-headline flex items-center gap-2"><Map className="h-5 w-5 text-primary" /> Location</CardTitle>

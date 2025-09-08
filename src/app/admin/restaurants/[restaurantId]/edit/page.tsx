@@ -1,15 +1,15 @@
 
+
 "use client";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter, useParams } from "next/navigation";
 import { getRestaurantById, updateRestaurant, getUsersByRole } from "@/data/db";
-import type { Restaurant, MenuItem as MenuItemType, User, Table as TableType } from "@/types";
+import type { Restaurant, MenuItem as MenuItemType, User } from "@/types";
 import { RestaurantForm, type RestaurantFormValues } from "@/components/admin/restaurant-form";
 import { MenuItemForm, type MenuItemFormValues } from "@/components/admin/menu-item-form";
-import { TableForm, type TableFormValues } from "@/components/admin/table-form";
-import { Loader2, ShieldAlert, ArrowLeft, Store, Utensils, PlusCircle, Edit2, Trash2, ShoppingBag, Wand2, Armchair } from "lucide-react";
+import { Loader2, ShieldAlert, ArrowLeft, Store, Utensils, PlusCircle, Edit2, Trash2, ShoppingBag, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -67,13 +67,6 @@ export default function EditRestaurantPage() {
   const [menuItemToDelete, setMenuItemToDelete] = useState<MenuItemType | null>(null);
   const [isDeleteMenuItemDialogOpen, setIsDeleteMenuItemDialogOpen] = useState(false);
   const [isGeneratingMenu, setIsGeneratingMenu] = useState(false);
-  
-  const [isSubmittingTable, setIsSubmittingTable] = useState(false);
-  const [isAddTableDialogOpen, setIsAddTableDialogOpen] = useState(false);
-  const [editingTable, setEditingTable] = useState<TableType | null>(null);
-  const [isEditTableDialogOpen, setIsEditTableDialogOpen] = useState(false);
-  const [tableToDelete, setTableToDelete] = useState<TableType | null>(null);
-  const [isDeleteTableDialogOpen, setIsDeleteTableDialogOpen] = useState(false);
 
 
   useEffect(() => {
@@ -281,70 +274,6 @@ export default function EditRestaurantPage() {
         setIsGeneratingMenu(false);
     }
   };
-  
-  const handleAddNewTable = async (tableData: TableFormValues) => {
-    if (!restaurant) return;
-    setIsSubmittingTable(true);
-    const newTable: TableType = {
-      ...tableData,
-      id: `table-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-    };
-    const updatedTables = [...(restaurant.tables || []), newTable];
-    try {
-      await updateRestaurant(restaurant.id, { tables: updatedTables });
-      setRestaurant(prev => prev ? { ...prev, tables: updatedTables } : null);
-      toast({ title: "Table Added!", description: `${newTable.name} has been added.`, variant: "default" });
-      setIsAddTableDialogOpen(false);
-    } catch (error: any) {
-      toast({ title: "Failed to Add Table", description: error.message, variant: "destructive" });
-    } finally {
-      setIsSubmittingTable(false);
-    }
-  };
-
-  const handleOpenEditTableDialog = (table: TableType) => {
-    setEditingTable(table);
-    setIsEditTableDialogOpen(true);
-  };
-
-  const handleUpdateTable = async (updatedTableData: TableFormValues) => {
-    if (!restaurant || !editingTable) return;
-    setIsSubmittingTable(true);
-    const updatedTables = (restaurant.tables || []).map(table =>
-      table.id === editingTable.id ? { ...table, ...updatedTableData } : table
-    );
-    try {
-      await updateRestaurant(restaurant.id, { tables: updatedTables });
-      setRestaurant(prev => prev ? { ...prev, tables: updatedTables } : null);
-      toast({ title: "Table Updated!", description: `${updatedTableData.name} has been updated.`, variant: "default" });
-      setIsEditTableDialogOpen(false);
-      setEditingTable(null);
-    } catch (error: any) {
-      toast({ title: "Failed to Update Table", description: error.message, variant: "destructive" });
-    } finally {
-      setIsSubmittingTable(false);
-    }
-  };
-
-  const handleOpenDeleteTableDialog = (table: TableType) => {
-    setTableToDelete(table);
-    setIsDeleteTableDialogOpen(true);
-  };
-
-  const confirmDeleteTable = async () => {
-    if (!restaurant || !tableToDelete) return;
-    const updatedTables = (restaurant.tables || []).filter(table => table.id !== tableToDelete.id);
-    try {
-      await updateRestaurant(restaurant.id, { tables: updatedTables });
-      setRestaurant(prev => prev ? { ...prev, tables: updatedTables } : null);
-      toast({ title: "Table Deleted!", description: `${tableToDelete.name} has been removed.`, variant: "default" });
-    } catch (error: any) {
-      toast({ title: "Failed to Delete Table", description: error.message, variant: "destructive" });
-    } finally {
-      setIsDeleteTableDialogOpen(false);
-      setTableToDelete(null);
-    }
-  };
 
 
   if (authLoading || loadingData) {
@@ -497,74 +426,6 @@ export default function EditRestaurantPage() {
           )}
         </CardContent>
       </Card>
-      
-      <Separator className="my-10" />
-
-      <Card className="max-w-4xl mx-auto shadow-xl">
-        <CardHeader className="flex flex-row justify-between items-center">
-            <div>
-                <CardTitle className="text-2xl font-headline flex items-center gap-2">
-                    <Armchair className="h-7 w-7 text-primary" /> Manage Tables
-                </CardTitle>
-                <CardDescription>Define the seating arrangement for table bookings.</CardDescription>
-            </div>
-            <Dialog open={isAddTableDialogOpen} onOpenChange={setIsAddTableDialogOpen}>
-              <DialogTrigger asChild>
-                <Button variant="default" size="sm">
-                    <PlusCircle className="mr-2 h-4 w-4" /> Add New Table
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                  <DialogTitle className="font-headline text-xl">Add New Table</DialogTitle>
-                </DialogHeader>
-                <TableForm 
-                  onSubmit={handleAddNewTable} 
-                  isSubmitting={isSubmittingTable}
-                  onClose={() => setIsAddTableDialogOpen(false)}
-                  mode="add"
-                />
-              </DialogContent>
-            </Dialog>
-        </CardHeader>
-        <CardContent>
-          {(restaurant?.tables && restaurant.tables.length > 0) ? (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Table Name / Number</TableHead>
-                    <TableHead>Capacity (Seats)</TableHead>
-                    <TableHead className="text-right w-[180px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {restaurant.tables.map((table: TableType) => (
-                    <TableRow key={table.id}>
-                      <TableCell className="font-medium">{table.name}</TableCell>
-                      <TableCell>{table.capacity}</TableCell>
-                      <TableCell className="text-right space-x-1">
-                        <Button variant="outline" size="sm" onClick={() => handleOpenEditTableDialog(table)}>
-                            <Edit2 className="h-3 w-3 mr-1 md:mr-1.5" /> <span className="hidden md:inline">Edit</span>
-                        </Button>
-                        <Button variant="destructive" size="sm" onClick={() => handleOpenDeleteTableDialog(table)}>
-                          <Trash2 className="h-3 w-3 mr-1 md:mr-1.5" /> <span className="hidden md:inline">Delete</span>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          ) : (
-            <div className="text-center py-8">
-              <Armchair className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-              <p className="text-muted-foreground">No tables have been configured for this restaurant yet.</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
 
       <Dialog open={isEditMenuItemDialogOpen} onOpenChange={(open) => { setIsEditMenuItemDialogOpen(open); if (!open) setEditingMenuItem(null); }}>
         <DialogContent className="sm:max-w-[525px]">
@@ -600,41 +461,6 @@ export default function EditRestaurantPage() {
         </AlertDialogContent>
       </AlertDialog>
       
-      <Dialog open={isEditTableDialogOpen} onOpenChange={(open) => { setIsEditTableDialogOpen(open); if (!open) setEditingTable(null); }}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle className="font-headline text-xl">Edit Table</DialogTitle>
-          </DialogHeader>
-          {editingTable && (
-            <TableForm
-              onSubmit={handleUpdateTable}
-              isSubmitting={isSubmittingTable}
-              defaultValues={editingTable}
-              onClose={() => { setIsEditTableDialogOpen(false); setEditingTable(null); }}
-              mode="edit"
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-      
-      <AlertDialog open={isDeleteTableDialogOpen} onOpenChange={setIsDeleteTableDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the table "{tableToDelete?.name}".
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setTableToDelete(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDeleteTable}>
-              Yes, delete table
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-
     </div>
   );
 }

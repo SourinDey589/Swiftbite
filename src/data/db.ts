@@ -1,6 +1,6 @@
 
 
-import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, TableBooking, Table } from '@/types';
+import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication } from '@/types';
 import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
 import { initializeApp, deleteApp, type User as FirebaseUser } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged } from 'firebase/auth';
@@ -125,7 +125,6 @@ export const addRestaurant = async (data: Omit<Restaurant, 'id'>): Promise<Resta
     const newRestaurantData = { 
       ...data, 
       menu: [], 
-      tables: [],
       rating: data.rating || 0, 
       createdAt: Timestamp.now(), 
       updatedAt: Timestamp.now(),
@@ -423,8 +422,6 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
     throw new Error(`Restaurant with ID ${orderData.restaurantId} not found.`);
   }
 
-  const foundTableName = orderData.tableId ? restaurant.tables?.find(t => t.id === orderData.tableId)?.name : undefined;
-
   const newOrderData = {
     ...orderData,
     id: newOrderId,
@@ -436,7 +433,7 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
     agentName: null,
     earningsCalculated: false,
     deliveryFeeForAgent: 0,
-    tableName: foundTableName || null, // Use null if tableName is undefined
+    tableName: orderData.tableName || null,
   };
   
   const docRef = doc(firestore, 'orders', newOrderId);
@@ -883,51 +880,5 @@ export const approveApplicationAndCreateRestaurant = async (
   } catch (error) {
     console.error("[DB] Final batch commit failed in approveApplicationAndCreateRestaurant:", error);
     throw new Error('An unexpected error occurred during the final step of the approval process.');
-  }
-};
-
-
-// === TABLE BOOKING FUNCTIONS ===
-
-export const getBookingsForRestaurantByDate = async (restaurantId: string, date: Date): Promise<TableBooking[]> => {
-  if (!firestore) return [];
-
-  const authInstance = getAuth();
-  const currentUser = authInstance.currentUser;
-  
-  // For unauthenticated users, return empty.
-  if (!currentUser) {
-    return [];
-  }
-
-  const userDoc = await getUserDocument(currentUser.uid);
-  const userRole = userDoc?.role;
-
-  // Only admins and restaurant owners can see a list of bookings.
-  // Regular customers cannot. This check prevents permission errors for customers.
-  if (userRole !== 'admin' && userRole !== 'restaurant') {
-    return [];
-  }
-
-  const startOfDay = new Date(date);
-  startOfDay.setHours(0, 0, 0, 0);
-  const endOfDay = new Date(date);
-  endOfDay.setHours(23, 59, 59, 999);
-
-  const bookingsCol = collection(firestore, 'table_bookings');
-  const q = query(
-    bookingsCol,
-    where('restaurantId', '==', restaurantId),
-    where('bookingDate', '>=', Timestamp.fromDate(startOfDay)),
-    where('bookingDate', '<=', Timestamp.fromDate(endOfDay)),
-    where('status', '==', 'confirmed')
-  );
-
-  try {
-    const snapshot = await getDocs(q);
-    return transformDocuments<TableBooking>(snapshot.docs);
-  } catch(e) {
-      console.error("Permission error fetching bookings, even for a privileged user. Check Firestore rules.", e);
-      return [];
   }
 };

@@ -1,4 +1,5 @@
 
+
 import { z } from 'zod';
 
 export type UserRole = 'customer' | 'admin' | 'agent' | 'restaurant';
@@ -42,53 +43,6 @@ export interface MenuItem {
   flavorProfile: string; // e.g., "Spicy", "Sweet", "Savory"
 }
 
-export type TableShape = 'rectangle' | 'square' | 'circle';
-export const tableShapes: TableShape[] = ['rectangle', 'square', 'circle'];
-
-export interface Table {
-  id: string;
-  name: string; // e.g., "T1", "Window Booth 1"
-  capacity: number; // e.g., 4
-  shape: TableShape;
-}
-
-// TableBooking schema and types moved here from create-booking-flow.ts
-export const CreateBookingInputSchema = z.object({
-  restaurantId: z.string(),
-  userId: z.string(),
-  tableId: z.string(),
-  tableName: z.string(),
-  bookingDate: z.string().datetime(), // Expecting ISO string from client
-  numberOfGuests: z.number(),
-});
-export type CreateBookingInput = z.infer<typeof CreateBookingInputSchema>;
-
-export const CreateBookingOutputSchema = z.object({
-  id: z.string(),
-  restaurantId: z.string(),
-  userId: z.string(),
-  tableId: z.string(),
-  tableName: z.string(),
-  numberOfGuests: z.number(),
-  status: z.enum(['confirmed', 'cancelled', 'completed']),
-  bookingDate: z.date(), // Will return a Date object
-  createdAt: z.date(),
-});
-export type CreateBookingOutput = z.infer<typeof CreateBookingOutputSchema>;
-
-
-export interface TableBooking {
-  id: string;
-  restaurantId: string;
-  userId: string;
-  tableId: string;
-  tableName: string;
-  bookingDate: Date;
-  numberOfGuests: number;
-  status: 'confirmed' | 'cancelled' | 'completed';
-  createdAt: Date;
-}
-
 export interface Restaurant {
   id: string;
   name: string;
@@ -121,7 +75,6 @@ export interface Restaurant {
   aiMenuPrompt?: string;
 
   menu?: MenuItem[];
-  tables?: Table[];
   
   createdAt?: Date;
   updatedAt?: Date;
