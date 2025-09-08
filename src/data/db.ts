@@ -249,50 +249,29 @@ export const updateOrderStatus = async (orderId: string, newStatus: OrderStatus)
 };
 
 // This function provides a secure way for a restaurant owner to update an order's status.
+// The security is handled entirely by Firestore rules, not by this function.
 export const restaurantUpdateOrderStatus = async (
   orderId: string,
   newStatus: OrderStatus,
-  ownerId: string // The UID of the user making the request
+  ownerId: string // The UID of the user making the request, for logging purposes.
 ): Promise<void> => {
   if (!firestore) throw new Error("Firestore not initialized");
 
   const orderDocRef = doc(firestore, 'orders', orderId);
 
   try {
-    // Perform a transaction to ensure atomicity
-    await runTransaction(firestore, async (transaction) => {
-      const orderSnap = await transaction.get(orderDocRef);
-      if (!orderSnap.exists()) {
-        throw new Error("Order not found.");
-      }
-
-      const orderData = orderSnap.data() as Order;
-      const restaurantDocRef = doc(firestore, 'restaurants', orderData.restaurantId);
-      const restaurantSnap = await transaction.get(restaurantDocRef);
-
-      if (!restaurantSnap.exists()) {
-        throw new Error("Restaurant associated with the order not found.");
-      }
-
-      const restaurantData = restaurantSnap.data() as Restaurant;
-
-      // *** THE CRUCIAL SERVER-SIDE SECURITY CHECK ***
-      if (restaurantData.ownerId !== ownerId) {
-        throw new Error("You do not have permission to update this order.");
-      }
-
-      // If the check passes, update the order
-      transaction.update(orderDocRef, {
-        status: newStatus,
-        updatedAt: Timestamp.now(),
-      });
+    // Directly update the document. The security rules on the server will
+    // validate if this user (ownerId) is allowed to perform this action.
+    await updateDoc(orderDocRef, {
+      status: newStatus,
+      updatedAt: Timestamp.now(),
     });
-
-    console.log(`[DB] Successfully updated status of order ${orderId} to ${newStatus} by owner ${ownerId}`);
+    console.log(`[DB] Update request for order ${orderId} to status ${newStatus} sent by owner ${ownerId}.`);
   } catch (error: any) {
-    console.error(`[DB] Error updating order status for order ${orderId} by owner ${ownerId}:`, error);
-    // Re-throw the specific error message to be handled by the client
-    throw new Error(error.message || 'Failed to update order status. You may not have permission for this order.');
+    console.error(`[DB] Firestore rejected order update for order ${orderId} by owner ${ownerId}:`, error);
+    // The error from Firestore will likely be "Missing or insufficient permissions."
+    // We re-throw it to be handled by the UI.
+    throw new Error(error.message);
   }
 };
 
@@ -902,3 +881,5 @@ export const approveApplicationAndCreateRestaurant = async (
     throw new Error('An unexpected error occurred during the final step of the approval process.');
   }
 };
+
+    
