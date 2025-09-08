@@ -5,12 +5,15 @@
  */
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { getDoc, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase-config';
-import type { OrderStatus, Restaurant } from '@/types';
+import type { OrderStatus } from '@/types';
 import { orderStatusList } from '@/types';
 
-// The schema is now internal to the file.
+// The input type is exported for use on the client.
+export type UpdateOrderStatusInput = z.infer<typeof UpdateOrderStatusInputSchema>;
+
+// This schema remains internal to this file and is not exported.
 const UpdateOrderStatusInputSchema = z.object({
   orderId: z.string().min(1, 'Order ID is required.'),
   newStatus: z.enum(orderStatusList as [string, ...string[]]),
@@ -18,8 +21,6 @@ const UpdateOrderStatusInputSchema = z.object({
   ownerId: z.string().min(1, 'Owner ID is required.'), // The UID of the user making the request
 });
 
-// The input type is exported for use on the client.
-export type UpdateOrderStatusInput = z.infer<typeof UpdateOrderStatusInputSchema>;
 
 // Define the main function that will be called from the client
 export async function updateOrderStatus(input: UpdateOrderStatusInput): Promise<{ success: boolean; message: string }> {
@@ -35,12 +36,15 @@ const updateOrderStatusFlow = ai.defineFlow(
   },
   async (input) => {
     try {
-      // Security is now handled by Firestore rules.
-      // The rule should check if the request.auth.uid matches the ownerId of the restaurant
-      // document associated with the order being updated.
+      // SECURITY FIX: The flawed getDoc() check has been removed.
+      // Firestore Security Rules are now the single source of truth for this permission check.
+      // The rule should verify that request.auth.uid matches the ownerId of the
+      // restaurant document associated with the order being updated.
+      // This prevents one restaurant owner from updating another's orders.
 
       const orderDocRef = doc(firestore, 'orders', input.orderId);
       
+      // This update will now succeed if the Firestore rule is correctly configured.
       await updateDoc(orderDocRef, {
         status: input.newStatus,
         updatedAt: Timestamp.now(),
