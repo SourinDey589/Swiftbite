@@ -7,10 +7,10 @@ import { useRouter } from "next/navigation";
 import { firestore, Timestamp } from "@/lib/firebase-config";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import type { Order, Restaurant, OrderStatus } from "@/types";
-import { getRestaurantsByOwnerId } from "@/data/db";
+import { getRestaurantsByOwnerId, restaurantUpdateOrderStatus } from "@/data/db";
 import { useToast } from "@/hooks/use-toast";
-import { ChefHat, Loader2, ShieldAlert, ListOrdered, Store, DollarSign, ClipboardList, Package, Utensils, Edit } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { ChefHat, Loader2, ShieldAlert, ListOrdered, Store, DollarSign, ClipboardList, Package, Utensils, Edit, ArrowRight, CheckCircle, CookingPot, ShoppingBag } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,12 +26,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import Link from "next/link";
+import { motion, AnimatePresence } from 'framer-motion';
 
 
 const FADE_DURATION_MS = 700;
 const TYPEWRITER_SPEED = 50;
 const PAUSE_DURATION = 3500;
-
 
 const getBadgeVariant = (status: OrderStatus) => {
   switch (status) {
@@ -49,6 +49,21 @@ const getBadgeVariant = (status: OrderStatus) => {
   }
 };
 
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { y: 20, opacity: 0 },
+  visible: { y: 0, opacity: 1 },
+  exit: { x: -50, opacity: 0 },
+};
 
 export default function RestaurantDashboardPage() {
   const { user, isLoggedIn, loading: authLoading, isRestaurantOwner } = useAuth();
@@ -60,6 +75,8 @@ export default function RestaurantDashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  
+  const [processingOrderId, setProcessingOrderId] = useState<string | null>(null);
   
   const [textIndex, setTextIndex] = useState(0);
   const [displayedSubtitle, setDisplayedSubtitle] = useState('');
@@ -128,7 +145,6 @@ export default function RestaurantDashboardPage() {
     return displayedSubtitle.length < dynamicTexts[textIndex].subtitle.length;
   }, [displayedSubtitle, textIndex, dynamicTexts]);
 
-  // Auth check
   useEffect(() => {
     if (!authLoading) {
       if (!isLoggedIn) {
@@ -139,7 +155,6 @@ export default function RestaurantDashboardPage() {
     }
   }, [authLoading, isLoggedIn, isRestaurantOwner, router]);
 
-  // Fetch all restaurants for the owner
   useEffect(() => {
     if (user && isRestaurantOwner) {
       const fetchRestaurants = async () => {
@@ -148,7 +163,6 @@ export default function RestaurantDashboardPage() {
           const ownedRestaurants = await getRestaurantsByOwnerId(user.uid);
           if (ownedRestaurants.length > 0) {
             setAllRestaurants(ownedRestaurants);
-            // Check for a specific restaurant ID from URL params or use the first one
             const params = new URLSearchParams(window.location.search);
             const restaurantIdFromUrl = params.get('restaurantId');
             const targetRestaurant = ownedRestaurants.find(r => r.id === restaurantIdFromUrl) || ownedRestaurants[0];
@@ -167,7 +181,6 @@ export default function RestaurantDashboardPage() {
     }
   }, [user, isRestaurantOwner, toast]);
 
-  // Listen for ALL orders for the selected restaurant
   useEffect(() => {
     if (!selectedRestaurant) {
       setOrders([]);
@@ -178,9 +191,7 @@ export default function RestaurantDashboardPage() {
     setLoadingOrders(true);
     const q = query(collection(firestore, 'orders'), where('restaurantId', '==', selectedRestaurant.id));
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
+    const unsubscribe = onSnapshot(q, (snapshot) => {
         const fetchedOrders = snapshot.docs.map((doc) => {
           const data = doc.data();
           return {
@@ -192,10 +203,9 @@ export default function RestaurantDashboardPage() {
         });
         setOrders(fetchedOrders);
         setLoadingOrders(false);
-      },
-      (error) => {
+      }, (error) => {
         console.error(`Error fetching real-time orders for restaurant ${selectedRestaurant.id}:`, error);
-        toast({ title: 'Failed to load orders', description: 'You may not have permission to view these orders. Check security rules.', variant: 'destructive' });
+        toast({ title: 'Failed to load orders', description: 'Permission error fetching orders.', variant: 'destructive' });
         setLoadingOrders(false);
       }
     );
@@ -203,37 +213,55 @@ export default function RestaurantDashboardPage() {
     return () => unsubscribe();
   }, [selectedRestaurant, toast]);
 
+  const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
+    if (!selectedRestaurant) return;
+    setProcessingOrderId(orderId);
+    try {
+      await restaurantUpdateOrderStatus(orderId, selectedRestaurant.id, newStatus);
+      toast({
+        title: "Order Status Updated!",
+        description: `Order #${orderId.substring(0,5)}... moved to "${newStatus.replace(/_/g, ' ')}".`,
+        variant: "default",
+      });
+    } catch (error) {
+       toast({ title: "Update Failed", description: String(error), variant: "destructive" });
+    } finally {
+      setProcessingOrderId(null);
+    }
+  };
 
   const handleRestaurantChange = (restaurantId: string) => {
     const newSelected = allRestaurants.find(r => r.id === restaurantId);
     if (newSelected) {
       setSelectedRestaurant(newSelected);
-      // Update URL without reloading page
       router.push(`/restaurant/dashboard?restaurantId=${restaurantId}`, { scroll: false });
     }
   };
   
-  const filteredOrdersForSelectedRestaurant = useMemo(() => {
-    if (!selectedRestaurant) return [];
-    // The filtering is now done by the query, but we still sort here.
-    return [...orders].sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
-  }, [orders, selectedRestaurant]);
+  const {
+    pendingOrders,
+    preparingOrders,
+    readyOrders,
+    pastOrders,
+  } = useMemo(() => {
+    const sorted = [...orders].sort((a, b) => new Date(a.orderDate).getTime() - new Date(b.orderDate).getTime());
+    return {
+      pendingOrders: sorted.filter((o) => o.status === 'pending'),
+      preparingOrders: sorted.filter((o) => ['confirmed', 'preparing'].includes(o.status)),
+      readyOrders: sorted.filter((o) => o.status === 'ready_for_pickup'),
+      pastOrders: sorted.filter((o) => ['delivered', 'cancelled'].includes(o.status)).sort((a,b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()),
+    };
+  }, [orders]);
 
   const stats = useMemo(() => {
-    if (!filteredOrdersForSelectedRestaurant) {
-      return { totalRevenue: 0, totalOrders: 0, pendingOrders: 0 };
-    }
-    const deliveredOrders = filteredOrdersForSelectedRestaurant.filter((o) => o.status === 'delivered');
+    const deliveredOrders = orders.filter((o) => o.status === 'delivered');
     const totalRevenue = deliveredOrders.reduce((sum, order) => sum + order.totalAmount, 0);
-    const totalOrders = filteredOrdersForSelectedRestaurant.length;
-    const pendingOrdersCount = filteredOrdersForSelectedRestaurant.filter(o => o.status === 'pending').length;
-
     return {
       totalRevenue,
-      totalOrders,
-      pendingOrders: pendingOrdersCount,
+      totalOrders: orders.length,
+      pendingOrders: pendingOrders.length,
     };
-  }, [filteredOrdersForSelectedRestaurant]);
+  }, [orders, pendingOrders.length]);
 
   if (authLoading || loadingData) {
     return (
@@ -322,27 +350,13 @@ export default function RestaurantDashboardPage() {
             )}
             <Button asChild>
                 <Link href={`/restaurant/manage?restaurantId=${selectedRestaurant?.id}`}>
-                    <Edit className="mr-2 h-4 w-4"/> Manage My Restaurant
+                    <Edit className="mr-2 h-4 w-4"/> Manage Restaurant
                 </Link>
             </Button>
           </div>
         </header>
         
-        <section className="mb-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          <Card className="lg:col-span-1 shadow-lg">
-              <CardHeader>
-                  <CardTitle className="text-lg font-headline flex items-center gap-2">
-                      <Store className="h-6 w-6 text-primary" /> Restaurant Info
-                  </CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm space-y-2">
-                  <p className="font-semibold">{selectedRestaurant?.name}</p>
-                  <p className="text-muted-foreground text-xs">{selectedRestaurant?.address}</p>
-                  <Separator className="my-2"/>
-                  <p className="text-xs text-muted-foreground">Dashboard for</p>
-                  <p>{user?.fullName || user?.email}</p>
-              </CardContent>
-          </Card>
+        <section className="mb-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           <Card className="shadow-lg">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
@@ -365,7 +379,7 @@ export default function RestaurantDashboardPage() {
           </Card>
           <Card className="shadow-lg">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Pending Orders</CardTitle>
+                  <CardTitle className="text-sm font-medium">New Orders Today</CardTitle>
                   <Package className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
@@ -373,6 +387,91 @@ export default function RestaurantDashboardPage() {
                   <p className="text-xs text-muted-foreground">Awaiting confirmation</p>
               </CardContent>
           </Card>
+        </section>
+        
+        <Separator className="my-10" />
+
+        <section>
+          <CardTitle className="text-2xl font-headline flex items-center gap-2 mb-4">
+            <ListOrdered className="h-7 w-7"/> Live Order Management
+          </CardTitle>
+          {loadingOrders ? (
+             <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+              {/* New Orders Column */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold font-headline flex items-center gap-2"><ShoppingBag className="h-5 w-5 text-blue-500" /> New Orders ({pendingOrders.length})</h3>
+                <AnimatePresence>
+                  {pendingOrders.length > 0 ? pendingOrders.map(order => (
+                    <motion.div key={order.id} layout variants={itemVariants} initial="hidden" animate="visible" exit="exit">
+                      <Card className="shadow-md bg-blue-500/5 border-blue-500/20">
+                        <CardHeader>
+                          <CardTitle className="text-base">Order #{order.id.substring(0, 5)}...</CardTitle>
+                          <CardDescription>{format(order.orderDate, "h:mm a")}</CardDescription>
+                        </CardHeader>
+                        <CardContent className="text-sm space-y-1">
+                          {order.items.map(item => <p key={item.menuItemId}>{item.quantity}x {item.name}</p>)}
+                        </CardContent>
+                        <CardFooter>
+                          <Button className="w-full" size="sm" onClick={() => handleStatusUpdate(order.id, 'confirmed')} disabled={processingOrderId === order.id}>
+                            {processingOrderId === order.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <><CheckCircle className="mr-2 h-4 w-4" /> Confirm Order</>}
+                          </Button>
+                        </CardFooter>
+                      </Card>
+                    </motion.div>
+                  )) : <p className="text-sm text-muted-foreground text-center py-4">No new orders.</p>}
+                </AnimatePresence>
+              </div>
+
+              {/* Preparing Column */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold font-headline flex items-center gap-2"><CookingPot className="h-5 w-5 text-amber-500" /> Preparing ({preparingOrders.length})</h3>
+                 <AnimatePresence>
+                  {preparingOrders.length > 0 ? preparingOrders.map(order => (
+                    <motion.div key={order.id} layout variants={itemVariants} initial="hidden" animate="visible" exit="exit">
+                      <Card className="shadow-md bg-amber-500/5 border-amber-500/20">
+                        <CardHeader>
+                          <CardTitle className="text-base">Order #{order.id.substring(0, 5)}...</CardTitle>
+                           <CardDescription>
+                            Status: <Badge variant="secondary" className="capitalize">{order.status.replace(/_/g, ' ')}</Badge>
+                           </CardDescription>
+                        </CardHeader>
+                         <CardContent className="text-sm space-y-1">
+                          {order.items.map(item => <p key={item.menuItemId}>{item.quantity}x {item.name}</p>)}
+                        </CardContent>
+                        <CardFooter>
+                          <Button className="w-full" size="sm" onClick={() => handleStatusUpdate(order.id, 'ready_for_pickup')} disabled={processingOrderId === order.id}>
+                            {processingOrderId === order.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <><ArrowRight className="mr-2 h-4 w-4" /> Ready for Pickup</>}
+                          </Button>
+                        </CardFooter>
+                      </Card>
+                    </motion.div>
+                  )) : <p className="text-sm text-muted-foreground text-center py-4">No orders being prepared.</p>}
+                </AnimatePresence>
+              </div>
+
+              {/* Ready for Pickup Column */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold font-headline flex items-center gap-2"><Package className="h-5 w-5 text-green-500" /> Ready for Pickup ({readyOrders.length})</h3>
+                 <AnimatePresence>
+                  {readyOrders.length > 0 ? readyOrders.map(order => (
+                    <motion.div key={order.id} layout variants={itemVariants} initial="hidden" animate="visible" exit="exit">
+                      <Card className="shadow-md bg-green-500/5 border-green-500/20">
+                         <CardHeader>
+                           <CardTitle className="text-base">Order #{order.id.substring(0, 5)}...</CardTitle>
+                           <CardDescription>Awaiting agent pickup.</CardDescription>
+                         </CardHeader>
+                          <CardContent className="text-sm space-y-1">
+                          {order.items.map(item => <p key={item.menuItemId}>{item.quantity}x {item.name}</p>)}
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  )) : <p className="text-sm text-muted-foreground text-center py-4">No orders ready for pickup.</p>}
+                </AnimatePresence>
+              </div>
+            </div>
+          )}
         </section>
 
         <Separator className="my-10" />
@@ -382,15 +481,15 @@ export default function RestaurantDashboardPage() {
                 <CardTitle className="text-2xl font-headline flex items-center gap-2">
                     <ListOrdered className="h-7 w-7"/> Full Order History
                 </CardTitle>
-                <CardDescription>Full history of your restaurant's orders.</CardDescription>
+                <CardDescription>Full history of your restaurant's completed or cancelled orders.</CardDescription>
             </CardHeader>
             <CardContent>
                 {loadingOrders ? (
                     <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                ) : filteredOrdersForSelectedRestaurant.length === 0 ? (
+                ) : pastOrders.length === 0 ? (
                     <div className="text-center py-8">
                         <Utensils className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-                        <p className="text-muted-foreground">No orders found for this restaurant yet.</p>
+                        <p className="text-muted-foreground">No completed orders found for this restaurant yet.</p>
                     </div>
                 ) : (
                     <Table>
@@ -405,7 +504,7 @@ export default function RestaurantDashboardPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {filteredOrdersForSelectedRestaurant.map(order => (
+                            {pastOrders.map(order => (
                                 <TableRow key={order.id}>
                                     <TableCell className="font-mono text-xs">{order.id}</TableCell>
                                     <TableCell>
