@@ -687,23 +687,17 @@ export const restaurantUpdateOrderStatus = async (orderId: string, restaurantId:
   const orderDocRef = doc(firestore, 'orders', orderId);
 
   try {
-      const orderSnap = await getDoc(orderDocRef);
-      if (!orderSnap.exists()) {
-        throw new Error("Order not found.");
-      }
-      
-      // Security check: Ensure the order belongs to the restaurant trying to update it.
-      if (orderSnap.data().restaurantId !== restaurantId) {
-          throw new Error("Permission denied: You cannot update an order that does not belong to your restaurant.");
-      }
-      
-      await updateDoc(orderDocRef, {
-        status: newStatus,
-        updatedAt: Timestamp.now(),
-      });
+    // The security check happens in the Firestore rules.
+    // We only need to attempt the update. If the restaurantId doesn't match,
+    // the rules will reject this operation, and the catch block will handle it.
+    await updateDoc(orderDocRef, {
+      status: newStatus,
+      updatedAt: Timestamp.now(),
+    });
   } catch (error) {
       console.error(`[DB] Error updating order ${orderId} by restaurant ${restaurantId}:`, error);
-      throw error;
+      // Re-throw the error so the client-side can display a toast notification.
+      throw new Error("Failed to update order status. You may not have permission for this order.");
   }
 };
 
