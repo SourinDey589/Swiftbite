@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { firestore, Timestamp } from "@/lib/firebase-config";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import type { Order, Restaurant, OrderStatus } from "@/types";
-import { getRestaurantsByOwnerId } from "@/data/db";
+import { getRestaurantsByOwnerId, restaurantUpdateOrderStatus } from "@/data/db";
 import { useToast } from "@/hooks/use-toast";
 import { ChefHat, Loader2, ShieldAlert, ListOrdered, Store, DollarSign, ClipboardList, Package, Utensils, Edit, ArrowRight, CheckCircle, CookingPot, ShoppingBag } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -27,7 +27,6 @@ import {
 } from "@/components/ui/select";
 import Link from "next/link";
 import { motion, AnimatePresence } from 'framer-motion';
-import { updateOrderStatus } from "@/ai/flows/update-order-status-flow";
 
 
 const FADE_DURATION_MS = 700;
@@ -215,15 +214,10 @@ export default function RestaurantDashboardPage() {
   }, [selectedRestaurant, toast]);
 
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
-    if (!selectedRestaurant || !user) return;
+    if (!user) return;
     setProcessingOrderId(orderId);
     try {
-      await updateOrderStatus({ 
-        orderId, 
-        newStatus,
-        ownerId: user.uid,
-        restaurantId: selectedRestaurant.id,
-      });
+      await restaurantUpdateOrderStatus(orderId, newStatus, user.uid);
       toast({
         title: "Order Status Updated!",
         description: `Order #${orderId.substring(0,5)}... moved to "${newStatus.replace(/_/g, ' ')}".`,
