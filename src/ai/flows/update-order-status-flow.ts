@@ -10,14 +10,16 @@ import { firestore } from '@/lib/firebase-config';
 import type { OrderStatus, Restaurant } from '@/types';
 import { orderStatusList } from '@/types';
 
-// Define the input schema for the flow using Zod
-export const UpdateOrderStatusInputSchema = z.object({
+// The input type is exported for use on the client.
+export type UpdateOrderStatusInput = z.infer<typeof UpdateOrderStatusInputSchema>;
+
+// The schema itself is defined here but NOT exported.
+const UpdateOrderStatusInputSchema = z.object({
   orderId: z.string().min(1, 'Order ID is required.'),
   newStatus: z.enum(orderStatusList as [string, ...string[]]),
   restaurantId: z.string().min(1, 'Restaurant ID is required.'),
   ownerId: z.string().min(1, 'Owner ID is required.'), // The UID of the user making the request
 });
-export type UpdateOrderStatusInput = z.infer<typeof UpdateOrderStatusInputSchema>;
 
 // Define the main function that will be called from the client
 export async function updateOrderStatus(input: UpdateOrderStatusInput): Promise<{ success: boolean; message: string }> {
