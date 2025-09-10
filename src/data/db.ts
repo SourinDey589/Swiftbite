@@ -243,7 +243,7 @@ export const updateOrderStatus = async (orderId: string, newStatus: OrderStatus)
       updatedAt: Timestamp.now(),
     });
     console.log(`[DB] Successfully updated status of order ${orderId} to ${newStatus}`);
-  } catch (error) {
+  } catch (error: any) {
     console.error(`[DB] Error updating status for order ${orderId}:`, error.message, error.stack, error);
     throw error;
   }
@@ -253,7 +253,8 @@ export const updateOrderStatus = async (orderId: string, newStatus: OrderStatus)
 // The security is handled entirely by Firestore rules, not by this function.
 export const restaurantUpdateOrderStatus = async (
   orderId: string,
-  newStatus: OrderStatus
+  newStatus: OrderStatus,
+  ownerId: string
 ): Promise<void> => {
   if (!firestore) throw new Error("Firestore not initialized");
   if (!orderId) throw new Error("Order ID is required.");
@@ -428,37 +429,23 @@ export const getOrderById = async (orderId: string, viewerId?: string): Promise<
     return undefined;
   }
   const orderDocRef = doc(firestore, 'orders', orderId);
+  // This initial read is secured by Firestore rules. The viewer must have permission
+  // to read this order document (e.g., they are the customer, agent, or restaurant owner).
   const orderSnap = await getDoc(orderDocRef);
   const order = transformDocument<Order>(orderSnap);
 
   if (!order) {
     return undefined;
   }
-  
-  // Security check: if viewerId is provided, validate access
-  if (viewerId) {
-    const viewer = await getUserDocument(viewerId);
-    const isOwner = order.userId === viewerId;
-    const isAssignedAgent = order.agentId === viewerId;
-    const isRestaurantOwner = order.ownerId === viewerId;
-    const isAdmin = viewer?.role === 'admin';
-    
-    if (!isOwner && !isAssignedAgent && !isRestaurantOwner && !isAdmin) {
-      console.warn(`[DB] Permission denied for user ${viewerId} to view order ${orderId}`);
-      return undefined; // Deny access
+
+  // If the viewer is NOT the customer, and the order has a customer ID,
+  // then we proceed to fetch the customer's details. This call must also
+  // be permitted by security rules (e.g., an admin can read any user).
+  if (viewerId && order.userId !== viewerId) {
+    const customer = await getUserDocument(order.userId);
+    if (customer) {
+        order.customer = customer;
     }
-    
-    // If viewer is allowed but isn't the customer, fetch customer details
-    if (!isOwner && (isAdmin || isAssignedAgent || isRestaurantOwner)) {
-        const customer = await getUserDocument(order.userId);
-        if (customer) {
-            order.customer = customer;
-        }
-    }
-  } else {
-    // If no viewerId, this function is being called from a context that should not expose customer data
-    // Or it's a public context where only limited data should be shown (not the case here)
-    console.warn(`[DB] getOrderById called without a viewerId for order ${orderId}. Customer data will not be attached.`);
   }
 
   return order || undefined;
@@ -931,6 +918,10 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
         // 1. Create the new review document
         const reviewRef = doc(collection(firestore, 'reviews'));
         batch.set(reviewRef, newReviewData);
+        
+        // 2. Mark the order as having been reviewed
+        const orderRef = doc(firestore, 'orders', reviewData.orderId);
+        batch.update(orderRef, { hasBeenReviewed: true });
         
         await batch.commit();
         
