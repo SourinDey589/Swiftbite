@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield, Bike, ChefHat, Search, Bell } from "lucide-react";
+import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield, Bike, ChefHat, Search, Bell, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -75,9 +75,12 @@ export function SiteHeader() {
           <Utensils className="h-6 w-6 text-primary" />
           <span className="font-bold text-xl font-headline text-primary">SwiftBites</span>
         </Link>
-        <nav className="flex items-center gap-4 md:gap-6">
+        <nav className="hidden md:flex items-center gap-4 md:gap-6">
           <Link href="/restaurants" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground">
             Restaurants
+          </Link>
+          <Link href="/categories" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
+              <LayoutGrid className="h-4 w-4" /> Categories
           </Link>
 
           {/* Customer specific links */}
@@ -91,7 +94,8 @@ export function SiteHeader() {
                 </Link>
              </>
           )}
-
+        </nav>
+        <div className="flex items-center gap-2">
           {/* Role-specific dashboards */}
            {isLoggedIn && isAgent && (
             <Link href="/agent/dashboard" className="text-sm font-medium text-green-600 hover:text-green-700 flex items-center gap-1">
@@ -166,6 +170,21 @@ export function SiteHeader() {
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>{user.fullName || user.email}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                 <div className="md:hidden">
+                    <DropdownMenuItem onClick={() => router.push('/restaurants')}>
+                        Restaurants
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => router.push('/categories')}>
+                        Categories
+                    </DropdownMenuItem>
+                    {isCustomer && (
+                        <>
+                            <DropdownMenuItem onClick={() => router.push('/recommendations')}>AI Picks</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => router.push('/my-orders')}>My Orders</DropdownMenuItem>
+                        </>
+                    )}
+                     <DropdownMenuSeparator />
+                </div>
                 {isAgent && (
                   <DropdownMenuItem onClick={() => router.push('/agent/dashboard')}>
                     <Bike className="mr-2 h-4 w-4" />
@@ -201,7 +220,7 @@ export function SiteHeader() {
               <Link href="/login">Join Us</Link>
             </Button>
           )}
-        </nav>
+        </div>
       </div>
     </header>
   );
