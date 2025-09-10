@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { LogOut, User as UserIcon, ChefHat, LayoutDashboard, Settings } from "lucide-react";
+import { LogOut, User as UserIcon, ChefHat, LayoutDashboard, Settings, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -42,6 +42,9 @@ export function RestaurantHeader() {
            <Link href="/restaurant/dashboard" className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
               <LayoutDashboard className="h-4 w-4" /> Dashboard
             </Link>
+             <Link href={`/restaurant/reviews?restaurantId=${user?.restaurantId}`} className="text-sm font-medium text-foreground/70 transition-colors hover:text-foreground flex items-center gap-1">
+              <MessageSquare className="h-4 w-4" /> Reviews
+            </Link>
           {loading ? (
             <div className="h-9 w-9 animate-pulse rounded-full bg-muted" />
           ) : (
@@ -62,6 +65,10 @@ export function RestaurantHeader() {
                  <DropdownMenuItem onClick={() => router.push(`/restaurant/manage?restaurantId=${user?.restaurantId}`)}>
                   <Settings className="mr-2 h-4 w-4" />
                   <span>Manage Restaurant</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push(`/restaurant/reviews?restaurantId=${user?.restaurantId}`)}>
+                  <MessageSquare className="mr-2 h-4 w-4" />
+                  <span>View Reviews</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleLogout}>
                   <LogOut className="mr-2 h-4 w-4" />

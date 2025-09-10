@@ -24,6 +24,10 @@ export interface User {
   totalEarnings?: number;
   pendingPayout?: number;
   lastPayoutDate?: Date | null;
+  
+  // New Agent Rating Fields
+  rating?: number; // Average agent rating
+  reviewCount?: number;
 }
 
 export interface MenuItem {
@@ -41,6 +45,9 @@ export interface MenuItem {
   rating: number; // e.g., 4.5
   portionSize: string; // e.g., "Serves 1" or "250g"
   flavorProfile: string; // e.g., "Spicy", "Sweet", "Savory"
+  
+  // New review count field
+  reviewCount?: number;
 }
 
 export interface Restaurant {
@@ -48,6 +55,7 @@ export interface Restaurant {
   name: string;
   cuisine: string;
   rating: number;
+  reviewCount?: number; // Add review count
   deliveryTime: string;
   address: string;
   latitude?: number;
@@ -130,6 +138,9 @@ export interface Order {
   // Earnings related fields
   deliveryFeeForAgent?: number;
   earningsCalculated?: boolean; // To prevent double-counting
+  
+  // New review tracking field
+  hasBeenReviewed?: boolean;
 }
 
 export const foodCategories: string[] = [
@@ -189,4 +200,37 @@ export interface RestaurantApplication {
   createdAt: Date;
   updatedAt?: Date;
   assignedUserId?: string;
+}
+
+// New Types for the Review System
+export interface ItemReview {
+  menuItemId: string;
+  rating: number;
+}
+
+export interface Review {
+    id?: string;
+    orderId: string;
+    userId: string;
+    userName: string;
+    restaurantId: string;
+    agentId?: string | null;
+    createdAt: Date;
+
+    // Restaurant review
+    restaurantRating: number;
+    reviewText?: string;
+    reviewImageUrl?: string;
+
+    // Item-specific reviews
+    itemReviews: ItemReview[];
+
+    // Agent review
+    agentRating?: number; // Overall agent rating
+
+    // Status
+    isModerated?: boolean;
+    isVisible?: boolean;
+    response?: string;
+    responseAt?: Date;
 }
