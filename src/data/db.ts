@@ -429,9 +429,6 @@ export const getOrderById = async (orderId: string, viewerId?: string, isAdmin: 
     return undefined;
   }
   const orderDocRef = doc(firestore, 'orders', orderId);
-
-  // This read is secured by Firestore rules. The viewer must have permission
-  // to read this order document (e.g., they are the customer, agent, or restaurant owner).
   const orderSnap = await getDoc(orderDocRef);
   const order = transformDocument<Order>(orderSnap);
 
@@ -439,16 +436,18 @@ export const getOrderById = async (orderId: string, viewerId?: string, isAdmin: 
     return undefined;
   }
 
-  // Securely attach customer details only if the viewer is an admin.
-  // This prevents other roles (like restaurant owners) from insecurely fetching other users' data.
-  if (isAdmin && order.userId) {
+  // Security Check: Fetch customer details if the viewer is an admin OR if the viewer is the customer themselves.
+  // This prevents other roles (like restaurant owners or agents) from accessing sensitive user data.
+  const isViewerTheCustomer = viewerId === order.userId;
+
+  if (isAdmin || isViewerTheCustomer) {
     try {
       const customer = await getUserDocument(order.userId);
       if (customer) {
-          order.customer = customer;
+        order.customer = customer;
       }
     } catch (e) {
-        console.warn(`[DB] Admin viewing order ${orderId}, but failed to fetch customer ${order.userId}. This may be a rules issue.`, e);
+      console.warn(`[DB] Authorized user viewing order ${orderId}, but failed to fetch customer ${order.userId}.`, e);
     }
   }
 
@@ -918,17 +917,17 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
     };
 
     try {
-        // A customer only has permission to create a review.
-        // They do not have permission to update the order document.
+        // A customer only needs permission to create a review.
+        // All other updates were removed to prevent permission errors.
         const reviewRef = await addDoc(collection(firestore, 'reviews'), newReviewData);
         
-        // Mark the order as reviewed in a separate, non-atomic operation that can fail gracefully.
-        // This is not critical for the review submission itself.
+        // This is a non-critical update. If it fails, the review is still submitted.
+        // The security rules must allow a user to update their own order.
         try {
            const orderRef = doc(firestore, 'orders', reviewData.orderId);
            await updateDoc(orderRef, { hasBeenReviewed: true });
         } catch (updateError) {
-            console.warn(`[DB] Review ${reviewRef.id} was created, but failed to mark order ${reviewData.orderId} as reviewed. This is non-critical.`, updateError);
+            console.warn(`[DB] Review ${reviewRef.id} created, but failed to mark order ${reviewData.orderId} as reviewed. This is non-critical.`, updateError);
         }
         
         const createdReview = { id: reviewRef.id, ...newReviewData };
@@ -959,3 +958,4 @@ export const getReviewsForRestaurant = async (restaurantId: string): Promise<Rev
   const snapshot = await getDocs(q);
   return transformDocuments<Review>(snapshot.docs);
 };
+
