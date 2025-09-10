@@ -13,7 +13,7 @@ import { format } from "date-fns";
 
 interface OrderDetailsProps {
   order: Order;
-  customer?: User | null;
+  customer?: User | null; // The customer data is now passed in directly
 }
 
 const statusSteps: { status: OrderStatus; label: string; icon: React.ElementType }[] = [

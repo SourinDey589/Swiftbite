@@ -141,6 +141,9 @@ export interface Order {
   
   // New review tracking field
   hasBeenReviewed?: boolean;
+  
+  // To securely attach customer data for authorized viewers
+  customer?: User | null;
 }
 
 export const foodCategories: string[] = [

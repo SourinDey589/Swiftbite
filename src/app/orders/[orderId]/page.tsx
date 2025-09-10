@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getOrderById, getUserDocument, getReviewForOrder } from '@/data/db';
+import { getOrderById, getReviewForOrder } from '@/data/db';
 import type { Order, User, Review } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
@@ -25,47 +25,30 @@ export default function OrderPage() {
   const orderId = params.orderId as string;
 
   const [order, setOrder] = useState<Order | null>(null);
-  const [customer, setCustomer] = useState<User | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [hasBeenReviewed, setHasBeenReviewed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchOrderData = async () => {
+    if (!user) return;
     setLoading(true);
     setError(null);
     try {
-      const fetchedOrder = await getOrderById(orderId);
+      // The getOrderById function now securely fetches customer details on the server
+      const fetchedOrder = await getOrderById(orderId, user.uid);
+      
       if (fetchedOrder) {
-        // Client-side permission check
-        const isOwner = fetchedOrder.userId === user?.uid;
-        const isAssignedAgent = fetchedOrder.agentId === user?.uid;
-        const isRestaurantOwner = fetchedOrder.ownerId === user?.uid;
-
-        if (!isOwner && !isAdmin && !isAssignedAgent && !isRestaurantOwner) {
-            setError("You do not have permission to view this order.");
-            setLoading(false);
-            return;
-        }
-
         setOrder(fetchedOrder);
-
-        // Fetch associated customer details if the viewer isn't the customer
-        if (!isOwner && (isAdmin || isAssignedAgent || isRestaurantOwner)) {
-            const fetchedCustomer = await getUserDocument(fetchedOrder.userId);
-            if (fetchedCustomer) {
-                setCustomer(fetchedCustomer);
-            }
-        }
         
         // Fetch review if it exists
         const fetchedReview = await getReviewForOrder(orderId);
         setReview(fetchedReview);
         setHasBeenReviewed(!!fetchedReview);
 
-
       } else {
-        setError("Sorry, we couldn't find an order with that ID.");
+        // This can mean not found OR permission denied by the db function
+        setError("Sorry, we couldn't find an order with that ID or you don't have permission to view it.");
       }
     } catch (err: any) {
       console.error("Failed to fetch order:", err);
@@ -133,7 +116,7 @@ export default function OrderPage() {
         </p>
       </header>
       
-      <OrderDetailsDisplay order={order} customer={customer} />
+      <OrderDetailsDisplay order={order} customer={order.customer} />
 
       {canLeaveReview && !hasBeenReviewed && (
         <Card className="shadow-lg animate-fade-in-up">

@@ -243,7 +243,7 @@ export const updateOrderStatus = async (orderId: string, newStatus: OrderStatus)
       updatedAt: Timestamp.now(),
     });
     console.log(`[DB] Successfully updated status of order ${orderId} to ${newStatus}`);
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[DB] Error updating status for order ${orderId}:`, error.message, error.stack, error);
     throw error;
   }
@@ -261,7 +261,7 @@ export const restaurantUpdateOrderStatus = async (
   const orderDocRef = doc(firestore, 'orders', orderId);
   
   // Directly update the document. The security rules on the server will
-  // validate if this user (ownerId) is allowed to perform this action.
+  // validate if this user is allowed to perform this action.
   await updateDoc(orderDocRef, {
     status: newStatus,
     updatedAt: Timestamp.now(),
@@ -422,7 +422,7 @@ export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
 };
 
 
-export const getOrderById = async (orderId: string): Promise<Order | undefined> => {
+export const getOrderById = async (orderId: string, viewerId?: string): Promise<Order | undefined> => {
   if (!orderId) {
     console.error("getOrderById: orderId is undefined or empty");
     return undefined;
@@ -430,8 +430,40 @@ export const getOrderById = async (orderId: string): Promise<Order | undefined> 
   const orderDocRef = doc(firestore, 'orders', orderId);
   const orderSnap = await getDoc(orderDocRef);
   const order = transformDocument<Order>(orderSnap);
+
+  if (!order) {
+    return undefined;
+  }
+  
+  // Security check: if viewerId is provided, validate access
+  if (viewerId) {
+    const viewer = await getUserDocument(viewerId);
+    const isOwner = order.userId === viewerId;
+    const isAssignedAgent = order.agentId === viewerId;
+    const isRestaurantOwner = order.ownerId === viewerId;
+    const isAdmin = viewer?.role === 'admin';
+    
+    if (!isOwner && !isAssignedAgent && !isRestaurantOwner && !isAdmin) {
+      console.warn(`[DB] Permission denied for user ${viewerId} to view order ${orderId}`);
+      return undefined; // Deny access
+    }
+    
+    // If viewer is allowed but isn't the customer, fetch customer details
+    if (!isOwner && (isAdmin || isAssignedAgent || isRestaurantOwner)) {
+        const customer = await getUserDocument(order.userId);
+        if (customer) {
+            order.customer = customer;
+        }
+    }
+  } else {
+    // If no viewerId, this function is being called from a context that should not expose customer data
+    // Or it's a public context where only limited data should be shown (not the case here)
+    console.warn(`[DB] getOrderById called without a viewerId for order ${orderId}. Customer data will not be attached.`);
+  }
+
   return order || undefined;
 };
+
 
 export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 'status' | 'updatedAt' | 'ownerId'>): Promise<Order> => {
   const now = Timestamp.fromDate(new Date());
@@ -899,25 +931,9 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
         // 1. Create the new review document
         const reviewRef = doc(collection(firestore, 'reviews'));
         batch.set(reviewRef, newReviewData);
-
-        // 2. Mark the order as reviewed - THIS IS THE LIKELY SOURCE OF PERMISSION ERRORS
-        // A customer should not be able to write to the top-level order object.
-        // Let's comment this out to fix the permission issue. The app can check if a review exists
-        // for an orderId instead of relying on this flag.
-        // const orderRef = doc(firestore, 'orders', reviewData.orderId);
-        // batch.update(orderRef, { hasBeenReviewed: true });
         
         await batch.commit();
         
-        // Mark order as reviewed in a separate call that is not part of the transaction.
-        // This is not ideal, but it's a workaround if rules are the issue.
-        // A better long-term solution is a cloud function.
-        const orderRef = doc(firestore, 'orders', reviewData.orderId);
-        // This update will likely fail if the user doesn't have permission.
-        // Let's remove it entirely for now to guarantee success.
-        // await updateDoc(orderRef, { hasBeenReviewed: true });
-
-
         const createdReview = { id: reviewRef.id, ...newReviewData };
         console.log(`[DB] Successfully submitted review ${createdReview.id}`);
         return createdReview;
