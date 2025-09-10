@@ -1,6 +1,5 @@
 
 
-
 import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, Review, ItemReview } from '@/types';
 import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
 import { initializeApp, deleteApp, type User as FirebaseUser } from 'firebase/app';
@@ -257,23 +256,18 @@ export const restaurantUpdateOrderStatus = async (
   newStatus: OrderStatus
 ): Promise<void> => {
   if (!firestore) throw new Error("Firestore not initialized");
-
+  if (!orderId) throw new Error("Order ID is required.");
+  
   const orderDocRef = doc(firestore, 'orders', orderId);
-
-  try {
-    // Directly update the document. The security rules on the server will
-    // validate if this user (ownerId) is allowed to perform this action.
-    await updateDoc(orderDocRef, {
-      status: newStatus,
-      updatedAt: Timestamp.now(),
-    });
-  } catch (error: any) {
-    console.error(`[DB] Firestore rejected order update for order ${orderId}:`, error);
-    // The error from Firestore will likely be "Missing or insufficient permissions."
-    // We re-throw it to be handled by the UI.
-    throw new Error(error.message);
-  }
+  
+  // Directly update the document. The security rules on the server will
+  // validate if this user (ownerId) is allowed to perform this action.
+  await updateDoc(orderDocRef, {
+    status: newStatus,
+    updatedAt: Timestamp.now(),
+  });
 };
+
 
 export const assignAgentToOrder = async (orderId: string, agentId: string, agentName: string): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
@@ -900,71 +894,21 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
     };
 
     try {
-        const newReview = await runTransaction(firestore, async (transaction) => {
-            // 1. Create the new review document
-            const reviewRef = doc(collection(firestore, 'reviews'));
-            transaction.set(reviewRef, newReviewData);
+        const batch = writeBatch(firestore);
 
-            // 2. Mark the order as reviewed
-            const orderRef = doc(firestore, 'orders', reviewData.orderId);
-            transaction.update(orderRef, { hasBeenReviewed: true });
+        // 1. Create the new review document
+        const reviewRef = doc(collection(firestore, 'reviews'));
+        batch.set(reviewRef, newReviewData);
 
-            // 3. Update restaurant's average rating
-            const restaurantRef = doc(firestore, 'restaurants', reviewData.restaurantId);
-            const restaurantSnap = await transaction.get(restaurantRef);
-            if (restaurantSnap.exists()) {
-                const restaurantData = restaurantSnap.data() as Restaurant;
-                const currentRating = restaurantData.rating || 0;
-                const reviewCount = restaurantData.reviewCount || 0;
-                const newAvgRating = ((currentRating * reviewCount) + reviewData.restaurantRating) / (reviewCount + 1);
-                transaction.update(restaurantRef, {
-                    rating: newAvgRating,
-                    reviewCount: increment(1)
-                });
-            }
+        // 2. Mark the order as reviewed
+        const orderRef = doc(firestore, 'orders', reviewData.orderId);
+        batch.update(orderRef, { hasBeenReviewed: true });
+        
+        await batch.commit();
 
-            // 4. Update agent's average rating (if applicable)
-            if (reviewData.agentId && reviewData.agentRating) {
-                const agentRef = doc(firestore, 'users', reviewData.agentId);
-                const agentSnap = await transaction.get(agentRef);
-                if (agentSnap.exists()) {
-                    const agentData = agentSnap.data() as User;
-                    const currentRating = agentData.rating || 0;
-                    const reviewCount = agentData.reviewCount || 0;
-                    const newAvgRating = ((currentRating * reviewCount) + reviewData.agentRating) / (reviewCount + 1);
-                    transaction.update(agentRef, {
-                        rating: newAvgRating,
-                        reviewCount: increment(1)
-                    });
-                }
-            }
-
-            // 5. Update individual menu items' ratings
-            const restaurantDataForMenu = (await getRestaurantById(reviewData.restaurantId))!;
-            const updatedMenu = restaurantDataForMenu.menu?.map(menuItem => {
-                const itemReview = reviewData.itemReviews.find(ir => ir.menuItemId === menuItem.id);
-                if (itemReview) {
-                    const currentRating = menuItem.rating || 0;
-                    const reviewCount = menuItem.reviewCount || 0;
-                    const newAvgRating = ((currentRating * reviewCount) + itemReview.rating) / (reviewCount + 1);
-                    return {
-                        ...menuItem,
-                        rating: newAvgRating,
-                        reviewCount: (reviewCount + 1),
-                    };
-                }
-                return menuItem;
-            });
-
-            if (updatedMenu) {
-                transaction.update(restaurantRef, { menu: updatedMenu });
-            }
-
-            return { id: reviewRef.id, ...newReviewData };
-        });
-
-        console.log(`[DB] Successfully submitted review ${newReview.id}`);
-        return newReview;
+        const createdReview = { id: reviewRef.id, ...newReviewData };
+        console.log(`[DB] Successfully submitted review ${createdReview.id}`);
+        return createdReview;
 
     } catch (error) {
         console.error("[DB] Error submitting review transaction:", error);
