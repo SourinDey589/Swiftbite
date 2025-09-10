@@ -41,7 +41,7 @@ const VegNonVegIcon = ({ isVegetarian }: { isVegetarian: boolean }) => (
   </div>
 );
 
-const StarRating = ({ rating }: { rating: number }) => (
+const StarRating = ({ rating = 0 }: { rating?: number }) => (
   <div className="flex items-center gap-0.5">
     {[...Array(5)].map((_, i) => (
       <Star
