@@ -27,6 +27,7 @@ export default function OrderPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [customer, setCustomer] = useState<User | null>(null);
   const [review, setReview] = useState<Review | null>(null);
+  const [hasBeenReviewed, setHasBeenReviewed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,10 +59,10 @@ export default function OrderPage() {
         }
         
         // Fetch review if it exists
-        if (fetchedOrder.hasBeenReviewed) {
-          const fetchedReview = await getReviewForOrder(orderId);
-          setReview(fetchedReview);
-        }
+        const fetchedReview = await getReviewForOrder(orderId);
+        setReview(fetchedReview);
+        setHasBeenReviewed(!!fetchedReview);
+
 
       } else {
         setError("Sorry, we couldn't find an order with that ID.");
@@ -90,7 +91,7 @@ export default function OrderPage() {
     if (orderId && user) {
       fetchOrderData();
     }
-  }, [orderId, user, isLoggedIn, authLoading, router, toast, isAdmin]);
+  }, [orderId, user, isLoggedIn, authLoading, router, toast]);
 
   const handleReviewSubmitted = () => {
     // Re-fetch data to show the submitted review and hide the form
@@ -134,7 +135,7 @@ export default function OrderPage() {
       
       <OrderDetailsDisplay order={order} customer={customer} />
 
-      {canLeaveReview && !order.hasBeenReviewed && (
+      {canLeaveReview && !hasBeenReviewed && (
         <Card className="shadow-lg animate-fade-in-up">
             <CardHeader>
                 <CardTitle className="text-2xl font-headline flex items-center gap-2">
@@ -147,7 +148,7 @@ export default function OrderPage() {
         </Card>
       )}
 
-      {order.hasBeenReviewed && review && (
+      {hasBeenReviewed && review && (
         <Card className="shadow-lg bg-primary/5 border-primary/20">
              <CardHeader>
                 <CardTitle className="text-2xl font-headline flex items-center gap-2">
