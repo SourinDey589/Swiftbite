@@ -423,13 +423,14 @@ export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
 };
 
 
-export const getOrderById = async (orderId: string, viewerId?: string): Promise<Order | undefined> => {
+export const getOrderById = async (orderId: string, viewerId?: string, isAdmin: boolean = false): Promise<Order | undefined> => {
   if (!orderId) {
     console.error("getOrderById: orderId is undefined or empty");
     return undefined;
   }
   const orderDocRef = doc(firestore, 'orders', orderId);
-  // This initial read is secured by Firestore rules. The viewer must have permission
+
+  // This read is secured by Firestore rules. The viewer must have permission
   // to read this order document (e.g., they are the customer, agent, or restaurant owner).
   const orderSnap = await getDoc(orderDocRef);
   const order = transformDocument<Order>(orderSnap);
@@ -438,18 +439,22 @@ export const getOrderById = async (orderId: string, viewerId?: string): Promise<
     return undefined;
   }
 
-  // If the viewer is NOT the customer, and the order has a customer ID,
-  // then we proceed to fetch the customer's details. This call must also
-  // be permitted by security rules (e.g., an admin can read any user).
-  if (viewerId && order.userId !== viewerId) {
-    const customer = await getUserDocument(order.userId);
-    if (customer) {
-        order.customer = customer;
+  // Securely attach customer details only if the viewer is an admin.
+  // This prevents other roles (like restaurant owners) from insecurely fetching other users' data.
+  if (isAdmin && order.userId) {
+    try {
+      const customer = await getUserDocument(order.userId);
+      if (customer) {
+          order.customer = customer;
+      }
+    } catch (e) {
+        console.warn(`[DB] Admin viewing order ${orderId}, but failed to fetch customer ${order.userId}. This may be a rules issue.`, e);
     }
   }
 
-  return order || undefined;
+  return order;
 };
+
 
 
 export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 'status' | 'updatedAt' | 'ownerId'>): Promise<Order> => {
@@ -913,24 +918,25 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
     };
 
     try {
-        const batch = writeBatch(firestore);
-
-        // 1. Create the new review document
-        const reviewRef = doc(collection(firestore, 'reviews'));
-        batch.set(reviewRef, newReviewData);
+        // A customer only has permission to create a review.
+        // They do not have permission to update the order document.
+        const reviewRef = await addDoc(collection(firestore, 'reviews'), newReviewData);
         
-        // 2. Mark the order as having been reviewed
-        const orderRef = doc(firestore, 'orders', reviewData.orderId);
-        batch.update(orderRef, { hasBeenReviewed: true });
-        
-        await batch.commit();
+        // Mark the order as reviewed in a separate, non-atomic operation that can fail gracefully.
+        // This is not critical for the review submission itself.
+        try {
+           const orderRef = doc(firestore, 'orders', reviewData.orderId);
+           await updateDoc(orderRef, { hasBeenReviewed: true });
+        } catch (updateError) {
+            console.warn(`[DB] Review ${reviewRef.id} was created, but failed to mark order ${reviewData.orderId} as reviewed. This is non-critical.`, updateError);
+        }
         
         const createdReview = { id: reviewRef.id, ...newReviewData };
         console.log(`[DB] Successfully submitted review ${createdReview.id}`);
         return createdReview;
 
     } catch (error) {
-        console.error("[DB] Error submitting review transaction:", error);
+        console.error("[DB] Error submitting review:", error);
         throw new Error("Failed to submit review. Please try again.");
     }
 };

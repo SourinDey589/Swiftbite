@@ -35,8 +35,8 @@ export default function OrderPage() {
     setLoading(true);
     setError(null);
     try {
-      // The getOrderById function now securely fetches customer details on the server
-      const fetchedOrder = await getOrderById(orderId, user.uid);
+      // The getOrderById function now securely fetches customer details on the server if the viewer is an admin
+      const fetchedOrder = await getOrderById(orderId, user.uid, isAdmin);
       
       if (fetchedOrder) {
         setOrder(fetchedOrder);
@@ -74,7 +74,7 @@ export default function OrderPage() {
     if (orderId && user) {
       fetchOrderData();
     }
-  }, [orderId, user, isLoggedIn, authLoading, router, toast]);
+  }, [orderId, user, isLoggedIn, authLoading, router, toast, isAdmin]);
 
   const handleReviewSubmitted = () => {
     // Re-fetch data to show the submitted review and hide the form

@@ -23,9 +23,9 @@ const reviewSchema = z.object({
   itemReviews: z.array(z.object({
     menuItemId: z.string(),
     name: z.string(),
-    rating: z.number().min(1, "Item rating is required."),
+    rating: z.number().min(0), // Allow 0 rating for items
   })),
-  agentRating: z.number().min(1, "Agent rating is required.").optional(),
+  agentRating: z.number().min(0).optional(), // Allow 0 rating for agent
 });
 
 type ReviewFormValues = z.infer<typeof reviewSchema>;
@@ -103,8 +103,9 @@ export function ReviewForm({ order, onReviewSubmitted }: ReviewFormProps) {
       restaurantRating: values.restaurantRating,
       reviewText: values.reviewText,
       reviewImageUrl: values.reviewImageUrl,
-      itemReviews: values.itemReviews.map(ir => ({ menuItemId: ir.menuItemId, rating: ir.rating })),
-      agentRating: values.agentRating,
+      // Filter out items that were not rated (rating is 0)
+      itemReviews: values.itemReviews.filter(ir => ir.rating > 0).map(ir => ({ menuItemId: ir.menuItemId, rating: ir.rating })),
+      agentRating: values.agentRating && values.agentRating > 0 ? values.agentRating : undefined,
     };
 
     try {
@@ -147,7 +148,7 @@ export function ReviewForm({ order, onReviewSubmitted }: ReviewFormProps) {
 
         {/* Item-specific Ratings */}
         <div>
-          <h3 className="text-lg font-semibold mb-4">Rate Individual Items</h3>
+          <h3 className="text-lg font-semibold mb-4">Rate Individual Items (Optional)</h3>
           <div className="space-y-4">
             {fields.map((field, index) => (
               <FormField
@@ -176,7 +177,7 @@ export function ReviewForm({ order, onReviewSubmitted }: ReviewFormProps) {
             name="agentRating"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-lg font-semibold">Rate Your Delivery by {order.agentName}</FormLabel>
+                <FormLabel className="text-lg font-semibold">Rate Your Delivery by {order.agentName} (Optional)</FormLabel>
                 <FormControl>
                   <StarRatingInput value={field.value || 0} onChange={field.onChange} />
                 </FormControl>
