@@ -13,7 +13,7 @@ export const placeholderCategories = [
   { name: 'Japanese', imageUrl: 'https://images.pexels.com/photos/1161547/pexels-photo-1161547.jpeg', aiHint: 'sushi platter' },
   { name: 'Thai', imageUrl: 'https://images.pexels.com/photos/699953/pexels-photo-699953.jpeg', aiHint: 'thai curry' },
   { name: 'Italian', imageUrl: 'https://images.pexels.com/photos/128408/pexels-photo-128408.jpeg', aiHint: 'pasta dish' },
-  { name_implemented: 'Mediterranean', imageUrl: 'https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg', aiHint: 'greek salad' },
+  { name: 'Mediterranean', imageUrl: 'https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg', aiHint: 'greek salad' },
   { name: 'Breakfast', imageUrl: 'https://images.pexels.com/photos/376464/pexels-photo-376464.jpeg', aiHint: 'pancakes stack' },
   { name: 'Vegan', imageUrl: 'https://images.pexels.com/photos/3764353/pexels-photo-3764353.jpeg', aiHint: 'vegan bowl' },
   { name: 'Seafood', imageUrl: 'https://images.pexels.com/photos/1289363/pexels-photo-1289363.jpeg', aiHint: 'grilled fish' },
