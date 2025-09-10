@@ -917,18 +917,7 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
     };
 
     try {
-        // A customer only needs permission to create a review.
-        // All other updates were removed to prevent permission errors.
         const reviewRef = await addDoc(collection(firestore, 'reviews'), newReviewData);
-        
-        // This is a non-critical update. If it fails, the review is still submitted.
-        // The security rules must allow a user to update their own order.
-        try {
-           const orderRef = doc(firestore, 'orders', reviewData.orderId);
-           await updateDoc(orderRef, { hasBeenReviewed: true });
-        } catch (updateError) {
-            console.warn(`[DB] Review ${reviewRef.id} created, but failed to mark order ${reviewData.orderId} as reviewed. This is non-critical.`, updateError);
-        }
         
         const createdReview = { id: reviewRef.id, ...newReviewData };
         console.log(`[DB] Successfully submitted review ${createdReview.id}`);
@@ -958,4 +947,5 @@ export const getReviewsForRestaurant = async (restaurantId: string): Promise<Rev
   const snapshot = await getDocs(q);
   return transformDocuments<Review>(snapshot.docs);
 };
+
 

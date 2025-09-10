@@ -58,8 +58,8 @@ export interface Restaurant {
   reviewCount?: number; // Add review count
   deliveryTime: string;
   address: string;
-  latitude?: number;
-  longitude?: number;
+  latitude?: number | null;
+  longitude?: number | null;
   
   // New Fields
   contactPhone: string;
@@ -191,8 +191,8 @@ export interface RestaurantApplication {
   city: string;
   address: string;
   pincode: string;
-  latitude?: number;
-  longitude?: number;
+  latitude?: number | null;
+  longitude?: number | null;
   cuisineType: string;
   logoUrl?: string;
   bannerUrl?: string;

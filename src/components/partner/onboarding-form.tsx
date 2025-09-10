@@ -124,8 +124,8 @@ export function OnboardingForm() {
       
       const applicationData = {
           ...values,
-          latitude: values.latitude ? Number(values.latitude) : undefined,
-          longitude: values.longitude ? Number(values.longitude) : undefined,
+          latitude: values.latitude ? Number(values.latitude) : null,
+          longitude: values.longitude ? Number(values.longitude) : null,
           address: fullAddress, // The full concatenated address for storage
       };
 
