@@ -830,8 +830,8 @@ export const approveApplicationAndCreateRestaurant = async (
     
     try {
       console.log("[DB] No user profile found. Attempting to create new Auth user for:", application.email);
-      // For a real app, this password should be securely generated and sent to the user.
-      const tempPassword = Math.random().toString(36).slice(-8); 
+      // Set the applicant's email as their temporary password.
+      const tempPassword = application.email;
       const userCredential = await createUserWithEmailAndPassword(tempAuth, application.email, tempPassword);
       ownerId = userCredential.user.uid;
     } catch (error: any) {
@@ -949,3 +949,6 @@ export const getReviewsForRestaurant = async (restaurantId: string): Promise<Rev
 };
 
 
+
+
+    
