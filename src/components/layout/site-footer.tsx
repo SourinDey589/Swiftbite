@@ -12,6 +12,9 @@ export function SiteFooter() {
           <Link href="/partner-with-us" className="text-sm text-muted-foreground hover:text-primary transition-colors">
             Partner with us
           </Link>
+          <Link href="/deliver-with-us" className="text-sm text-muted-foreground hover:text-primary transition-colors">
+            Deliver with us
+          </Link>
         </div>
         <p className="text-center text-sm text-muted-foreground md:text-left">
           Built with <span className="text-primary">❤</span> for delicious food.
@@ -20,5 +23,3 @@ export function SiteFooter() {
     </footer>
   );
 }
-
-    

@@ -1,6 +1,5 @@
 
-
-import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, Review, ItemReview } from '@/types';
+import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, Review, ItemReview, AgentApplication } from '@/types';
 import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
 import { initializeApp, deleteApp, type User as FirebaseUser } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged } from 'firebase/auth';
@@ -733,6 +732,8 @@ export const createRestaurantApplication = async (applicationData: Omit<Restaura
   
   const newApplication: Omit<RestaurantApplication, 'id'> = {
     ...applicationData,
+    latitude: applicationData.latitude || null,
+    longitude: applicationData.longitude || null,
     status: 'pending',
     createdAt: new Date(),
   };
@@ -948,7 +949,43 @@ export const getReviewsForRestaurant = async (restaurantId: string): Promise<Rev
   return transformDocuments<Review>(snapshot.docs);
 };
 
+// ===================================
+// == NEW AGENT ONBOARDING FUNCTIONS ==
+// ===================================
 
+export const createAgentApplication = async (applicationData: Omit<AgentApplication, 'id' | 'status' | 'createdAt'>): Promise<void> => {
+  if (!firestore) {
+    throw new Error('Firestore not initialized');
+  }
+  
+  const newApplication: Omit<AgentApplication, 'id'> = {
+    ...applicationData,
+    status: 'pending',
+    createdAt: new Date(),
+  };
 
+  try {
+    const applicationsCol = collection(firestore, 'agent_applications');
+    await addDoc(applicationsCol, newApplication);
+    console.log("[DB] Successfully submitted agent application.");
+  } catch (error) {
+    console.error("[DB] Error submitting agent application:", error);
+    throw error;
+  }
+};
 
-    
+export const getAgentApplications = async (): Promise<AgentApplication[]> => {
+  if (!firestore) {
+    console.error('[DB] Firestore instance is not available for getAgentApplications.');
+    return [];
+  }
+  try {
+    const applicationsCol = collection(firestore, 'agent_applications');
+    const q = query(applicationsCol, orderBy('createdAt', 'desc'));
+    const snapshot = await getDocs(q);
+    return transformDocuments<AgentApplication>(snapshot.docs);
+  } catch (error) {
+    console.error("Error fetching agent applications:", error);
+    throw error;
+  }
+};

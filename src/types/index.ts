@@ -1,5 +1,4 @@
 
-
 import { z } from 'zod';
 
 export type UserRole = 'customer' | 'admin' | 'agent' | 'restaurant';
@@ -204,6 +203,28 @@ export interface RestaurantApplication {
   updatedAt?: Date;
   assignedUserId?: string;
 }
+
+// New type for Agent partnership applications
+export interface AgentApplication {
+  id?: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  address: string;
+  emergencyContact: string;
+  vehicleType: string;
+  vehicleRegistration: string;
+  drivingLicenseNumber: string;
+  idProofUrl: string;
+  licenseProofUrl: string;
+  insuranceProofUrl: string;
+  bankAccountNumber: string;
+  bankIfscCode: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: Date;
+  updatedAt?: Date;
+}
+
 
 // New Types for the Review System
 export interface ItemReview {

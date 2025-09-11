@@ -5,9 +5,9 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link"; 
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { getAllUsers, processAgentPayout } from "@/data/db";
-import type { User } from "@/types";
-import { Loader2, ShieldAlert, Users, Edit, Trash2, UserPlus, DollarSign, ListChecks, Landmark } from "lucide-react";
+import { getAllUsers, processAgentPayout, getAgentApplications, createNewAuthUserAndFirestoreDoc } from "@/data/db";
+import type { User, AgentApplication } from "@/types";
+import { Loader2, ShieldAlert, Users, Edit, Trash2, UserPlus, DollarSign, ListChecks, Landmark, CheckCircle, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -39,26 +39,42 @@ export default function UserManagementPage() {
   const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  
   const [users, setUsers] = useState<User[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
+  
+  const [applications, setApplications] = useState<AgentApplication[]>([]);
+  const [loadingApplications, setLoadingApplications] = useState(true);
+  
   const [searchTerm, setSearchTerm] = useState("");
 
   const [payoutUser, setPayoutUser] = useState<User | null>(null);
   const [isProcessingPayout, setIsProcessingPayout] = useState(false);
+  
+  const [processingAppId, setProcessingAppId] = useState<string | null>(null);
 
-  const fetchUsers = useCallback(async () => {
+
+  const fetchAllData = useCallback(async () => {
+    if (!isAdmin) return;
     setLoadingUsers(true);
+    setLoadingApplications(true);
     try {
-      const allUsers = await getAllUsers();
+      const [allUsers, agentApps] = await Promise.all([
+          getAllUsers(),
+          getAgentApplications()
+      ]);
       setUsers(allUsers);
+      setApplications(agentApps.filter(app => app.status === 'pending'));
+
     } catch (error) {
-      console.error("Failed to fetch users:", error);
-      toast({ title: "Failed to load users", description: "There was an error fetching the user list.", variant: "destructive" });
+      console.error("Failed to fetch user and application data:", error);
+      toast({ title: "Failed to load page data", description: "There was an error fetching required data.", variant: "destructive" });
     } finally {
       setLoadingUsers(false);
+      setLoadingApplications(false);
     }
-  }, [toast]);
-
+  }, [toast, isAdmin]);
+  
   useEffect(() => {
     if (!authLoading) {
       if (!isLoggedIn) {
@@ -71,9 +87,31 @@ export default function UserManagementPage() {
 
   useEffect(() => {
     if (isAdmin) {
-      fetchUsers();
+      fetchAllData();
     }
-  }, [isAdmin, fetchUsers]);
+  }, [isAdmin, fetchAllData]);
+  
+  const handleApproveAgent = async (app: AgentApplication) => {
+    if (!app.id) return;
+    setProcessingAppId(app.id);
+    try {
+        await createNewAuthUserAndFirestoreDoc({
+            email: app.email,
+            password: app.email, // Using email as temp password
+            fullName: app.fullName,
+            phone: app.phone,
+            role: 'agent',
+            // Include other agent-specific details from the application here if needed
+        });
+        // Here you would also update the application status to 'approved'
+        toast({ title: "Agent Approved!", description: `Account for ${app.email} created.`, variant: "default" });
+        fetchAllData(); // Refresh data
+    } catch (error: any) {
+        toast({ title: "Failed to Approve Agent", description: error.message, variant: "destructive" });
+    } finally {
+        setProcessingAppId(null);
+    }
+  };
 
   const handleProcessPayout = async () => {
     if (!payoutUser) return;
@@ -84,7 +122,7 @@ export default function UserManagementPage() {
         title: "Payout Processed!",
         description: `Pending payout for ${payoutUser.fullName} has been cleared.`
       });
-      fetchUsers(); // Refresh user data
+      fetchAllData(); // Refresh user data
     } catch (error) {
        console.error("Failed to process payout:", error);
        toast({ title: "Payout Failed", description: String(error), variant: "destructive" });
@@ -109,8 +147,16 @@ export default function UserManagementPage() {
   const restaurantUsers = useMemo(() => filterUsers(users.filter(u => u.role === 'restaurant')), [users, searchTerm]);
   const adminUsers = useMemo(() => filterUsers(users.filter(u => u.role === 'admin')), [users, searchTerm]);
 
+  const filteredApplications = useMemo(() => {
+    if (!searchTerm) return applications;
+    return applications.filter(app => 
+        app.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        app.email.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [applications, searchTerm]);
 
-  if (authLoading || (isLoggedIn && !isAdmin && loadingUsers)) {
+
+  if (authLoading || (isLoggedIn && !isAdmin && (loadingUsers || loadingApplications))) {
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
@@ -129,6 +175,46 @@ export default function UserManagementPage() {
       </div>
     );
   }
+
+  const renderApplicationsTable = (data: AgentApplication[]) => {
+    if (loadingApplications) return <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+    if (data.length === 0) return <p className="text-center text-muted-foreground py-10">No new agent applications.</p>;
+
+    return (
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Applicant Name</TableHead>
+              <TableHead>Contact</TableHead>
+              <TableHead>Vehicle</TableHead>
+              <TableHead>Date</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.map((app) => (
+              <TableRow key={app.id}>
+                <TableCell className="font-medium">{app.fullName}</TableCell>
+                <TableCell className="text-xs">{app.email}<br/>{app.phone}</TableCell>
+                <TableCell>{app.vehicleType}</TableCell>
+                <TableCell>{format(new Date(app.createdAt), "PP")}</TableCell>
+                <TableCell className="text-right space-x-1">
+                   <Button variant="default" size="sm" onClick={() => handleApproveAgent(app)} disabled={processingAppId === app.id}>
+                      {processingAppId === app.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <CheckCircle className="h-4 w-4 mr-1"/>}
+                      Approve
+                    </Button>
+                    <Button variant="destructive" size="sm" disabled={processingAppId === app.id}>
+                       <XCircle className="h-4 w-4 mr-1"/> Reject
+                    </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    );
+  };
 
   const renderUserTable = (data: User[]) => {
     if (loadingUsers) {
@@ -245,13 +331,17 @@ export default function UserManagementPage() {
             />
           </CardHeader>
           <CardContent>
-            <Tabs defaultValue="customers" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
+            <Tabs defaultValue="agent-applications" className="w-full">
+              <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5">
+                <TabsTrigger value="agent-applications">Agent Applications <Badge variant="secondary" className="ml-2">{filteredApplications.length}</Badge></TabsTrigger>
                 <TabsTrigger value="customers">Customers <Badge variant="secondary" className="ml-2">{customerUsers.length}</Badge></TabsTrigger>
                 <TabsTrigger value="agents">Agents <Badge variant="secondary" className="ml-2">{agentUsers.length}</Badge></TabsTrigger>
                 <TabsTrigger value="restaurants">Owners <Badge variant="secondary" className="ml-2">{restaurantUsers.length}</Badge></TabsTrigger>
                 <TabsTrigger value="admins">Admins <Badge variant="secondary" className="ml-2">{adminUsers.length}</Badge></TabsTrigger>
               </TabsList>
+               <TabsContent value="agent-applications" className="mt-4">
+                {renderApplicationsTable(filteredApplications)}
+              </TabsContent>
               <TabsContent value="customers" className="mt-4">
                 {renderUserTable(customerUsers)}
               </TabsContent>
