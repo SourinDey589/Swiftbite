@@ -989,5 +989,3 @@ export const getAgentApplications = async (): Promise<AgentApplication[]> => {
     throw error;
   }
 };
-
-    

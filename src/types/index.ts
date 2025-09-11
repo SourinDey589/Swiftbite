@@ -215,9 +215,11 @@ export interface AgentApplication {
   vehicleType: string;
   vehicleRegistration: string;
   drivingLicenseNumber: string;
+  governmentIdType: string;
   idProof: string;
   licenseProof: string;
   insuranceProof: string;
+  bankName: string;
   bankAccountNumber: string;
   bankIfscCode: string;
   status: 'pending' | 'approved' | 'rejected';
@@ -258,5 +260,3 @@ export interface Review {
     response?: string;
     responseAt?: Date;
 }
-
-    

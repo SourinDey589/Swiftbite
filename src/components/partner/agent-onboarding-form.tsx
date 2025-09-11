@@ -17,7 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { createAgentApplication } from "@/data/db";
-import { Loader2, Send, ArrowLeft, ArrowRight, User, Mail, Phone, MapPin, Bike, FileText, Banknote } from "lucide-react";
+import { Loader2, Send, ArrowLeft, ArrowRight, User, Mail, Phone, MapPin, Bike, FileText, Banknote, Building2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Progress } from "../ui/progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
@@ -32,6 +32,7 @@ import {
 import { Textarea } from "../ui/textarea";
 
 const vehicleTypes = ["Scooter", "Motorcycle", "Car", "Bicycle"];
+const idTypes = ["Aadhar Card", "Voter ID", "PAN Card", "Passport"];
 
 const agentOnboardingSchema = z.object({
   fullName: z.string().min(2, "Your full name is required."),
@@ -44,10 +45,12 @@ const agentOnboardingSchema = z.object({
   vehicleRegistration: z.string().min(4, "Vehicle registration number is required."),
   drivingLicenseNumber: z.string().min(5, "Driving license number is required."),
 
+  governmentIdType: z.string().min(1, "Please select an ID type."),
   idProof: z.string().min(5, "Please provide a valid Government ID number."),
   licenseProof: z.string().min(5, "Please provide a valid Driving License number."),
   insuranceProof: z.string().min(5, "Please provide a valid Vehicle Insurance policy number."),
   
+  bankName: z.string().min(3, "Bank name is required."),
   bankAccountNumber: z.string().min(8, "Valid bank account number is required."),
   bankIfscCode: z.string().min(8, "Valid bank IFSC code is required."),
 });
@@ -57,7 +60,7 @@ type AgentOnboardingFormValues = z.infer<typeof agentOnboardingSchema>;
 const steps = [
   { id: 'Step 1', name: 'Personal Details', fields: ['fullName', 'email', 'phone', 'address', 'emergencyContact'], icon: User },
   { id: 'Step 2', name: 'Vehicle & License', fields: ['vehicleType', 'vehicleRegistration', 'drivingLicenseNumber'], icon: Bike },
-  { id: 'Step 3', name: 'Documents & Bank', fields: ['idProof', 'licenseProof', 'insuranceProof', 'bankAccountNumber', 'bankIfscCode'], icon: FileText },
+  { id: 'Step 3', name: 'Documents & Bank', fields: ['governmentIdType', 'idProof', 'licenseProof', 'insuranceProof', 'bankName', 'bankAccountNumber', 'bankIfscCode'], icon: FileText },
 ];
 
 export function AgentOnboardingForm() {
@@ -71,15 +74,14 @@ export function AgentOnboardingForm() {
     defaultValues: {
       fullName: "", email: "", phone: "", address: "", emergencyContact: "",
       vehicleType: "", vehicleRegistration: "", drivingLicenseNumber: "",
-      idProof: "", licenseProof: "", insuranceProof: "",
-      bankAccountNumber: "", bankIfscCode: "",
+      governmentIdType: "", idProof: "", licenseProof: "", insuranceProof: "",
+      bankName: "", bankAccountNumber: "", bankIfscCode: "",
     },
   });
 
   const processForm = async (values: AgentOnboardingFormValues) => {
     setIsSubmitting(true);
     try {
-      // @ts-ignore
       await createAgentApplication(values);
       setIsSuccess(true);
       form.reset();
@@ -111,7 +113,7 @@ export function AgentOnboardingForm() {
 
   const prev = () => {
     if (currentStep > 0) {
-      setCurrentStep(step => step - 1);
+      setCurrentStep(step => step + 1);
     }
   };
 
@@ -170,11 +172,16 @@ export function AgentOnboardingForm() {
                         )}
                          {currentStep === 2 && (
                             <div className="space-y-6">
+                                <FormField control={form.control} name="governmentIdType" render={({ field }) => (<FormItem><FormLabel>Government ID Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select ID Type" /></SelectTrigger></FormControl><SelectContent>{idTypes.map((type) => (<SelectItem key={type} value={type}>{type}</SelectItem>))}</SelectContent></Select><FormMessage /></FormItem>)}/>
                                 <FormField control={form.control} name="idProof" render={({ field }) => (<FormItem><FormLabel>Government ID Number</FormLabel><FormControl><Input placeholder="Enter your ID number" {...field} /></FormControl><FormMessage /></FormItem>)}/>
                                 <FormField control={form.control} name="licenseProof" render={({ field }) => (<FormItem><FormLabel>Driving License Number</FormLabel><FormControl><Input placeholder="Enter your license number" {...field} /></FormControl><FormMessage /></FormItem>)}/>
                                 <FormField control={form.control} name="insuranceProof" render={({ field }) => (<FormItem><FormLabel>Vehicle Insurance Policy Number</FormLabel><FormControl><Input placeholder="Enter your policy number" {...field} /></FormControl><FormMessage /></FormItem>)}/>
-                                <FormField control={form.control} name="bankAccountNumber" render={({ field }) => (<FormItem><FormLabel>Bank Account Number</FormLabel><FormControl><div className="relative"><Banknote className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
-                                <FormField control={form.control} name="bankIfscCode" render={({ field }) => (<FormItem><FormLabel>Bank IFSC Code</FormLabel><FormControl><div className="relative"><Banknote className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                
+                                <div className="pt-4 space-y-6">
+                                    <FormField control={form.control} name="bankName" render={({ field }) => (<FormItem><FormLabel>Bank Name</FormLabel><FormControl><div className="relative"><Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" placeholder="e.g., State Bank of India" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                    <FormField control={form.control} name="bankAccountNumber" render={({ field }) => (<FormItem><FormLabel>Bank Account Number</FormLabel><FormControl><div className="relative"><Banknote className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                    <FormField control={form.control} name="bankIfscCode" render={({ field }) => (<FormItem><FormLabel>Bank IFSC Code</FormLabel><FormControl><div className="relative"><Banknote className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
+                                </div>
                             </div>
                         )}
                     </motion.div>
@@ -201,5 +208,3 @@ export function AgentOnboardingForm() {
     </Card>
   );
 }
-
-    
