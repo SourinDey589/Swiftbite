@@ -44,9 +44,9 @@ const agentOnboardingSchema = z.object({
   vehicleRegistration: z.string().min(4, "Vehicle registration number is required."),
   drivingLicenseNumber: z.string().min(5, "Driving license number is required."),
 
-  idProofUrl: z.string().url("Please provide a valid URL for your ID proof."),
-  licenseProofUrl: z.string().url("Please provide a valid URL for your license proof."),
-  insuranceProofUrl: z.string().url("Please provide a valid URL for your vehicle insurance."),
+  idProof: z.string().min(5, "Please provide a valid Government ID number."),
+  licenseProof: z.string().min(5, "Please provide a valid Driving License number."),
+  insuranceProof: z.string().min(5, "Please provide a valid Vehicle Insurance policy number."),
   
   bankAccountNumber: z.string().min(8, "Valid bank account number is required."),
   bankIfscCode: z.string().min(8, "Valid bank IFSC code is required."),
@@ -57,7 +57,7 @@ type AgentOnboardingFormValues = z.infer<typeof agentOnboardingSchema>;
 const steps = [
   { id: 'Step 1', name: 'Personal Details', fields: ['fullName', 'email', 'phone', 'address', 'emergencyContact'], icon: User },
   { id: 'Step 2', name: 'Vehicle & License', fields: ['vehicleType', 'vehicleRegistration', 'drivingLicenseNumber'], icon: Bike },
-  { id: 'Step 3', name: 'Documents & Bank', fields: ['idProofUrl', 'licenseProofUrl', 'insuranceProofUrl', 'bankAccountNumber', 'bankIfscCode'], icon: FileText },
+  { id: 'Step 3', name: 'Documents & Bank', fields: ['idProof', 'licenseProof', 'insuranceProof', 'bankAccountNumber', 'bankIfscCode'], icon: FileText },
 ];
 
 export function AgentOnboardingForm() {
@@ -71,7 +71,7 @@ export function AgentOnboardingForm() {
     defaultValues: {
       fullName: "", email: "", phone: "", address: "", emergencyContact: "",
       vehicleType: "", vehicleRegistration: "", drivingLicenseNumber: "",
-      idProofUrl: "", licenseProofUrl: "", insuranceProofUrl: "",
+      idProof: "", licenseProof: "", insuranceProof: "",
       bankAccountNumber: "", bankIfscCode: "",
     },
   });
@@ -79,6 +79,7 @@ export function AgentOnboardingForm() {
   const processForm = async (values: AgentOnboardingFormValues) => {
     setIsSubmitting(true);
     try {
+      // @ts-ignore
       await createAgentApplication(values);
       setIsSuccess(true);
       form.reset();
@@ -169,9 +170,9 @@ export function AgentOnboardingForm() {
                         )}
                          {currentStep === 2 && (
                             <div className="space-y-6">
-                                <FormField control={form.control} name="idProofUrl" render={({ field }) => (<FormItem><FormLabel>Government ID Proof (URL)</FormLabel><FormControl><Input placeholder="https://link-to-your-id-image.com" {...field} /></FormControl><FormMessage /></FormItem>)}/>
-                                <FormField control={form.control} name="licenseProofUrl" render={({ field }) => (<FormItem><FormLabel>Driving License Proof (URL)</FormLabel><FormControl><Input placeholder="https://link-to-your-license-image.com" {...field} /></FormControl><FormMessage /></FormItem>)}/>
-                                <FormField control={form.control} name="insuranceProofUrl" render={({ field }) => (<FormItem><FormLabel>Vehicle Insurance Proof (URL)</FormLabel><FormControl><Input placeholder="https://link-to-your-insurance-image.com" {...field} /></FormControl><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="idProof" render={({ field }) => (<FormItem><FormLabel>Government ID Number</FormLabel><FormControl><Input placeholder="Enter your ID number" {...field} /></FormControl><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="licenseProof" render={({ field }) => (<FormItem><FormLabel>Driving License Number</FormLabel><FormControl><Input placeholder="Enter your license number" {...field} /></FormControl><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="insuranceProof" render={({ field }) => (<FormItem><FormLabel>Vehicle Insurance Policy Number</FormLabel><FormControl><Input placeholder="Enter your policy number" {...field} /></FormControl><FormMessage /></FormItem>)}/>
                                 <FormField control={form.control} name="bankAccountNumber" render={({ field }) => (<FormItem><FormLabel>Bank Account Number</FormLabel><FormControl><div className="relative"><Banknote className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                                 <FormField control={form.control} name="bankIfscCode" render={({ field }) => (<FormItem><FormLabel>Bank IFSC Code</FormLabel><FormControl><div className="relative"><Banknote className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input className="pl-10" {...field} /></div></FormControl><FormMessage /></FormItem>)}/>
                             </div>
@@ -200,3 +201,5 @@ export function AgentOnboardingForm() {
     </Card>
   );
 }
+
+    
