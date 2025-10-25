@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield, Bike, ChefHat, Search, Bell, LayoutGrid } from "lucide-react";
+import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield, Bike, ChefHat, Search, Bell, LayoutGrid, Contact } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -198,10 +198,16 @@ export function SiteHeader() {
                   </DropdownMenuItem>
                 )}
                 {isCustomer && (
-                  <DropdownMenuItem onClick={() => router.push('/my-orders')}>
-                    <History className="mr-2 h-4 w-4" />
-                    <span>My Orders</span>
-                  </DropdownMenuItem>
+                  <>
+                    <DropdownMenuItem onClick={() => router.push('/profile')}>
+                      <Contact className="mr-2 h-4 w-4" />
+                      <span>My Profile</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => router.push('/my-orders')}>
+                      <History className="mr-2 h-4 w-4" />
+                      <span>My Orders</span>
+                    </DropdownMenuItem>
+                  </>
                 )}
                 {isAdmin && (
                    <DropdownMenuItem onClick={() => router.push('/admin/dashboard')}>

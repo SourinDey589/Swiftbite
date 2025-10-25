@@ -1,5 +1,5 @@
 
-import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, Review, ItemReview, AgentApplication } from '@/types';
+import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, Review, ItemReview, AgentApplication, Address } from '@/types';
 import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
 import { initializeApp, deleteApp, type User as FirebaseUser } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged } from 'firebase/auth';
@@ -986,6 +986,47 @@ export const getAgentApplications = async (): Promise<AgentApplication[]> => {
     return transformDocuments<AgentApplication>(snapshot.docs);
   } catch (error) {
     console.error("Error fetching agent applications:", error);
+    throw error;
+  }
+};
+
+
+// ===================================
+// == NEW ADDRESS BOOK FUNCTIONS ==
+// ===================================
+
+export const addUserAddress = async (userId: string, addressData: Omit<Address, 'id' | 'userId' | 'createdAt'>): Promise<Address> => {
+  if (!firestore) throw new Error("Firestore not initialized");
+  
+  const newAddressData = {
+    ...addressData,
+    userId: userId,
+    createdAt: Timestamp.now(),
+  };
+
+  try {
+    const addressCol = collection(firestore, `users/${userId}/addresses`);
+    const docRef = await addDoc(addressCol, newAddressData);
+    console.log(`[DB] Successfully added new address ${docRef.id} for user ${userId}`);
+    return { id: docRef.id, ...newAddressData, createdAt: (newAddressData.createdAt as Timestamp).toDate() };
+  } catch (error) {
+    console.error(`[DB] Error adding address for user ${userId}:`, error);
+    throw new Error("Could not save the new address.");
+  }
+};
+
+export const getUserAddresses = async (userId: string): Promise<Address[]> => {
+  if (!firestore) {
+    console.error('[DB] Firestore instance is not available for getUserAddresses.');
+    return [];
+  }
+  try {
+    const addressCol = collection(firestore, `users/${userId}/addresses`);
+    const q = query(addressCol, orderBy('createdAt', 'desc'));
+    const snapshot = await getDocs(q);
+    return transformDocuments<Address>(snapshot.docs);
+  } catch (error) {
+    console.error(`Error fetching addresses for user ${userId}:`, error);
     throw error;
   }
 };

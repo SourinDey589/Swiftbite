@@ -1,0 +1,261 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import * as z from "zod";
+import type { Address, User } from "@/types";
+import { addUserAddress, getUserAddresses, updateUser } from "@/data/db";
+
+import { Loader2, ShieldAlert, User as UserIcon, Mail, Phone, Calendar, Save, Home, PlusCircle, Trash2, Edit } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { format } from "date-fns";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogClose,
+  DialogFooter
+} from "@/components/ui/dialog";
+
+const profileSchema = z.object({
+  fullName: z.string().min(2, "Name is too short"),
+  phone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number"),
+});
+type ProfileFormValues = z.infer<typeof profileSchema>;
+
+
+const addressSchema = z.object({
+    label: z.string().min(2, "Label is too short (e.g., Home, Work)."),
+    recipientName: z.string().min(2, "Name is too short"),
+    recipientPhone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number"),
+    address: z.string().min(5, "Address is too short"),
+    city: z.string().min(2, "City is too short"),
+    postalCode: z.string().regex(/^\d{5}(-\d{4})?$/, "Invalid postal code"),
+});
+type AddressFormValues = z.infer<typeof addressSchema>;
+
+export default function ProfilePage() {
+  const { user, loading, isLoggedIn, isAgent, isRestaurantOwner, isAdmin } = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [loadingAddresses, setLoadingAddresses] = useState(true);
+  const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
+  const [isSubmittingAddress, setIsSubmittingAddress] = useState(false);
+  const [isAddressDialogOpen, setIsAddressDialogOpen] = useState(false);
+
+
+  const profileForm = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: {
+      fullName: user?.fullName || "",
+      phone: user?.phone || "",
+    },
+  });
+
+  const addressForm = useForm<AddressFormValues>({
+    resolver: zodResolver(addressSchema),
+    defaultValues: {
+      label: "",
+      recipientName: "",
+      recipientPhone: "",
+      address: "",
+      city: "",
+      postalCode: "",
+    },
+  });
+
+
+  useEffect(() => {
+    if (!loading) {
+      if (!isLoggedIn) {
+        router.replace("/login?redirect=/profile");
+      }
+      if(user) {
+        profileForm.reset({
+          fullName: user.fullName || "",
+          phone: user.phone || "",
+        });
+      }
+    }
+  }, [loading, isLoggedIn, router, user, profileForm]);
+
+  useEffect(() => {
+    if (user) {
+      setLoadingAddresses(true);
+      getUserAddresses(user.uid)
+        .then(setAddresses)
+        .catch(err => {
+          console.error(err);
+          toast({ title: "Failed to load addresses", variant: "destructive"});
+        })
+        .finally(() => setLoadingAddresses(false));
+    }
+  }, [user, toast]);
+
+  const onProfileSubmit = async (values: ProfileFormValues) => {
+    if (!user) return;
+    setIsSubmittingProfile(true);
+    try {
+      await updateUser(user.uid, values);
+      toast({ title: "Profile Updated!", description: "Your details have been saved." });
+      // Note: AuthProvider will automatically pick up the changes on next reload.
+      // For instant UI update, you might need a refresh function in useAuth.
+    } catch (error: any) {
+      toast({ title: "Update Failed", description: error.message, variant: "destructive" });
+    } finally {
+      setIsSubmittingProfile(false);
+    }
+  };
+  
+  const onAddressSubmit = async (values: AddressFormValues) => {
+      if (!user) return;
+      setIsSubmittingAddress(true);
+      try {
+          const newAddress = await addUserAddress(user.uid, values);
+          setAddresses(prev => [newAddress, ...prev]);
+          toast({ title: "Address Saved!", description: `The address "${values.label}" has been added.`});
+          setIsAddressDialogOpen(false);
+          addressForm.reset();
+      } catch (error: any) {
+          toast({ title: "Failed to Save Address", description: error.message, variant: "destructive" });
+      } finally {
+          setIsSubmittingAddress(false);
+      }
+  }
+
+
+  if (loading) {
+    return <div className="container py-12 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)]"> <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /> </div>;
+  }
+
+  if (!isLoggedIn || !user) {
+    return <div className="container py-12 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] text-center"> <ShieldAlert className="h-16 w-16 text-destructive mb-4" /> <h1 className="text-3xl font-bold text-destructive font-headline">Access Denied</h1> </div>;
+  }
+
+  return (
+    <div className="container py-8 space-y-8">
+      <header className="mb-8 text-center">
+        <h1 className="text-4xl font-bold font-headline text-primary">My Profile</h1>
+        <p className="text-lg text-muted-foreground mt-2">Manage your personal details and saved addresses.</p>
+      </header>
+
+      <div className="grid md:grid-cols-3 gap-8">
+        <div className="md:col-span-1">
+            <Card className="shadow-lg sticky top-24">
+                <CardHeader>
+                    <CardTitle className="text-xl font-headline">Your Details</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3 text-sm">
+                    <div className="flex items-center gap-3"><UserIcon className="h-5 w-5 text-muted-foreground" /><p><strong>{user.fullName || 'N/A'}</strong></p></div>
+                    <div className="flex items-center gap-3"><Mail className="h-5 w-5 text-muted-foreground" /><p>{user.email}</p></div>
+                    <div className="flex items-center gap-3"><Phone className="h-5 w-5 text-muted-foreground" /><p>{user.phone || 'Not set'}</p></div>
+                    <div className="flex items-center gap-3"><Calendar className="h-5 w-5 text-muted-foreground" /><p>Member since {user.createdAt ? format(new Date(user.createdAt), "MMMM yyyy") : 'N/A'}</p></div>
+                </CardContent>
+            </Card>
+        </div>
+
+        <div className="md:col-span-2 space-y-8">
+            <Card className="shadow-lg">
+                <CardHeader>
+                    <CardTitle className="text-xl font-headline">Edit Profile</CardTitle>
+                    <CardDescription>Update your name and phone number.</CardDescription>
+                </CardHeader>
+                <Form {...profileForm}>
+                    <form onSubmit={profileForm.handleSubmit(onProfileSubmit)}>
+                        <CardContent className="space-y-4">
+                             <FormField control={profileForm.control} name="fullName" render={({ field }) => ( <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+                             <FormField control={profileForm.control} name="phone" render={({ field }) => ( <FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+                        </CardContent>
+                        <CardFooter>
+                            <Button type="submit" disabled={isSubmittingProfile}>
+                                {isSubmittingProfile ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}
+                                Save Changes
+                            </Button>
+                        </CardFooter>
+                    </form>
+                </Form>
+            </Card>
+
+            <Card className="shadow-lg">
+                <CardHeader className="flex flex-row justify-between items-center">
+                    <div>
+                        <CardTitle className="text-xl font-headline">Address Book</CardTitle>
+                        <CardDescription>Manage your saved delivery addresses.</CardDescription>
+                    </div>
+                    <Dialog open={isAddressDialogOpen} onOpenChange={setIsAddressDialogOpen}>
+                        <DialogTrigger asChild>
+                            <Button variant="outline"><PlusCircle className="mr-2 h-4 w-4"/> Add New</Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>Add a New Address</DialogTitle>
+                                <DialogDescription>Save an address for faster checkout in the future.</DialogDescription>
+                            </DialogHeader>
+                            <Form {...addressForm}>
+                                <form onSubmit={addressForm.handleSubmit(onAddressSubmit)} className="space-y-4">
+                                    <FormField control={addressForm.control} name="label" render={({ field }) => ( <FormItem><FormLabel>Label</FormLabel><FormControl><Input placeholder="e.g. Home, Office" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                                    <FormField control={addressForm.control} name="recipientName" render={({ field }) => ( <FormItem><FormLabel>Recipient's Name</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                                    <FormField control={addressForm.control} name="recipientPhone" render={({ field }) => ( <FormItem><FormLabel>Recipient's Phone</FormLabel><FormControl><Input placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                                    <FormField control={addressForm.control} name="address" render={({ field }) => ( <FormItem><FormLabel>Street Address</FormLabel><FormControl><Input placeholder="123 Foodie Lane" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                                    <div className="grid grid-cols-2 gap-4">
+                                      <FormField control={addressForm.control} name="city" render={({ field }) => ( <FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="Flavor Town" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                                      <FormField control={addressForm.control} name="postalCode" render={({ field }) => ( <FormItem><FormLabel>Postal Code</FormLabel><FormControl><Input placeholder="12345" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                                    </div>
+                                    <DialogFooter>
+                                        <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
+                                        <Button type="submit" disabled={isSubmittingAddress}>
+                                            {isSubmittingAddress ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}
+                                            Save Address
+                                        </Button>
+                                    </DialogFooter>
+                                </form>
+                            </Form>
+                        </DialogContent>
+                    </Dialog>
+                </CardHeader>
+                <CardContent>
+                    {loadingAddresses ? (
+                        <div className="flex justify-center"><Loader2 className="h-6 w-6 animate-spin"/></div>
+                    ) : addresses.length > 0 ? (
+                        <div className="space-y-4">
+                            {addresses.map(addr => (
+                                <div key={addr.id} className="p-3 border rounded-md flex justify-between items-start">
+                                    <div>
+                                        <p className="font-semibold flex items-center gap-2"><Home className="h-4 w-4 text-primary"/> {addr.label}</p>
+                                        <div className="text-sm text-muted-foreground pl-6">
+                                            <p>{addr.recipientName}</p>
+                                            <p>{`${addr.address}, ${addr.city}, ${addr.postalCode}`}</p>
+                                            <p>{addr.recipientPhone}</p>
+                                        </div>
+                                    </div>
+                                    <div className="space-x-1">
+                                        <Button variant="ghost" size="icon" className="h-8 w-8" disabled><Edit className="h-4 w-4"/></Button>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" disabled><Trash2 className="h-4 w-4"/></Button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-sm text-muted-foreground text-center">You have no saved addresses.</p>
+                    )}
+                </CardContent>
+            </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

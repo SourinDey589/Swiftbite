@@ -29,6 +29,19 @@ export interface User {
   reviewCount?: number;
 }
 
+export interface Address {
+  id?: string;
+  userId: string;
+  label: string; // e.g., "Home", "Work"
+  recipientName: string;
+  recipientPhone: string;
+  address: string;
+  city: string;
+  postalCode: string;
+  createdAt: Date;
+}
+
+
 export interface MenuItem {
   id: string;
   name: string;
