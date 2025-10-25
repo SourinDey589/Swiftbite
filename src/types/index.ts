@@ -143,6 +143,10 @@ export interface Order {
   
   // To securely attach customer data for authorized viewers
   customer?: User | null;
+
+  // New fields for "order for someone else"
+  recipientName?: string;
+  recipientPhone?: string;
 }
 
 export const foodCategories: string[] = [

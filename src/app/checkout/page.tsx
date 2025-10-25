@@ -30,11 +30,11 @@ import { Label } from "@/components/ui/label";
 
 
 const checkoutSchema = z.object({
-  name: z.string().min(2, "Name is too short"),
+  recipientName: z.string().min(2, "Name is too short"),
+  recipientPhone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number"),
   address: z.string().min(5, "Address is too short"),
   city: z.string().min(2, "City is too short"),
   postalCode: z.string().regex(/^\d{5}(-\d{4})?$/, "Invalid postal code"),
-  phone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number"),
   cardNumber: z.string().regex(/^\d{16}$/, "Invalid card number (must be 16 digits)"),
   expiryDate: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Invalid expiry date (MM/YY)"),
   cvc: z.string().regex(/^\d{3,4}$/, "Invalid CVC (must be 3 or 4 digits)"),
@@ -65,11 +65,11 @@ export default function CheckoutPage() {
   const form = useForm<CheckoutFormValues>({
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
-      name: "",
+      recipientName: "",
+      recipientPhone: "",
       address: "",
       city: "",
       postalCode: "",
-      phone: "",
       cardNumber: "",
       expiryDate: "",
       cvc: "",
@@ -79,12 +79,12 @@ export default function CheckoutPage() {
   
   useEffect(() => {
     if (user && deliveryFor === 'self') {
-      form.setValue('name', user.fullName || '');
-      form.setValue('phone', user.phone || '');
+      form.setValue('recipientName', user.fullName || '');
+      form.setValue('recipientPhone', user.phone || '');
     } else {
       // Clear fields when switching to "other" to avoid confusion
-      form.setValue('name', '');
-      form.setValue('phone', '');
+      form.setValue('recipientName', '');
+      form.setValue('recipientPhone', '');
     }
   }, [user, deliveryFor, form]);
 
@@ -112,6 +112,8 @@ export default function CheckoutPage() {
         items: orderItems,
         totalAmount: totalPrice + 2.99 + totalPrice * 0.08, // Match cart total
         deliveryAddress: `${values.address}, ${values.city}, ${values.postalCode}`,
+        recipientName: values.recipientName,
+        recipientPhone: values.recipientPhone,
         // specialInstructions: values.specialInstructions // Add if needed
       });
       
@@ -176,8 +178,8 @@ export default function CheckoutPage() {
                     </RadioGroup>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <FormField control={form.control} name="name" render={({ field }) => ( <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                  <FormField control={form.control} name="phone" render={({ field }) => ( <FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={form.control} name="recipientName" render={({ field }) => ( <FormItem><FormLabel>Recipient's Full Name</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={form.control} name="recipientPhone" render={({ field }) => ( <FormItem><FormLabel>Recipient's Phone Number</FormLabel><FormControl><Input placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   <FormField control={form.control} name="address" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Street Address</FormLabel><FormControl><Input placeholder="123 Foodie Lane" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   <FormField control={form.control} name="city" render={({ field }) => ( <FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="Flavor Town" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   <FormField control={form.control} name="postalCode" render={({ field }) => ( <FormItem><FormLabel>Postal Code</FormLabel><FormControl><Input placeholder="12345" {...field} /></FormControl><FormMessage /></FormItem> )} />

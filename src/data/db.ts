@@ -465,7 +465,7 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
     throw new Error(`Restaurant with ID ${orderData.restaurantId} not found.`);
   }
 
-  const newOrderData = {
+  const newOrderData: Omit<Order, 'id'> & { id: string; } = {
     ...orderData,
     id: newOrderId,
     ownerId: restaurant.ownerId,
