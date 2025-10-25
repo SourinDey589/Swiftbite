@@ -22,6 +22,9 @@ where,
   runTransaction,
   increment,
 } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
 
 const DELIVERY_PAY_PER_ORDER = 5.00; // $5 per delivery
 
@@ -997,22 +1000,28 @@ export const getAgentApplications = async (): Promise<AgentApplication[]> => {
 
 export const addUserAddress = async (userId: string, addressData: Omit<Address, 'id' | 'userId' | 'createdAt'>): Promise<Address> => {
   if (!firestore) throw new Error("Firestore not initialized");
-  
+
   const newAddressData = {
     ...addressData,
     userId: userId,
     createdAt: Timestamp.now(),
   };
 
-  try {
-    const addressCol = collection(firestore, `users/${userId}/addresses`);
-    const docRef = await addDoc(addressCol, newAddressData);
-    console.log(`[DB] Successfully added new address ${docRef.id} for user ${userId}`);
-    return { id: docRef.id, ...newAddressData, createdAt: (newAddressData.createdAt as Timestamp).toDate() };
-  } catch (error) {
-    console.error(`[DB] Error adding address for user ${userId}:`, error);
-    throw new Error("Could not save the new address.");
-  }
+  const addressCol = collection(firestore, `users/${userId}/addresses`);
+  const docRefPromise = addDoc(addressCol, newAddressData);
+
+  docRefPromise.catch(async (serverError) => {
+    const permissionError = new FirestorePermissionError({
+      path: `users/${userId}/addresses`,
+      operation: 'create',
+      requestResourceData: newAddressData,
+    });
+    errorEmitter.emit('permission-error', permissionError);
+  });
+  
+  const docRef = await docRefPromise;
+  console.log(`[DB] Successfully added new address ${docRef.id} for user ${userId}`);
+  return { id: docRef.id, ...newAddressData, createdAt: (newAddressData.createdAt as Timestamp).toDate() };
 };
 
 export const getUserAddresses = async (userId: string): Promise<Address[]> => {
