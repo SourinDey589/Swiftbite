@@ -1,12 +1,12 @@
 
-
 "use client";
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getOrderById, getReviewForOrder } from '@/data/db';
-import type { Order, User, Review } from '@/types';
+import { getReviewForOrder, getUserDocument } from '@/data/db';
+import type { Review, User } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
+import { useOrder } from '@/hooks/use-order';
 import { useToast } from '@/hooks/use-toast';
 import { OrderDetailsDisplay } from '@/components/orders/order-details';
 import { ReviewForm } from '@/components/reviews/review-form';
@@ -23,43 +23,16 @@ export default function OrderPage() {
   const { toast } = useToast();
   
   const orderId = params.orderId as string;
+  const { order, loading: orderLoading, error: orderError } = useOrder(orderId);
 
-  const [order, setOrder] = useState<Order | null>(null);
+  const [customer, setCustomer] = useState<User | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [hasBeenReviewed, setHasBeenReviewed] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadingReview, setLoadingReview] = useState(true);
 
-  const fetchOrderData = async () => {
-    if (!user) return;
-    setLoading(true);
-    setError(null);
-    try {
-      // The getOrderById function now securely fetches customer details on the server if the viewer is an admin
-      const fetchedOrder = await getOrderById(orderId, user.uid, isAdmin);
-      
-      if (fetchedOrder) {
-        setOrder(fetchedOrder);
-        
-        // Fetch review if it exists
-        const fetchedReview = await getReviewForOrder(orderId);
-        setReview(fetchedReview);
-        setHasBeenReviewed(!!fetchedReview);
-
-      } else {
-        // This can mean not found OR permission denied by the db function
-        setError("Sorry, we couldn't find an order with that ID or you don't have permission to view it.");
-      }
-    } catch (err: any) {
-      console.error("Failed to fetch order:", err);
-      setError("An error occurred while fetching the order details.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // Effect for authentication and initial checks
   useEffect(() => {
-    if (authLoading) return; // Wait for auth state to be resolved
+    if (authLoading) return;
 
     if (!isLoggedIn) {
       toast({
@@ -68,20 +41,47 @@ export default function OrderPage() {
         variant: 'destructive',
       });
       router.replace(`/login?redirect=/orders/${orderId}`);
-      return;
     }
+  }, [orderId, isLoggedIn, authLoading, router, toast]);
+  
+  const fetchAssociatedData = async () => {
+      if (!order) return;
+      setLoadingReview(true);
+      try {
+        // Fetch review if it exists
+        const fetchedReview = await getReviewForOrder(orderId);
+        setReview(fetchedReview);
+        setHasBeenReviewed(!!fetchedReview);
+        
+        // If user is admin, fetch the customer details for display
+        if (isAdmin && order.userId) {
+          const fetchedCustomer = await getUserDocument(order.userId);
+          setCustomer(fetchedCustomer);
+        }
 
-    if (orderId && user) {
-      fetchOrderData();
+      } catch (err) {
+        console.error("Failed to fetch associated order data (review/customer):", err);
+        toast({ title: "Error loading extra details", variant: "destructive" });
+      } finally {
+        setLoadingReview(false);
+      }
+  }
+
+  // Effect to fetch review and customer data once the order is loaded
+  useEffect(() => {
+    if (order) {
+      fetchAssociatedData();
     }
-  }, [orderId, user, isLoggedIn, authLoading, router, toast, isAdmin]);
+  }, [order, isAdmin, orderId]);
 
   const handleReviewSubmitted = () => {
     // Re-fetch data to show the submitted review and hide the form
-    fetchOrderData();
+    fetchAssociatedData();
   };
 
-  if (loading || authLoading) {
+  const isLoading = orderLoading || authLoading || (isLoggedIn && loadingReview);
+
+  if (isLoading) {
     return (
       <div className="container flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] py-12">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
@@ -90,13 +90,13 @@ export default function OrderPage() {
     );
   }
 
-  if (error || !order) {
+  if (orderError || !order) {
     return (
       <div className="container py-12 text-center">
         <Alert variant="destructive" className="max-w-md mx-auto">
           <PackageSearch className="h-4 w-4" />
           <AlertTitle>Error</AlertTitle>
-          <AlertDescription>{error || "Order not found."}</AlertDescription>
+          <AlertDescription>{orderError || "Order not found."}</AlertDescription>
         </Alert>
         <Button asChild className="mt-6">
           <Link href="/my-orders">View My Orders</Link>
@@ -116,7 +116,7 @@ export default function OrderPage() {
         </p>
       </header>
       
-      <OrderDetailsDisplay order={order} customer={order.customer} />
+      <OrderDetailsDisplay order={order} customer={isAdmin ? customer : null} />
 
       {canLeaveReview && !hasBeenReviewed && (
         <Card className="shadow-lg animate-fade-in-up">
