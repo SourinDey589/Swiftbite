@@ -1,4 +1,5 @@
 
+
 import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, Review, ItemReview, AgentApplication, Address } from '@/types';
 import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
 import { initializeApp, deleteApp, type User as FirebaseUser } from 'firebase/app';
@@ -934,17 +935,28 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
 };
 
 export const addReviewResponse = async (reviewId: string, responseText: string): Promise<void> => {
-    if (!firestore) throw new Error("Firestore not initialized");
-    if (!reviewId || !responseText) throw new Error("Review ID and response text are required.");
+  if (!firestore) throw new Error("Firestore not initialized");
+  if (!reviewId || !responseText) throw new Error("Review ID and response text are required.");
 
-    const reviewRef = doc(firestore, 'reviews', reviewId);
-    
-    // In a real app, security rules would verify that the user is the restaurant owner.
-    await updateDoc(reviewRef, {
-        response: responseText,
-        responseAt: Timestamp.now(),
+  const reviewRef = doc(firestore, 'reviews', reviewId);
+  const responseData = {
+    response: responseText,
+    responseAt: Timestamp.now(),
+  };
+
+  // In a real app, security rules would verify that the user is the restaurant owner.
+  updateDoc(reviewRef, responseData)
+    .then(() => {
+        console.log(`[DB] Successfully added response to review ${reviewId}`);
+    })
+    .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: reviewRef.path,
+            operation: 'update',
+            requestResourceData: responseData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
     });
-    console.log(`[DB] Successfully added response to review ${reviewId}`);
 };
 
 
