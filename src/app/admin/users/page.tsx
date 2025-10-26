@@ -56,22 +56,27 @@ export default function UserManagementPage() {
 
   const fetchAllData = useCallback(async () => {
     if (!isAdmin) return;
+
     setLoadingUsers(true);
+    try {
+        const allUsers = await getAllUsers();
+        setUsers(allUsers);
+    } catch (error) {
+        console.error("Failed to fetch user data:", error);
+        toast({ title: "Failed to load user data", description: "There was an error fetching the list of users.", variant: "destructive" });
+    } finally {
+        setLoadingUsers(false);
+    }
+
     setLoadingApplications(true);
     try {
-      const [allUsers, agentApps] = await Promise.all([
-          getAllUsers(),
-          getAgentApplications()
-      ]);
-      setUsers(allUsers);
-      setApplications(agentApps.filter(app => app.status === 'pending'));
-
+        const agentApps = await getAgentApplications();
+        setApplications(agentApps.filter(app => app.status === 'pending'));
     } catch (error) {
-      console.error("Failed to fetch user and application data:", error);
-      toast({ title: "Failed to load page data", description: "There was an error fetching required data.", variant: "destructive" });
+        console.error("Failed to fetch application data:", error);
+        toast({ title: "Failed to load applications", description: "There was an error fetching agent applications.", variant: "destructive" });
     } finally {
-      setLoadingUsers(false);
-      setLoadingApplications(false);
+        setLoadingApplications(false);
     }
   }, [toast, isAdmin]);
   
