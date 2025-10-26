@@ -268,19 +268,23 @@ export const restaurantUpdateOrderStatus = async (
     updatedAt: Timestamp.now(),
   };
 
-  try {
-    await updateDoc(orderDocRef, updateData);
+  const updatePromise = updateDoc(orderDocRef, updateData);
+
+  updatePromise.then(() => {
     console.log(`[DB] Successfully updated order ${orderId} to status ${newStatus}.`);
-  } catch (error) {
+  }).catch(async (serverError) => {
     const permissionError = new FirestorePermissionError({
       path: orderDocRef.path,
       operation: 'update',
       requestResourceData: updateData,
     });
     errorEmitter.emit('permission-error', permissionError);
-    // Re-throw the original error to be caught by the calling function's catch block
-    throw error;
-  }
+    // Do not re-throw the original error here, let the emitter handle it.
+  });
+  
+  // We await the promise here so the calling function's try/catch can proceed,
+  // even though the specific permission error is handled above.
+  await updatePromise;
 };
 
 
@@ -1159,3 +1163,5 @@ export const getUserAddresses = async (userId: string): Promise<Address[]> => {
     throw error;
   }
 };
+
+    
