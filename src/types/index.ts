@@ -30,7 +30,7 @@ export interface User {
 }
 
 export interface Address {
-  id?: string;
+  id: string;
   userId: string;
   label: string; // e.g., "Home", "Work"
   recipientName: string;

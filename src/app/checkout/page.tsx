@@ -34,7 +34,7 @@ const checkoutSchema = z.object({
   recipientPhone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number"),
   address: z.string().min(5, "Address is too short"),
   city: z.string().min(2, "City is too short"),
-  postalCode: z.string().regex(/^\d{6}$/, "Invalid postal code (must be 6 digits)"),
+  postalCode: z.string().regex(/^\d{5,6}$/, "Invalid postal code."),
   cardNumber: z.string().regex(/^\d{16}$/, "Invalid card number (must be 16 digits)"),
   expiryDate: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Invalid expiry date (MM/YY)"),
   cvc: z.string().regex(/^\d{3,4}$/, "Invalid CVC (must be 3 or 4 digits)"),

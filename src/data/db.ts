@@ -1,5 +1,4 @@
 
-
 import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, Review, ItemReview, AgentApplication, Address } from '@/types';
 import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
 import { initializeApp, deleteApp, type User as FirebaseUser } from 'firebase/app';
@@ -924,40 +923,39 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
   if (!firestore) throw new Error("Firestore not initialized");
 
   const batch = writeBatch(firestore);
+  const reviewCollection = collection(firestore, 'reviews');
+  const reviewRef = doc(reviewCollection);
 
-  // 1. Create a new review document
-  const reviewRef = doc(collection(firestore, 'reviews'));
   const newReviewData: Omit<Review, 'id'> = {
-      ...reviewData,
-      createdAt: new Date(),
-      isModerated: false,
-      isVisible: true,
+    ...reviewData,
+    createdAt: new Date(),
+    isModerated: false,
+    isVisible: true,
   };
   batch.set(reviewRef, newReviewData);
-
-  // 2. Update the corresponding order to mark it as reviewed
+  
   const orderRef = doc(firestore, 'orders', reviewData.orderId);
   batch.update(orderRef, { hasBeenReviewed: true });
 
-  try {
-      await batch.commit();
-      const createdReview = { id: reviewRef.id, ...newReviewData, createdAt: (newReviewData.createdAt as Date) };
-      console.log(`[DB] Successfully submitted review ${createdReview.id} and updated order ${reviewData.orderId}`);
-      return createdReview;
-  } catch (serverError) {
-      console.error("Batch commit failed in submitReview:", serverError);
-      
-      const permissionError = new FirestorePermissionError({
-          path: `Transaction failed. Potential issue with 'reviews' create or 'orders' update.`,
-          operation: 'create', // The primary operation is creating a review
-          requestResourceData: newReviewData, // Provide data for debugging
-      });
-      errorEmitter.emit('permission-error', permissionError);
+  const batchPromise = batch.commit();
 
-      // Re-throw the original error to be caught by the UI form
-      throw serverError;
-  }
+  batchPromise.catch(async (serverError) => {
+    // Create a contextual error for debugging security rules
+    const permissionError = new FirestorePermissionError({
+      path: `Transaction failed. Potential issue with 'reviews' create or 'orders' update.`,
+      operation: 'create', // The primary operation is creating a review
+      requestResourceData: newReviewData, // Provide data for debugging
+    });
+    errorEmitter.emit('permission-error', permissionError);
+  });
+
+  await batchPromise;
+
+  const createdReview = { id: reviewRef.id, ...newReviewData, createdAt: newReviewData.createdAt as Date };
+  console.log(`[DB] Successfully submitted review ${createdReview.id} and updated order ${reviewData.orderId}`);
+  return createdReview;
 };
+
 
 export const addReviewResponse = async (reviewId: string, responseText: string): Promise<void> => {
   if (!firestore) throw new Error("Firestore not initialized");
@@ -1074,7 +1072,7 @@ export const addUserAddress = async (userId: string, addressData: Omit<Address, 
 
   docRefPromise.catch(async (serverError) => {
     const permissionError = new FirestorePermissionError({
-      path: `users/${userId}/addresses`,
+      path: addressCol.path,
       operation: 'create',
       requestResourceData: newAddressData,
     });
@@ -1101,4 +1099,3 @@ export const getUserAddresses = async (userId: string): Promise<Address[]> => {
     throw error;
   }
 };
-
