@@ -49,6 +49,7 @@ const itemVariants = {
     transition: {
       type: "spring",
       stiffness: 100,
+      damping: 10,
     },
   },
 };
@@ -409,7 +410,7 @@ export default function AdminDashboardPage() {
               <AnimatePresence>
                 {recentReviews.map(review => (
                   <motion.div key={review.id} variants={itemVariants}>
-                    <Card className="shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col h-full bg-background">
+                    <Card className="shadow-lg hover:shadow-xl hover:-translate-y-2 transition-all duration-300 flex flex-col h-full bg-background">
                       <CardHeader>
                         <div className="flex justify-between items-start">
                           <div>
@@ -459,3 +460,5 @@ export default function AdminDashboardPage() {
     </>
   );
 }
+
+    
