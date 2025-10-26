@@ -34,7 +34,7 @@ const checkoutSchema = z.object({
   recipientPhone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number"),
   address: z.string().min(5, "Address is too short"),
   city: z.string().min(2, "City is too short"),
-  postalCode: z.string().regex(/^\d{5}(-\d{4})?$/, "Invalid postal code"),
+  postalCode: z.string().regex(/^\d{6}$/, "Invalid postal code (must be 6 digits)"),
   cardNumber: z.string().regex(/^\d{16}$/, "Invalid card number (must be 16 digits)"),
   expiryDate: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Invalid expiry date (MM/YY)"),
   cvc: z.string().regex(/^\d{3,4}$/, "Invalid CVC (must be 3 or 4 digits)"),
@@ -182,7 +182,7 @@ export default function CheckoutPage() {
                   <FormField control={form.control} name="recipientPhone" render={({ field }) => ( <FormItem><FormLabel>Recipient's Phone Number</FormLabel><FormControl><Input placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   <FormField control={form.control} name="address" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Street Address</FormLabel><FormControl><Input placeholder="123 Foodie Lane" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   <FormField control={form.control} name="city" render={({ field }) => ( <FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="Flavor Town" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                  <FormField control={form.control} name="postalCode" render={({ field }) => ( <FormItem><FormLabel>Postal Code</FormLabel><FormControl><Input placeholder="12345" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  <FormField control={form.control} name="postalCode" render={({ field }) => ( <FormItem><FormLabel>Postal Code</FormLabel><FormControl><Input placeholder="123456" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   <FormField control={form.control} name="specialInstructions" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Special Instructions (Optional)</FormLabel><FormControl><Textarea placeholder="e.g., no onions, call upon arrival" {...field} /></FormControl><FormMessage /></FormItem> )} />
                 </div>
               </CardContent>

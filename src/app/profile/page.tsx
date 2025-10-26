@@ -42,7 +42,7 @@ const addressSchema = z.object({
     recipientPhone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number"),
     address: z.string().min(5, "Address is too short"),
     city: z.string().min(2, "City is too short"),
-    postalCode: z.string().regex(/^\d{5}(-\d{4})?$/, "Invalid postal code"),
+    postalCode: z.string().regex(/^\d{6}$/, "Invalid postal code (must be 6 digits)"),
 });
 type AddressFormValues = z.infer<typeof addressSchema>;
 
@@ -213,7 +213,7 @@ export default function ProfilePage() {
                                     <FormField control={addressForm.control} name="address" render={({ field }) => ( <FormItem><FormLabel>Street Address</FormLabel><FormControl><Input placeholder="123 Foodie Lane" {...field} /></FormControl><FormMessage /></FormItem> )} />
                                     <div className="grid grid-cols-2 gap-4">
                                       <FormField control={addressForm.control} name="city" render={({ field }) => ( <FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="Flavor Town" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                                      <FormField control={addressForm.control} name="postalCode" render={({ field }) => ( <FormItem><FormLabel>Postal Code</FormLabel><FormControl><Input placeholder="12345" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                                      <FormField control={addressForm.control} name="postalCode" render={({ field }) => ( <FormItem><FormLabel>Postal Code</FormLabel><FormControl><Input placeholder="123456" {...field} /></FormControl><FormMessage /></FormItem> )} />
                                     </div>
                                     <DialogFooter>
                                         <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>

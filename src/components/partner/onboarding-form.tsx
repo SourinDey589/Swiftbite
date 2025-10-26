@@ -42,7 +42,7 @@ const onboardingSchema = z.object({
   country: z.string().min(1, "Please select a country."),
   state: z.string().min(1, "Please select a state."),
   city: z.string().min(1, "Please select a city."),
-  pincode: z.string().min(3, "Please enter a valid pincode/zipcode."),
+  pincode: z.string().regex(/^\d{6}$/, "Please enter a valid 6-digit pincode."),
   latitude: z.coerce.number().min(-90).max(90).optional().or(z.literal("")),
   longitude: z.coerce.number().min(-180).max(180).optional().or(z.literal("")),
   cuisineType: z.string().min(3, "Cuisine type is required."),
