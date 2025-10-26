@@ -925,13 +925,20 @@ export const approveApplicationAndCreateRestaurant = async (
 export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>): Promise<Review> => {
     if (!firestore) throw new Error("Firestore not initialized");
 
+    const restaurantRef = doc(firestore, 'restaurants', reviewData.restaurantId);
+    const agentRef = reviewData.agentId ? doc(firestore, 'users', reviewData.agentId) : null;
+    const orderRef = doc(firestore, 'orders', reviewData.orderId);
+    const reviewRef = doc(collection(firestore, 'reviews'));
+
+    const newReviewData: Omit<Review, 'id'> = {
+        ...reviewData,
+        createdAt: new Date(),
+        isModerated: false,
+        isVisible: true,
+    };
+
     try {
         const newReview = await runTransaction(firestore, async (transaction) => {
-            const restaurantRef = doc(firestore, 'restaurants', reviewData.restaurantId);
-            const agentRef = reviewData.agentId ? doc(firestore, 'users', reviewData.agentId) : null;
-            const orderRef = doc(firestore, 'orders', reviewData.orderId);
-            const reviewRef = doc(collection(firestore, 'reviews'));
-
             // 1. Read existing documents
             const restaurantSnap = await transaction.get(restaurantRef);
             if (!restaurantSnap.exists()) {
@@ -946,12 +953,6 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
             const agentData = agentSnap?.data() as User | undefined;
 
             // 2. Prepare new review document
-            const newReviewData: Omit<Review, 'id'> = {
-                ...reviewData,
-                createdAt: new Date(),
-                isModerated: false,
-                isVisible: true,
-            };
             transaction.set(reviewRef, newReviewData);
 
             // 3. Update restaurant's average rating
@@ -986,13 +987,14 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
 
     } catch (error: any) {
         console.error("Error in submitReview transaction: ", error);
-        // Let the global error handler catch this
+        // Create a contextual error for debugging security rules
         const permissionError = new FirestorePermissionError({
             path: `Transaction failed. Potential issue with 'reviews' create or document updates.`,
-            operation: 'create',
-            requestResourceData: reviewData,
+            operation: 'create', // The primary operation is creating a review
+            requestResourceData: newReviewData, // Provide data for debugging
         });
         errorEmitter.emit('permission-error', permissionError);
+        // Re-throw the original error to be caught by the calling function's catch block
         throw error;
     }
 };
