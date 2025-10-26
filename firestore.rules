@@ -1,4 +1,5 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -6,68 +7,116 @@ service cloud.firestore {
     function isSignedIn() {
       return request.auth != null;
     }
-
+    
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
     
-    function isAdmin() {
-      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    function isRole(role) {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+    
+    function isOrderOwner(orderId) {
+        return isOwner(get(/databases/$(database)/documents/orders/$(orderId)).data.userId);
+    }
+    
+    function isRestaurantOwner(restaurantId) {
+        let restaurantData = get(/databases/$(database)/documents/restaurants/$(restaurantId)).data;
+        return isOwner(restaurantData.ownerId);
     }
 
-    // USERS
+    // User Profile Rules
     match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) && !("role" in request.resource.data);
-      allow delete: if false; // Do not allow user deletion from client
+      // Anyone can create their own user document during sign-up
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      
+      // Users can only read their own data. Admins can read anyone's data.
+      allow read: if isOwner(userId) || isRole('admin');
+      
+      // Users can update their own profile. Admins can update any profile.
+      allow update: if isOwner(userId) || isRole('admin');
+      
+      // Nobody can delete user profiles for now.
+      allow delete: if false;
 
-      // ADDRESSES subcollection
+      // Address subcollection rules
       match /addresses/{addressId} {
-        allow read, write: if isOwner(userId);
+        // A user can create, update, and delete their own addresses.
+        allow write: if isOwner(userId);
+        allow read: if isOwner(userId);
       }
     }
-    
-    // RESTAURANTS
+
+    // Restaurant Rules
     match /restaurants/{restaurantId} {
-        allow read: if true;
-        allow create, update: if isAdmin();
-        // Owners can update their own restaurant, but cannot change ownership or verification status
-        allow update: if isSignedIn() && resource.data.ownerId == request.auth.uid 
-                      && !("ownerId" in request.resource.data)
-                      && !("verificationStatus" in request.resource.data);
+      // Logged-in users can read restaurant details (menus, etc.)
+      allow read: if isSignedIn();
+      
+      // Only admins can create new restaurants
+      allow create: if isRole('admin');
+      
+      // Only admins or the restaurant owner can update restaurant details
+      allow update: if isRole('admin') || isRestaurantOwner(restaurantId);
+      
+      // Only admins can delete restaurants
+      allow delete: if isRole('admin');
     }
     
-    // RESTAURANT APPLICATIONS
+    // Restaurant Application Rules
     match /restaurant_applications/{applicationId} {
-        allow read: if isAdmin();
-        allow create: if true; // Anyone can apply
-        allow update: if isAdmin();
+        // Anyone can submit an application
+        allow create: if true;
+        // Only admins can read or update applications
+        allow read, update: if isRole('admin');
+        allow delete: if false;
     }
     
-    // AGENT APPLICATIONS
+    // Agent Application Rules
     match /agent_applications/{applicationId} {
-        allow read: if isAdmin();
-        allow create: if true; // Anyone can apply
-        allow update: if isAdmin();
+        // Anyone can submit an application
+        allow create: if true;
+        // Only admins can read or update them
+        allow read, update: if isRole('admin');
+        allow delete: if false;
     }
 
-    // ORDERS
+    // Order Rules
     match /orders/{orderId} {
-      allow read: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.ownerId) || isAdmin());
-      allow create: if isOwner(request.resource.data.userId);
-
-      // Allow order updates only for specific status changes by authorized roles
-      allow update: if (isAdmin() || (isOwner(resource.data.ownerId) && request.resource.data.status != resource.data.status) || (isOwner(resource.data.agentId) && request.resource.data.status != resource.data.status))
-                    // This rule allows a customer to update the 'hasBeenReviewed' flag after submitting a review.
-                    || (isOwner(resource.data.userId) && request.resource.data.hasBeenReviewed == true && resource.data.hasBeenReviewed == false);
+      // A logged-in user can create an order for themselves.
+      allow create: if request.resource.data.userId == request.auth.uid;
+      
+      // Users can read their own orders. Admins and assigned agents can also read the order.
+      allow read: if isOwner(resource.data.userId) 
+                  || isRole('admin')
+                  || (isRole('agent') && resource.data.agentId == request.auth.uid);
+      
+      // Admins can update any order. Restaurant owners can update orders for their restaurant.
+      // Agents can update orders they are assigned to.
+      allow update: if isRole('admin')
+                    || (isRestaurantOwner(resource.data.restaurantId))
+                    || (isRole('agent') && resource.data.agentId == request.auth.uid);
+      
+      // No one can delete orders for now.
+      allow delete: if false;
     }
-
-    // REVIEWS
+    
+    // Review Rules
     match /reviews/{reviewId} {
+        // A logged-in user can create a review if they are also updating their own order
+        // to mark it as reviewed in the same transaction. This ensures review legitimacy.
+        allow create: if isSignedIn()
+                      && request.resource.data.userId == request.auth.uid
+                      && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.hasBeenReviewed == true;
+
+        // Everyone can read reviews
         allow read: if true;
-        allow create: if isSignedIn() && isOwner(request.resource.data.userId);
-        allow update: if isSignedIn() && (isOwner(resource.data.ownerId) || isAdmin()); // Allow restaurant owners to respond
+
+        // Restaurant owners can update a review to add a response. Admins can moderate.
+        allow update: if isRole('admin') || isRestaurantOwner(resource.data.restaurantId);
+
+        // Only admins can delete reviews
+        allow delete: if isRole('admin');
     }
+    
   }
 }

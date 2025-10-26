@@ -914,33 +914,39 @@ export const approveApplicationAndCreateRestaurant = async (
 export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>): Promise<Review> => {
     if (!firestore) throw new Error("Firestore not initialized");
 
+    const batch = writeBatch(firestore);
+
+    // 1. Create a new review document
+    const reviewRef = doc(collection(firestore, 'reviews'));
     const newReviewData: Omit<Review, 'id'> = {
         ...reviewData,
         createdAt: new Date(),
         isModerated: false,
-        isVisible: true, // Default to visible, admin can hide it
+        isVisible: true,
     };
+    batch.set(reviewRef, newReviewData);
 
-    const reviewsCol = collection(firestore, 'reviews');
-    const docRefPromise = addDoc(reviewsCol, newReviewData);
-    
-    docRefPromise.catch(async (serverError) => {
-        const permissionError = new FirestorePermissionError({
-            path: reviewsCol.path,
-            operation: 'create',
-            requestResourceData: newReviewData,
-        });
-        errorEmitter.emit('permission-error', permissionError);
+    // 2. Update the corresponding order to mark it as reviewed
+    const orderRef = doc(firestore, 'orders', reviewData.orderId);
+    batch.update(orderRef, { hasBeenReviewed: true });
+
+    // Commit the batch
+    const batchPromise = batch.commit();
+
+    batchPromise.catch(async (serverError) => {
+      // Create a contextual error for debugging security rules
+      const permissionError = new FirestorePermissionError({
+        path: `Transaction failed. Potential issue with 'reviews' create or 'orders' update.`,
+        operation: 'create', // The primary operation is creating a review
+        requestResourceData: newReviewData, // Provide data for debugging
+      });
+      errorEmitter.emit('permission-error', permissionError);
     });
 
-    const docRef = await docRefPromise;
-    const createdReview = { id: docRef.id, ...newReviewData, createdAt: (newReviewData.createdAt as Date) };
-    console.log(`[DB] Successfully submitted review ${createdReview.id}`);
-    
-    // Also mark the order as reviewed
-    const orderRef = doc(firestore, 'orders', reviewData.orderId);
-    updateDoc(orderRef, { hasBeenReviewed: true });
-    
+    await batchPromise;
+
+    const createdReview = { id: reviewRef.id, ...newReviewData, createdAt: (newReviewData.createdAt as Date) };
+    console.log(`[DB] Successfully submitted review ${createdReview.id} and updated order ${reviewData.orderId}`);
     return createdReview;
 };
 
@@ -955,7 +961,9 @@ export const addReviewResponse = async (reviewId: string, responseText: string):
   };
 
   // In a real app, security rules would verify that the user is the restaurant owner.
-  updateDoc(reviewRef, responseData)
+  const updatePromise = updateDoc(reviewRef, responseData);
+    
+  updatePromise
     .then(() => {
         console.log(`[DB] Successfully added response to review ${reviewId}`);
     })
@@ -967,6 +975,8 @@ export const addReviewResponse = async (reviewId: string, responseText: string):
         });
         errorEmitter.emit('permission-error', permissionError);
     });
+  
+  await updatePromise;
 };
 
 
