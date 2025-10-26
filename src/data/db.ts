@@ -254,22 +254,31 @@ export const updateOrderStatus = async (orderId: string, newStatus: OrderStatus)
 
 // This function provides a secure way for a restaurant owner to update an order's status.
 // The security is handled entirely by Firestore rules, not by this function.
-export const restaurantUpdateOrderStatus = async (
+export const restaurantUpdateOrderStatus = (
   orderId: string,
   newStatus: OrderStatus,
   ownerId: string
-): Promise<void> => {
+): void => {
   if (!firestore) throw new Error("Firestore not initialized");
   if (!orderId) throw new Error("Order ID is required.");
   
   const orderDocRef = doc(firestore, 'orders', orderId);
-  
-  // Directly update the document. The security rules on the server will
-  // validate if this user is allowed to perform this action.
-  await updateDoc(orderDocRef, {
+  const updateData = {
     status: newStatus,
     updatedAt: Timestamp.now(),
-  });
+  };
+
+  // Directly update the document. The security rules on the server will
+  // validate if this user is allowed to perform this action.
+  updateDoc(orderDocRef, updateData)
+    .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: orderDocRef.path,
+            operation: 'update',
+            requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    });
 };
 
 
@@ -912,42 +921,42 @@ export const approveApplicationAndCreateRestaurant = async (
 // ===================================
 
 export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>): Promise<Review> => {
-    if (!firestore) throw new Error("Firestore not initialized");
+  if (!firestore) throw new Error("Firestore not initialized");
 
-    const batch = writeBatch(firestore);
+  const batch = writeBatch(firestore);
 
-    // 1. Create a new review document
-    const reviewRef = doc(collection(firestore, 'reviews'));
-    const newReviewData: Omit<Review, 'id'> = {
-        ...reviewData,
-        createdAt: new Date(),
-        isModerated: false,
-        isVisible: true,
-    };
-    batch.set(reviewRef, newReviewData);
+  // 1. Create a new review document
+  const reviewRef = doc(collection(firestore, 'reviews'));
+  const newReviewData: Omit<Review, 'id'> = {
+      ...reviewData,
+      createdAt: new Date(),
+      isModerated: false,
+      isVisible: true,
+  };
+  batch.set(reviewRef, newReviewData);
 
-    // 2. Update the corresponding order to mark it as reviewed
-    const orderRef = doc(firestore, 'orders', reviewData.orderId);
-    batch.update(orderRef, { hasBeenReviewed: true });
+  // 2. Update the corresponding order to mark it as reviewed
+  const orderRef = doc(firestore, 'orders', reviewData.orderId);
+  batch.update(orderRef, { hasBeenReviewed: true });
 
-    // Commit the batch
-    const batchPromise = batch.commit();
-
-    batchPromise.catch(async (serverError) => {
-      // Create a contextual error for debugging security rules
+  try {
+      await batch.commit();
+      const createdReview = { id: reviewRef.id, ...newReviewData, createdAt: (newReviewData.createdAt as Date) };
+      console.log(`[DB] Successfully submitted review ${createdReview.id} and updated order ${reviewData.orderId}`);
+      return createdReview;
+  } catch (serverError) {
+      console.error("Batch commit failed in submitReview:", serverError);
+      
       const permissionError = new FirestorePermissionError({
-        path: `Transaction failed. Potential issue with 'reviews' create or 'orders' update.`,
-        operation: 'create', // The primary operation is creating a review
-        requestResourceData: newReviewData, // Provide data for debugging
+          path: `Transaction failed. Potential issue with 'reviews' create or 'orders' update.`,
+          operation: 'create', // The primary operation is creating a review
+          requestResourceData: newReviewData, // Provide data for debugging
       });
       errorEmitter.emit('permission-error', permissionError);
-    });
 
-    await batchPromise;
-
-    const createdReview = { id: reviewRef.id, ...newReviewData, createdAt: (newReviewData.createdAt as Date) };
-    console.log(`[DB] Successfully submitted review ${createdReview.id} and updated order ${reviewData.orderId}`);
-    return createdReview;
+      // Re-throw the original error to be caught by the UI form
+      throw serverError;
+  }
 };
 
 export const addReviewResponse = async (reviewId: string, responseText: string): Promise<void> => {
@@ -1092,3 +1101,4 @@ export const getUserAddresses = async (userId: string): Promise<Address[]> => {
     throw error;
   }
 };
+
