@@ -921,17 +921,22 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
         isVisible: true, // Default to visible, admin can hide it
     };
 
-    try {
-        const reviewRef = await addDoc(collection(firestore, 'reviews'), newReviewData);
-        
-        const createdReview = { id: reviewRef.id, ...newReviewData, createdAt: (newReviewData.createdAt as Date) };
-        console.log(`[DB] Successfully submitted review ${createdReview.id}`);
-        return createdReview;
+    const reviewsCol = collection(firestore, 'reviews');
+    const docRefPromise = addDoc(reviewsCol, newReviewData);
+    
+    docRefPromise.catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: reviewsCol.path,
+            operation: 'create',
+            requestResourceData: newReviewData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    });
 
-    } catch (error) {
-        console.error("[DB] Error submitting review:", error);
-        throw new Error("Failed to submit review. Please try again.");
-    }
+    const docRef = await docRefPromise;
+    const createdReview = { id: docRef.id, ...newReviewData, createdAt: (newReviewData.createdAt as Date) };
+    console.log(`[DB] Successfully submitted review ${createdReview.id}`);
+    return createdReview;
 };
 
 export const addReviewResponse = async (reviewId: string, responseText: string): Promise<void> => {
@@ -1066,3 +1071,4 @@ export const getUserAddresses = async (userId: string): Promise<Address[]> => {
     throw error;
   }
 };
+
