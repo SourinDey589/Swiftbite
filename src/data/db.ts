@@ -925,38 +925,76 @@ export const approveApplicationAndCreateRestaurant = async (
 export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>): Promise<Review> => {
     if (!firestore) throw new Error("Firestore not initialized");
 
-    const batch = writeBatch(firestore);
-    const reviewCollection = collection(firestore, 'reviews');
-    const reviewRef = doc(reviewCollection);
+    try {
+        const newReview = await runTransaction(firestore, async (transaction) => {
+            const restaurantRef = doc(firestore, 'restaurants', reviewData.restaurantId);
+            const agentRef = reviewData.agentId ? doc(firestore, 'users', reviewData.agentId) : null;
+            const orderRef = doc(firestore, 'orders', reviewData.orderId);
+            const reviewRef = doc(collection(firestore, 'reviews'));
 
-    const newReviewData: Omit<Review, 'id'> = {
-        ...reviewData,
-        createdAt: new Date(),
-        isModerated: false,
-        isVisible: true,
-    };
-    batch.set(reviewRef, newReviewData);
-    
-    const orderRef = doc(firestore, 'orders', reviewData.orderId);
-    batch.update(orderRef, { hasBeenReviewed: true });
+            // 1. Read existing documents
+            const restaurantSnap = await transaction.get(restaurantRef);
+            if (!restaurantSnap.exists()) {
+                throw new Error("Restaurant not found.");
+            }
+            const restaurantData = restaurantSnap.data() as Restaurant;
 
-    const batchPromise = batch.commit();
+            const agentSnap = agentRef ? await transaction.get(agentRef) : null;
+            if (agentRef && (!agentSnap || !agentSnap.exists())) {
+                 console.warn(`Agent ${reviewData.agentId} not found, proceeding without agent rating.`);
+            }
+            const agentData = agentSnap?.data() as User | undefined;
 
-    batchPromise.catch(async (serverError) => {
-        // Create a contextual error for debugging security rules
+            // 2. Prepare new review document
+            const newReviewData: Omit<Review, 'id'> = {
+                ...reviewData,
+                createdAt: new Date(),
+                isModerated: false,
+                isVisible: true,
+            };
+            transaction.set(reviewRef, newReviewData);
+
+            // 3. Update restaurant's average rating
+            const oldRatingTotal = (restaurantData.rating || 0) * (restaurantData.reviewCount || 0);
+            const newReviewCount = (restaurantData.reviewCount || 0) + 1;
+            const newAverageRating = (oldRatingTotal + reviewData.restaurantRating) / newReviewCount;
+            
+            transaction.update(restaurantRef, {
+                rating: newAverageRating,
+                reviewCount: increment(1)
+            });
+
+            // 4. Update agent's average rating (if applicable)
+            if (agentRef && agentData && reviewData.agentRating) {
+                 const oldAgentRatingTotal = (agentData.rating || 0) * (agentData.reviewCount || 0);
+                 const newAgentReviewCount = (agentData.reviewCount || 0) + 1;
+                 const newAgentAverageRating = (oldAgentRatingTotal + reviewData.agentRating) / newAgentReviewCount;
+                 transaction.update(agentRef, {
+                    rating: newAgentAverageRating,
+                    reviewCount: increment(1)
+                 });
+            }
+
+            // 5. Mark the order as reviewed
+            transaction.update(orderRef, { hasBeenReviewed: true });
+            
+            return { id: reviewRef.id, ...newReviewData };
+        });
+
+        console.log(`[DB] Successfully submitted review and updated ratings in transaction.`);
+        return newReview as Review;
+
+    } catch (error: any) {
+        console.error("Error in submitReview transaction: ", error);
+        // Let the global error handler catch this
         const permissionError = new FirestorePermissionError({
-            path: `Transaction failed. Potential issue with 'reviews' create or 'orders' update.`,
-            operation: 'create', // The primary operation is creating a review
-            requestResourceData: newReviewData, // Provide data for debugging
+            path: `Transaction failed. Potential issue with 'reviews' create or document updates.`,
+            operation: 'create',
+            requestResourceData: reviewData,
         });
         errorEmitter.emit('permission-error', permissionError);
-    });
-
-    await batchPromise;
-
-    const createdReview = { id: reviewRef.id, ...newReviewData, createdAt: newReviewData.createdAt as Date };
-    console.log(`[DB] Successfully submitted review ${createdReview.id} and updated order ${reviewData.orderId}`);
-    return createdReview;
+        throw error;
+    }
 };
 
 
