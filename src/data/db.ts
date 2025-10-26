@@ -923,7 +923,7 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
     try {
         const reviewRef = await addDoc(collection(firestore, 'reviews'), newReviewData);
         
-        const createdReview = { id: reviewRef.id, ...newReviewData };
+        const createdReview = { id: reviewRef.id, ...newReviewData, createdAt: (newReviewData.createdAt as Date) };
         console.log(`[DB] Successfully submitted review ${createdReview.id}`);
         return createdReview;
 
@@ -932,6 +932,21 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
         throw new Error("Failed to submit review. Please try again.");
     }
 };
+
+export const addReviewResponse = async (reviewId: string, responseText: string): Promise<void> => {
+    if (!firestore) throw new Error("Firestore not initialized");
+    if (!reviewId || !responseText) throw new Error("Review ID and response text are required.");
+
+    const reviewRef = doc(firestore, 'reviews', reviewId);
+    
+    // In a real app, security rules would verify that the user is the restaurant owner.
+    await updateDoc(reviewRef, {
+        response: responseText,
+        responseAt: Timestamp.now(),
+    });
+    console.log(`[DB] Successfully added response to review ${reviewId}`);
+};
+
 
 export const getReviewForOrder = async (orderId: string): Promise<Review | null> => {
   if (!firestore) return null;

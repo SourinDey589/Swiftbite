@@ -252,7 +252,7 @@ export interface ItemReview {
 }
 
 export interface Review {
-    id?: string;
+    id: string;
     orderId: string;
     userId: string;
     userName: string;
