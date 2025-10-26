@@ -936,6 +936,11 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
     const docRef = await docRefPromise;
     const createdReview = { id: docRef.id, ...newReviewData, createdAt: (newReviewData.createdAt as Date) };
     console.log(`[DB] Successfully submitted review ${createdReview.id}`);
+    
+    // Also mark the order as reviewed
+    const orderRef = doc(firestore, 'orders', reviewData.orderId);
+    updateDoc(orderRef, { hasBeenReviewed: true });
+    
     return createdReview;
 };
 
@@ -967,13 +972,19 @@ export const addReviewResponse = async (reviewId: string, responseText: string):
 
 export const getReviewForOrder = async (orderId: string): Promise<Review | null> => {
   if (!firestore) return null;
-  const reviewsCol = collection(firestore, 'reviews');
-  const q = query(reviewsCol, where('orderId', '==', orderId), limit(1));
-  const snapshot = await getDocs(q);
-  if (snapshot.empty) {
+  try {
+    const reviewsCol = collection(firestore, 'reviews');
+    const q = query(reviewsCol, where('orderId', '==', orderId), limit(1));
+    const snapshot = await getDocs(q);
+    if (snapshot.empty) {
+      return null;
+    }
+    return transformDocument<Review>(snapshot.docs[0]);
+  } catch (error) {
+    console.error(`Error fetching review for order ${orderId}:`, error);
+    // Don't throw here, just return null so the UI can handle it gracefully.
     return null;
   }
-  return transformDocument<Review>(snapshot.docs[0]);
 };
 
 export const getReviewsForRestaurant = async (restaurantId: string): Promise<Review[]> => {
@@ -1071,4 +1082,3 @@ export const getUserAddresses = async (userId: string): Promise<Address[]> => {
     throw error;
   }
 };
-

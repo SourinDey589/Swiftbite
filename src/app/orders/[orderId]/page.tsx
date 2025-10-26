@@ -48,10 +48,15 @@ export default function OrderPage() {
       if (!order) return;
       setLoadingReview(true);
       try {
-        // Fetch review if it exists
-        const fetchedReview = await getReviewForOrder(orderId);
-        setReview(fetchedReview);
-        setHasBeenReviewed(!!fetchedReview);
+        // Fetch review only if the order has been marked as reviewed.
+        if (order.hasBeenReviewed) {
+            const fetchedReview = await getReviewForOrder(orderId);
+            setReview(fetchedReview);
+            setHasBeenReviewed(!!fetchedReview);
+        } else {
+            setHasBeenReviewed(false);
+            setReview(null);
+        }
         
         // If user is admin, fetch the customer details for display
         if (isAdmin && order.userId) {
@@ -61,7 +66,8 @@ export default function OrderPage() {
 
       } catch (err) {
         console.error("Failed to fetch associated order data (review/customer):", err);
-        toast({ title: "Error loading extra details", variant: "destructive" });
+        // Display toast but don't block the UI for this non-critical error
+        toast({ title: "Could not load review details", variant: "destructive" });
       } finally {
         setLoadingReview(false);
       }
