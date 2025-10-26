@@ -8,16 +8,19 @@ import Link from "next/link";
 import Image from "next/image";
 import AdminHeroImage from "@/components/Assets/Admin_Hero_Section.png";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
-import { Loader2, ShieldAlert, Users, Store, ClipboardList, UserCog, DollarSign, LineChart, BellRing } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Loader2, ShieldAlert, Users, Store, ClipboardList, UserCog, DollarSign, LineChart, BellRing, Star, MessageSquare } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { getAllOrdersForAdmin, getAllUsers, getRestaurants, getPendingRestaurantApplications } from "@/data/db";
+import { getAllOrdersForAdmin, getAllUsers, getRestaurants, getPendingRestaurantApplications, getRecentReviews } from "@/data/db";
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
+import { motion, AnimatePresence } from 'framer-motion';
+import type { Review } from "@/types";
+import { format, formatDistanceToNow } from "date-fns";
 
 interface MonthlySales {
   name: string;
@@ -27,6 +30,36 @@ interface MonthlySales {
 const FADE_DURATION_MS = 700;
 const TYPEWRITER_SPEED = 50;
 const PAUSE_DURATION = 3500;
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.15,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { y: 20, opacity: 0 },
+  visible: {
+    y: 0,
+    opacity: 1,
+    transition: {
+      type: "spring",
+      stiffness: 100,
+    },
+  },
+};
+
+const StarRatingDisplay = ({ rating }: { rating: number }) => (
+    <div className="flex items-center gap-0.5">
+        {[...Array(5)].map((_, i) => (
+            <Star key={i} className={`h-4 w-4 ${i < rating ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`} />
+        ))}
+    </div>
+);
 
 export default function AdminDashboardPage() {
   const { user, isLoggedIn, loading, isAdmin } = useAuth();
@@ -41,6 +74,7 @@ export default function AdminDashboardPage() {
   const [loadingStats, setLoadingStats] = useState(true);
   const [formattedCreationDate, setFormattedCreationDate] = useState<string | null>(null);
   const [pendingApplicationsCount, setPendingApplicationsCount] = useState(0);
+  const [recentReviews, setRecentReviews] = useState<Review[]>([]);
 
   // Typewriter effect state
   const [textIndex, setTextIndex] = useState(0);
@@ -131,11 +165,12 @@ export default function AdminDashboardPage() {
       const fetchDashboardData = async () => {
         setLoadingStats(true);
         try {
-          const [orders, users, restaurants, applications] = await Promise.all([
+          const [orders, users, restaurants, applications, reviews] = await Promise.all([
             getAllOrdersForAdmin(),
             getAllUsers(),
             getRestaurants(),
             getPendingRestaurantApplications(),
+            getRecentReviews(5),
           ]);
 
           const totalRevenue = orders.reduce((acc, order) => acc + order.totalAmount, 0);
@@ -161,6 +196,7 @@ export default function AdminDashboardPage() {
             monthlySales: sortedMonthlySales,
           });
           setPendingApplicationsCount(applications.length);
+          setRecentReviews(reviews);
 
         } catch (error) {
           console.error("Failed to fetch dashboard data:", error);
@@ -354,7 +390,51 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
         </div>
+        
+        <Separator className="my-10" />
 
+        <div className="mb-10">
+          <h2 className="text-2xl font-bold font-headline mb-4 flex items-center gap-2"><MessageSquare className="h-6 w-6 text-primary" /> Recent Customer Reviews</h2>
+          {loadingStats ? (
+            <div className="flex justify-center py-10">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : recentReviews.length > 0 ? (
+            <motion.div 
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+              variants={containerVariants}
+              initial="hidden"
+              animate="visible"
+            >
+              <AnimatePresence>
+                {recentReviews.map(review => (
+                  <motion.div key={review.id} variants={itemVariants}>
+                    <Card className="shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col h-full bg-background">
+                      <CardHeader>
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <CardTitle className="text-base">{review.userName}</CardTitle>
+                            <CardDescription>{formatDistanceToNow(new Date(review.createdAt))} ago</CardDescription>
+                          </div>
+                           <StarRatingDisplay rating={review.restaurantRating} />
+                        </div>
+                      </CardHeader>
+                      <CardContent className="flex-grow">
+                        <p className="italic text-muted-foreground line-clamp-3">"{review.reviewText || 'No comment provided.'}"</p>
+                      </CardContent>
+                      <CardFooter className="text-xs text-muted-foreground pt-0">
+                         <p>For Order: <Link href={`/orders/${review.orderId}`} className="text-primary hover:underline font-medium">{review.orderId.substring(0,8)}...</Link></p>
+                      </CardFooter>
+                    </Card>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </motion.div>
+          ) : (
+             <p className="text-muted-foreground text-center py-4">No recent reviews found.</p>
+          )}
+        </div>
+        
         <Separator className="my-10" />
         
         <Card className="shadow-lg">

@@ -1,4 +1,5 @@
 
+
 import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, Review, ItemReview, AgentApplication, Address } from '@/types';
 import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
 import { initializeApp, deleteApp, type User as FirebaseUser } from 'firebase/app';
@@ -253,11 +254,11 @@ export const updateOrderStatus = async (orderId: string, newStatus: OrderStatus)
 
 // This function provides a secure way for a restaurant owner to update an order's status.
 // The security is handled entirely by Firestore rules, not by this function.
-export const restaurantUpdateOrderStatus = (
+export const restaurantUpdateOrderStatus = async (
   orderId: string,
   newStatus: OrderStatus,
   ownerId: string
-): void => {
+): Promise<void> => {
   if (!firestore) throw new Error("Firestore not initialized");
   if (!orderId) throw new Error("Order ID is required.");
   
@@ -267,18 +268,19 @@ export const restaurantUpdateOrderStatus = (
     updatedAt: Timestamp.now(),
   };
 
-  // Directly update the document. The security rules on the server will
-  // validate if this user is allowed to perform this action.
-  const updatePromise = updateDoc(orderDocRef, updateData)
-    
-  updatePromise.catch(async (serverError) => {
-        const permissionError = new FirestorePermissionError({
-            path: orderDocRef.path,
-            operation: 'update',
-            requestResourceData: updateData,
-        });
-        errorEmitter.emit('permission-error', permissionError);
+  try {
+    await updateDoc(orderDocRef, updateData);
+    console.log(`[DB] Successfully updated order ${orderId} to status ${newStatus}.`);
+  } catch (error) {
+    const permissionError = new FirestorePermissionError({
+      path: orderDocRef.path,
+      operation: 'update',
+      requestResourceData: updateData,
     });
+    errorEmitter.emit('permission-error', permissionError);
+    // Re-throw the original error to be caught by the calling function's catch block
+    throw error;
+  }
 };
 
 
@@ -1011,6 +1013,23 @@ export const getReviewsForRestaurant = async (restaurantId: string): Promise<Rev
   const q = query(reviewsCol, where('restaurantId', '==', restaurantId), orderBy('createdAt', 'desc'));
   const snapshot = await getDocs(q);
   return transformDocuments<Review>(snapshot.docs);
+};
+
+
+export const getRecentReviews = async (count: number = 5): Promise<Review[]> => {
+  if (!firestore) {
+    console.error('[DB] Firestore instance is not available for getRecentReviews.');
+    return [];
+  }
+  try {
+    const reviewsCol = collection(firestore, 'reviews');
+    const q = query(reviewsCol, orderBy('createdAt', 'desc'), limit(count));
+    const snapshot = await getDocs(q);
+    return transformDocuments<Review>(snapshot.docs);
+  } catch (error) {
+    console.error("Error fetching recent reviews:", error);
+    return []; // Return empty array on error
+  }
 };
 
 // ===================================
