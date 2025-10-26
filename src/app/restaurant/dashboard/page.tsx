@@ -182,14 +182,12 @@ export default function RestaurantDashboardPage() {
   }, [user, isRestaurantOwner, toast]);
 
   useEffect(() => {
-    if (!selectedRestaurant) {
-      setOrders([]);
-      setLoadingOrders(false);
-      return;
-    }
-    
+    if (!user || !isRestaurantOwner) return;
+
     setLoadingOrders(true);
-    const q = query(collection(firestore, 'orders'), where('restaurantId', '==', selectedRestaurant.id));
+    // This query fetches all orders where the current user is the owner.
+    // This is more secure and efficient as it relies on a single indexed field.
+    const q = query(collection(firestore, 'orders'), where('ownerId', '==', user.uid));
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
         const fetchedOrders = snapshot.docs.map((doc) => {
@@ -204,14 +202,15 @@ export default function RestaurantDashboardPage() {
         setOrders(fetchedOrders);
         setLoadingOrders(false);
       }, (error) => {
-        console.error(`Error fetching real-time orders for restaurant ${selectedRestaurant.id}:`, error);
-        toast({ title: 'Failed to load orders', description: 'Permission error fetching orders.', variant: 'destructive' });
+        console.error(`Error fetching real-time orders for owner ${user.uid}:`, error);
+        toast({ title: 'Failed to load orders', description: 'There was a permission error fetching your orders. Please check your connection or contact support.', variant: 'destructive' });
         setLoadingOrders(false);
       }
     );
 
     return () => unsubscribe();
-  }, [selectedRestaurant, toast]);
+}, [user, isRestaurantOwner, toast]);
+
 
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
     if (!user) return;
@@ -243,25 +242,32 @@ export default function RestaurantDashboardPage() {
     preparingOrders,
     readyOrders,
     pastOrders,
+    ordersForSelectedRestaurant,
   } = useMemo(() => {
-    const sorted = [...orders].sort((a, b) => new Date(a.orderDate).getTime() - new Date(b.orderDate).getTime());
+    // Filter all fetched orders by the currently selected restaurant
+    const relevantOrders = selectedRestaurant 
+      ? orders.filter(o => o.restaurantId === selectedRestaurant.id)
+      : [];
+    
+    const sorted = [...relevantOrders].sort((a, b) => new Date(a.orderDate).getTime() - new Date(b.orderDate).getTime());
     return {
+      ordersForSelectedRestaurant: relevantOrders,
       pendingOrders: sorted.filter((o) => o.status === 'pending'),
       preparingOrders: sorted.filter((o) => ['confirmed', 'preparing'].includes(o.status)),
       readyOrders: sorted.filter((o) => o.status === 'ready_for_pickup'),
       pastOrders: sorted.filter((o) => ['delivered', 'cancelled'].includes(o.status)).sort((a,b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()),
     };
-  }, [orders]);
+  }, [orders, selectedRestaurant]);
 
   const stats = useMemo(() => {
-    const deliveredOrders = orders.filter((o) => o.status === 'delivered');
+    const deliveredOrders = ordersForSelectedRestaurant.filter((o) => o.status === 'delivered');
     const totalRevenue = deliveredOrders.reduce((sum, order) => sum + order.totalAmount, 0);
     return {
       totalRevenue,
-      totalOrders: orders.length,
+      totalOrders: ordersForSelectedRestaurant.length,
       pendingOrders: pendingOrders.length,
     };
-  }, [orders, pendingOrders.length]);
+  }, [ordersForSelectedRestaurant, pendingOrders.length]);
 
   if (authLoading || loadingData) {
     return (
@@ -374,7 +380,7 @@ export default function RestaurantDashboardPage() {
               </CardHeader>
               <CardContent>
                   <div className="text-2xl font-bold">{stats.totalOrders}</div>
-                  <p className="text-xs text-muted-foreground">All-time orders received</p>
+                  <p className="text-xs text-muted-foreground">All-time orders for this restaurant</p>
               </CardContent>
           </Card>
           <Card className="shadow-lg">
@@ -396,7 +402,7 @@ export default function RestaurantDashboardPage() {
             <ListOrdered className="h-7 w-7"/> Live Order Management
           </CardTitle>
           {loadingOrders ? (
-             <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+             <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /> <p className="ml-2 text-muted-foreground">Fetching live orders...</p></div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
               {/* New Orders Column */}
