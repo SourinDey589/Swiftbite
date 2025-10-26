@@ -246,8 +246,8 @@ export default function AgentDashboardPage() {
         description: `Order #${order.id} is now in your active deliveries.`,
         variant: "default",
       });
-    } catch (error) {
-      toast({ title: "Failed to claim order", description: String(error), variant: "destructive" });
+    } catch (error: any) {
+      toast({ title: "Failed to claim order", description: error.message || String(error), variant: "destructive" });
     } finally {
       setProcessingOrderId(null);
     }
@@ -263,15 +263,15 @@ export default function AgentDashboardPage() {
         description: `Order status changed to ${newStatus.replace(/_/g, " ")}.`,
         variant: "default",
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to update order status:", error);
-      toast({ title: "Status Update Failed", description: String(error), variant: "destructive" });
+      toast({ title: "Status Update Failed", description: error.message || String(error), variant: "destructive" });
     } finally {
       setProcessingOrderId(null);
     }
   };
   
-  const dashboardLoading = authLoading || loadingAssigned || loadingAvailable;
+  const dashboardLoading = authLoading || loadingAssigned;
 
   if (dashboardLoading && !user) {
     return (
@@ -363,7 +363,7 @@ export default function AgentDashboardPage() {
           </div>
         </section>
 
-        {dashboardLoading ? (
+        {dashboardLoading && availableOrders.length === 0 ? (
           <div className="flex justify-center items-center py-10">
             <Loader2 className="h-12 w-12 animate-spin text-primary" />
           </div>
@@ -375,7 +375,9 @@ export default function AgentDashboardPage() {
               <h2 className="text-2xl font-bold font-headline mb-4 flex items-center gap-2">
                 <PackagePlus className="h-7 w-7 text-accent" /> Available for Pickup ({availableOrders.length})
               </h2>
-              {loadingAvailable ? <Loader2 className="animate-spin" /> : availableOrders.length === 0 ? (
+              {loadingAvailable ? (
+                 <div className="flex items-center justify-center py-10"><Loader2 className="h-8 w-8 animate-spin" /></div>
+              ) : availableOrders.length === 0 ? (
                 <p className="text-muted-foreground pl-2">No jobs available right now. Check back soon!</p>
               ) : (
                 <motion.div 
