@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import Link from "next/link";
@@ -70,6 +69,7 @@ export function RestaurantHeader() {
                   <MessageSquare className="mr-2 h-4 w-4" />
                   <span>View Reviews</span>
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleLogout}>
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Log out</span>
