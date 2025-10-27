@@ -177,7 +177,7 @@ export default function AgentDashboardPage() {
      if (user && isAgent) {
       setLoadingAvailable(true);
       const ordersCol = collection(firestore, "orders");
-      const q = query(ordersCol, where("status", "==", "ready_for_pickup"), where("agentId", "==", null));
+      const q = query(ordersCol, where("status", "==", "ready_for_pickup"));
       
       const unsubscribe = onSnapshot(q, (snapshot) => {
          const fetchedOrders = snapshot.docs.map((doc) => {
@@ -189,7 +189,9 @@ export default function AgentDashboardPage() {
             updatedAt: data.updatedAt ? (data.updatedAt as Timestamp).toDate() : undefined,
           } as Order;
         });
-        setAvailableOrders(fetchedOrders);
+
+        // Filter for unassigned orders on the client side
+        setAvailableOrders(fetchedOrders.filter(order => !order.agentId));
         setLoadingAvailable(false);
       }, (error) => {
         console.error("Error fetching available orders:", error);
