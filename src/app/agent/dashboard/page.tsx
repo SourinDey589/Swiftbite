@@ -25,6 +25,8 @@ import { firestore } from "@/lib/firebase-config";
 import Image from "next/image";
 import AgentHero from "@/components/Assets/delivery-agent-hero-section.png";
 import { motion, AnimatePresence } from "framer-motion";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 const FADE_DURATION_MS = 700;
 const TYPEWRITER_SPEED = 50;
@@ -164,8 +166,11 @@ export default function AgentDashboardPage() {
         setAssignedOrders(fetchedOrders);
         setLoadingAssigned(false);
       }, (error) => {
-        console.error("Error fetching assigned orders:", error);
-        toast({ title: "Failed to load assigned orders", description: String(error), variant: "destructive" });
+        const permissionError = new FirestorePermissionError({
+            path: `orders where agentId == ${user.uid}`,
+            operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
         setLoadingAssigned(false);
       });
       return () => unsubscribe();
@@ -194,8 +199,11 @@ export default function AgentDashboardPage() {
         setAvailableOrders(fetchedOrders.filter(order => !order.agentId));
         setLoadingAvailable(false);
       }, (error) => {
-        console.error("Error fetching available orders:", error);
-        toast({ title: "Failed to load available orders", description: String(error), variant: "destructive" });
+        const permissionError = new FirestorePermissionError({
+            path: `orders where status == ready_for_pickup`,
+            operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
         setLoadingAvailable(false);
       });
       return () => unsubscribe();
