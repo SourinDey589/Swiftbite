@@ -220,14 +220,26 @@ export const getAllOrdersForAdmin = async (): Promise<Order[]> => {
   try {
     const ordersCol = collection(firestore, 'orders');
     const qOrders = query(ordersCol, orderBy('orderDate', 'desc'));
-    const orderSnapshot = await getDocs(qOrders);
+    const orderSnapshot = await getDocs(qOrders)
+      .catch(async (serverError) => {
+          const permissionError = new FirestorePermissionError({
+              path: ordersCol.path,
+              operation: 'list',
+          });
+          errorEmitter.emit('permission-error', permissionError);
+          // Re-throw the original error to be caught by the outer try-catch
+          throw serverError;
+      });
     console.log(`[DB] Fetched ${orderSnapshot.docs.length} documents from 'orders' collection for admin.`);
     return transformDocuments<Order>(orderSnapshot.docs);
   } catch (error: any) {
-    console.error("[DB] Error fetching all orders for admin:", error.message, error.stack, error);
+    // This will catch the re-thrown error from the catch block above
+    console.error("[DB] Error fetching all orders for admin:", error);
+    // Return empty array to prevent dashboard crash
     return [];
   }
 };
+
 
 export const updateOrderStatus = async (orderId: string, newStatus: OrderStatus): Promise<void> => {
   if (!firestore) {
@@ -1169,3 +1181,4 @@ export const getUserAddresses = async (userId: string): Promise<Address[]> => {
 };
 
     
+
