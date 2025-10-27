@@ -3,76 +3,102 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Allow admins to read/write anything
-    match /{document=**} {
-      allow read, write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    // Users can read/write their own user document
+  
+    // =================================
+    // Users Collection
+    // =================================
     match /users/{userId} {
-      allow read, update, delete: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null;
-    }
-    
-    // Users can manage their own addresses
-    match /users/{userId}/addresses/{addressId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+      // READ: A user can read their own profile. Admins can read anyone's profile.
+      allow read: if request.auth.uid == userId 
+                  || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+
+      // WRITE: A user can only write to their own profile.
+      allow write: if request.auth.uid == userId;
+
+      // Address Subcollection
+      // A user can manage their own addresses.
+      match /addresses/{addressId} {
+        allow read, write: if request.auth.uid == userId;
+      }
     }
 
-    // Restaurants can be read by anyone, but only modified by their owner or an admin
+    // =================================
+    // Restaurants Collection
+    // =================================
     match /restaurants/{restaurantId} {
+      // READ: Anyone can read restaurant details.
       allow read: if true;
-      allow write: if request.auth != null && (request.auth.uid == resource.data.ownerId);
+      
+      // WRITE: Only the restaurant owner or an admin can write.
+      allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' 
+                   || resource.data.ownerId == request.auth.uid;
     }
     
-    // Orders
+    // =================================
+    // Orders Collection
+    // =================================
     match /orders/{orderId} {
-      // Allow creation by any authenticated user.
-      allow create: if request.auth != null;
-
-      // Allow read access under specific conditions:
+      // CREATE: Logged-in users can create orders for themselves.
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      
+      // READ:
       // 1. The user who created the order can read it.
       // 2. The owner of the restaurant can read it.
-      // 3. An assigned agent can read it.
-      // 4. Any authenticated user can read it if it's an unassigned, ready-for-pickup job.
-      allow read: if request.auth != null && (
-        request.auth.uid == resource.data.userId ||
-        request.auth.uid == resource.data.ownerId ||
-        request.auth.uid == resource.data.agentId ||
-        (resource.data.status == 'ready_for_pickup' && resource.data.agentId == null)
-      );
+      // 3. An admin can read any order.
+      // 4. An agent assigned to the order can read it.
+      allow read: if request.auth.uid == resource.data.userId 
+                  || request.auth.uid == resource.data.ownerId
+                  || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+                  || (resource.data.agentId != null && request.auth.uid == resource.data.agentId);
 
-      // Allow updates by the restaurant owner, assigned agent, or an admin.
-      // Rules must check that only specific fields are being updated by each role.
-      allow update: if request.auth != null && (
-        (request.auth.uid == resource.data.ownerId && request.resource.data.status != 'delivered') ||
-        (request.auth.uid == resource.data.agentId) ||
-        (request.resource.data.status == 'ready_for_pickup' && request.resource.data.agentId == null) // For claiming an order
-      );
-      
-      // Deletion should be restricted, perhaps only for admins after a certain period.
-      allow delete: if false; 
+      // UPDATE:
+      // 1. The restaurant owner can update status.
+      // 2. An admin can update status.
+      // 3. An assigned agent can update status.
+      allow update: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+                    || request.auth.uid == resource.data.ownerId
+                    || (resource.data.agentId != null && request.auth.uid == resource.data.agentId);
     }
     
-    // Restaurant Applications
+    // LIST (QUERY) rule for Orders collection.
+    // This allows agents to query for available jobs.
+    match /orders/{orderId} {
+        allow list: if request.query.get("where") == [["status", "==", "ready_for_pickup"]]
+                    || request.query.get("where") == [["agentId", "==", request.auth.uid]];
+    }
+
+    // =================================
+    // Restaurant & Agent Applications
+    // =================================
     match /restaurant_applications/{applicationId} {
-      allow create: if true; // Anyone can submit an application
-      allow read, write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // CREATE: Anyone can create an application.
+      allow create: if true;
+      
+      // READ/WRITE: Only admins can read/write applications.
+      allow read, write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
-    
-    // Agent Applications
+
     match /agent_applications/{applicationId} {
-      allow create: if true; // Anyone can submit an application
-      allow read, write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // CREATE: Anyone can create an application.
+      allow create: if true;
+      
+      // READ/WRITE: Only admins can read/write applications.
+      allow read, write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
-    
-    // Reviews
+
+    // =================================
+    // Reviews Collection
+    // =================================
     match /reviews/{reviewId} {
-      allow read: if true; // All reviews are public
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId; // User can only create their own review
-      // Only the restaurant owner can update a review (to add a response)
-      allow update: if request.auth != null && request.auth.uid == get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId;
+      // READ: Anyone can read reviews.
+      allow read: if true;
+
+      // CREATE: Only authenticated users can create reviews.
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      
+      // UPDATE (for adding response): Only restaurant owner or admin can update.
+      allow update: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+                    || get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId == request.auth.uid;
     }
   }
 }
