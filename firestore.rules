@@ -3,72 +3,76 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper function to check ownership
-    function isOwner(userId) {
-      return request.auth.uid == userId;
+    
+    // Allow admins to read/write anything
+    match /{document=**} {
+      allow read, write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Helper function to check if user has a specific role
-    function hasRole(role) {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    // Users can read/write their own user document
+    match /users/{userId} {
+      allow read, update, delete: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null;
+    }
+    
+    // Users can manage their own addresses
+    match /users/{userId}/addresses/{addressId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Restaurants can be read by anyone, but only written to by admins.
-    // Restaurant owners can update their own restaurant.
+    // Restaurants can be read by anyone, but only modified by their owner or an admin
     match /restaurants/{restaurantId} {
       allow read: if true;
-      allow write: if hasRole('admin');
-
-      // Allow owner to update their own restaurant
-      allow update: if request.auth.uid == resource.data.ownerId;
+      allow write: if request.auth != null && (request.auth.uid == resource.data.ownerId);
     }
-
-    // Users can read/update their own profile. Admins can read/write any profile.
-    match /users/{userId} {
-      allow read, update: if isOwner(userId) || hasRole('admin');
-      allow create, delete: if hasRole('admin');
-
-      // Users can manage their own addresses.
-      match /addresses/{addressId} {
-        allow read, write: if isOwner(userId);
-      }
-    }
-
-    // Customers can create their own orders.
-    // Customers, the restaurant owner, assigned agent, and admins can read orders.
-    // Admins, restaurant owners, and assigned agents can update orders.
+    
+    // Orders
     match /orders/{orderId} {
-      allow read: if isOwner(resource.data.userId) || isOwner(resource.data.ownerId) || isOwner(resource.data.agentId) || hasRole('admin');
-      allow create: if isOwner(request.resource.data.userId);
-      allow update: if hasRole('admin') || isOwner(resource.data.ownerId) || isOwner(resource.data.agentId);
+      // Allow creation by any authenticated user.
+      allow create: if request.auth != null;
 
-      // Specific rule to allow a user to mark their own order as reviewed.
-      // This is more secure than a general update rule for customers.
-      allow update: if isOwner(resource.data.userId) && request.resource.data.hasBeenReviewed == true && resource.data.hasBeenReviewed == false;
+      // Allow read access under specific conditions:
+      // 1. The user who created the order can read it.
+      // 2. The owner of the restaurant can read it.
+      // 3. An assigned agent can read it.
+      // 4. Any authenticated user can read it if it's an unassigned, ready-for-pickup job.
+      allow read: if request.auth != null && (
+        request.auth.uid == resource.data.userId ||
+        request.auth.uid == resource.data.ownerId ||
+        request.auth.uid == resource.data.agentId ||
+        (resource.data.status == 'ready_for_pickup' && resource.data.agentId == null)
+      );
+
+      // Allow updates by the restaurant owner, assigned agent, or an admin.
+      // Rules must check that only specific fields are being updated by each role.
+      allow update: if request.auth != null && (
+        (request.auth.uid == resource.data.ownerId && request.resource.data.status != 'delivered') ||
+        (request.auth.uid == resource.data.agentId) ||
+        (request.resource.data.status == 'ready_for_pickup' && request.resource.data.agentId == null) // For claiming an order
+      );
+      
+      // Deletion should be restricted, perhaps only for admins after a certain period.
+      allow delete: if false; 
     }
-
-    // Restaurant applications can be created by anyone.
-    // Only admins can read, update or delete them.
+    
+    // Restaurant Applications
     match /restaurant_applications/{applicationId} {
-        allow create: if true;
-        allow read, update, delete: if hasRole('admin');
+      allow create: if true; // Anyone can submit an application
+      allow read, write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
-
-    // Agent applications can be created by anyone.
-    // Only admins can read or act upon them.
+    
+    // Agent Applications
     match /agent_applications/{applicationId} {
-        allow create: if true;
-        allow read, update, delete: if hasRole('admin');
+      allow create: if true; // Anyone can submit an application
+      allow read, write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
-
-    // Reviews can be read by anyone.
-    // Reviews can only be created by the user who placed the order, as part of a transaction.
-    // Restaurant owners can respond to reviews (update). Admins can moderate (update/delete).
+    
+    // Reviews
     match /reviews/{reviewId} {
-        allow read: if true;
-        allow create: if isOwner(request.resource.data.userId);
-        allow update, delete: if hasRole('admin') || isOwner(get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId);
+      allow read: if true; // All reviews are public
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId; // User can only create their own review
+      // Only the restaurant owner can update a review (to add a response)
+      allow update: if request.auth != null && request.auth.uid == get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId;
     }
   }
 }
