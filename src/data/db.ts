@@ -362,11 +362,11 @@ export const agentClaimOrder = async (orderId: string, agent: User): Promise<voi
         throw new Error("This order is no longer available to be claimed.");
       }
 
-      // All good, claim the order
+      // All good, claim the order and set it to out for delivery
       transaction.update(orderDocRef, {
         agentId: agent.uid,
         agentName: agent.fullName,
-        status: 'out_for_delivery', // Agent claims it and is immediately out for delivery
+        status: 'out_for_delivery', 
         updatedAt: Timestamp.now(),
       });
 
