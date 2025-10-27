@@ -268,7 +268,7 @@ export const restaurantUpdateOrderStatus = async (
     updatedAt: Timestamp.now(),
   };
 
-  updateDoc(orderDocRef, updateData)
+  await updateDoc(orderDocRef, updateData)
     .then(() => {
         console.log(`[DB] Successfully updated order ${orderId} to status ${newStatus}.`);
     })
@@ -279,7 +279,7 @@ export const restaurantUpdateOrderStatus = async (
             requestResourceData: updateData,
         });
         errorEmitter.emit('permission-error', permissionError);
-        // We re-throw the error so the UI can catch it and show a toast.
+        // We throw the error so the UI can catch it and show a toast.
         throw serverError;
     });
 };
@@ -388,11 +388,12 @@ export const agentUpdateOrderStatus = async (orderId: string, agentId: string, n
   if (!firestore) throw new Error('Firestore not initialized');
   console.log(`[DB] Agent ${agentId} updating order ${orderId} to status ${newStatus}`);
 
+  const orderDocRef = doc(firestore, 'orders', orderId);
+  const agentDocRef = doc(firestore, 'users', agentId);
+  const updateData = { status: newStatus, updatedAt: Timestamp.now() };
+
   try {
     await runTransaction(firestore, async (transaction) => {
-      const orderDocRef = doc(firestore, 'orders', orderId);
-      const agentDocRef = doc(firestore, 'users', agentId);
-
       const orderSnap = await transaction.get(orderDocRef);
       if (!orderSnap.exists() || orderSnap.data().agentId !== agentId) {
         throw new Error("Order not found or you are not assigned to this order.");
@@ -401,7 +402,7 @@ export const agentUpdateOrderStatus = async (orderId: string, agentId: string, n
       const orderData = orderSnap.data();
 
       // Update order status
-      transaction.update(orderDocRef, { status: newStatus, updatedAt: Timestamp.now() });
+      transaction.update(orderDocRef, updateData);
 
       // If the order is delivered, the agent becomes available again and we calculate earnings
       if (newStatus === 'delivered' && !orderData.earningsCalculated) {
@@ -422,6 +423,12 @@ export const agentUpdateOrderStatus = async (orderId: string, agentId: string, n
     console.log(`[DB] Agent ${agentId} successfully updated order ${orderId} and processed earnings.`);
   } catch (error: any) {
     console.error(`[DB] Error in transaction for order ${orderId} by agent ${agentId}:`, error);
+     const permissionError = new FirestorePermissionError({
+        path: orderDocRef.path,
+        operation: 'update',
+        requestResourceData: updateData,
+    });
+    errorEmitter.emit('permission-error', permissionError);
     throw error;
   }
 };
