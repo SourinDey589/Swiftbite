@@ -174,27 +174,28 @@ export default function AdminDashboardPage() {
             getRecentReviews(5),
           ]);
 
-          const totalRevenue = orders.reduce((acc, order) => acc + order.totalAmount, 0);
+          const totalRevenue = orders.reduce((acc, order) => acc + (order.totalAmount || 0), 0);
 
-          const salesByMonth: { [key: number]: { name: string; total: number } } = {};
           const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-          
+          // Initialize sales data for all months to 0
+          const salesByMonth = monthNames.map(name => ({ name, total: 0 }));
+
           orders.forEach(order => {
-            const monthIndex = new Date(order.orderDate).getMonth();
-            const monthName = monthNames[monthIndex];
-            if (!salesByMonth[monthIndex]) {
-              salesByMonth[monthIndex] = { name: monthName, total: 0 };
+            // Ensure orderDate is a valid Date object before processing
+            if (order.orderDate && order.totalAmount) {
+              const orderDate = new Date(order.orderDate);
+              const monthIndex = orderDate.getMonth();
+              if (monthIndex >= 0 && monthIndex < 12) {
+                salesByMonth[monthIndex].total += order.totalAmount;
+              }
             }
-            salesByMonth[monthIndex].total += order.totalAmount;
           });
-          
-          const sortedMonthlySales = Object.values(salesByMonth).sort((a,b) => monthNames.indexOf(a.name) - monthNames.indexOf(b.name));
 
           setStats({
             totalRevenue,
             totalUsers: users.length,
             totalRestaurants: restaurants.length,
-            monthlySales: sortedMonthlySales,
+            monthlySales: salesByMonth,
           });
           setPendingApplicationsCount(applications.length);
           setRecentReviews(reviews);
@@ -460,5 +461,3 @@ export default function AdminDashboardPage() {
     </>
   );
 }
-
-    
