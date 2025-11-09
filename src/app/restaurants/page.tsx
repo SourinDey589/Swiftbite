@@ -4,7 +4,6 @@ import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-previ
 import type { Restaurant, MenuItem } from "@/types";
 import { RestaurantSearch } from "@/components/restaurants/restaurant-search";
 import { foodSearch } from "@/ai/flows/food-search-flow";
-import { generateAndAddDish } from "@/ai/flows/generate-and-add-dish-flow";
 import { MenuItemCard } from "@/components/restaurants/menu-item";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Lightbulb } from "lucide-react";
@@ -26,7 +25,7 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
   let dishSearchResults: MenuItem[] = [];
 
   if (query) {
-    // Use the new AI flow to get a list of potential dish names
+    // Use the AI flow to get a list of potential dish names
     const searchResults = await foodSearch({ query });
     const searchTerms = searchResults.dishNames.map(name => name.toLowerCase());
 
@@ -54,27 +53,6 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
         }
       });
     });
-
-    // ** NEW LOGIC: If no results, generate a dish on the fly **
-    if (dishSearchResults.length === 0) {
-        console.log(`No results found for "${query}". Triggering on-the-fly generation...`);
-        const generationResult = await generateAndAddDish({ dishName: query });
-        if (generationResult.createdDish) {
-            const newDish = generationResult.createdDish;
-            const restaurantDetails = restaurantMap.get(newDish.restaurantId);
-             dishSearchResults.push({ 
-                ...newDish,
-                // Attach restaurant-level data for the card
-                // @ts-ignore
-                restaurantName: restaurantDetails?.name,
-                // @ts-ignore
-                deliveryTime: restaurantDetails?.deliveryTime,
-            });
-            console.log(`Successfully displayed dynamically generated dish: ${newDish.name}`);
-        } else {
-             console.log(`Dynamic generation failed for query: "${query}".`);
-        }
-    }
   }
 
 
@@ -104,9 +82,9 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
           <div className="text-center py-10 max-w-lg mx-auto">
              <Alert>
               <Lightbulb className="h-4 w-4" />
-              <AlertTitle>Search Unsuccessful</AlertTitle>
+              <AlertTitle>No Results Found</AlertTitle>
               <AlertDescription>
-                We couldn't find or generate a dish matching "{query}". Please try a different search term.
+                We couldn't find any dishes matching "{query}". Please try a different search term.
               </AlertDescription>
             </Alert>
           </div>
