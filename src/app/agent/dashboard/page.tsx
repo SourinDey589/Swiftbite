@@ -27,6 +27,8 @@ import AgentHero from "@/components/Assets/delivery-agent-hero-section.png";
 import { motion, AnimatePresence } from "framer-motion";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
 
 const FADE_DURATION_MS = 700;
 const TYPEWRITER_SPEED = 50;
@@ -46,6 +48,17 @@ const itemVariants = {
   hidden: { y: 20, opacity: 0 },
   visible: { y: 0, opacity: 1 },
   exit: { scale: 0.9, opacity: 0, transition: { duration: 0.2 } },
+};
+
+const getHistoryBadgeVariant = (status: OrderStatus) => {
+  switch (status) {
+    case 'cancelled':
+      return 'destructive';
+    case 'delivered':
+      return 'default';
+    default:
+      return 'secondary';
+  }
 };
 
 
@@ -204,14 +217,15 @@ export default function AgentDashboardPage() {
     }
   }, [user, isAgent, toast]);
 
-  const { requests, activeDeliveries } = useMemo(() => {
+  const { requests, activeDeliveries, historicalDeliveries } = useMemo(() => {
     const requests = assignedOrders.filter(o => o.status === 'pending_agent_acceptance');
     const activeDeliveries = assignedOrders.filter(o => 
-      o.status !== 'pending_agent_acceptance' && 
-      o.status !== 'delivered' && 
-      o.status !== 'cancelled'
+      !['pending_agent_acceptance', 'delivered', 'cancelled'].includes(o.status)
     );
-    return { requests, activeDeliveries };
+    const historicalDeliveries = assignedOrders.filter(o => 
+      ['delivered', 'cancelled'].includes(o.status)
+    );
+    return { requests, activeDeliveries, historicalDeliveries };
   }, [assignedOrders]);
 
   const handleAcceptOrder = async (orderId: string) => {
@@ -566,6 +580,54 @@ export default function AgentDashboardPage() {
                   </AnimatePresence>
                 </motion.div>
             </section>
+            
+            <Separator />
+            
+            {/* Historical Deliveries Section */}
+            <section>
+              <h2 className="text-2xl font-bold font-headline mb-4 flex items-center gap-2">
+                <History className="h-7 w-7 text-primary" /> Delivery History
+              </h2>
+              {loadingAssigned ? (
+                <div className="flex justify-center py-10"><Loader2 className="h-8 w-8 animate-spin" /></div>
+              ) : historicalDeliveries.length > 0 ? (
+                <Card>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Order ID</TableHead>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Restaurant</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead className="text-right">Earnings</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {historicalDeliveries.map(order => (
+                          <TableRow key={order.id}>
+                            <TableCell className="font-mono text-xs">{order.id}</TableCell>
+                            <TableCell>{format(new Date(order.orderDate), 'PP')}</TableCell>
+                            <TableCell>{order.restaurantName}</TableCell>
+                            <TableCell>
+                              <Badge variant={getHistoryBadgeVariant(order.status)} className="capitalize">
+                                {order.status.replace(/_/g, ' ')}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right font-medium text-green-600">
+                              {order.status === 'delivered' ? `$${(order.deliveryFeeForAgent || 0).toFixed(2)}` : '$0.00'}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              ) : (
+                <p className="text-muted-foreground text-center py-4">No completed deliveries found in your history.</p>
+              )}
+            </section>
+
           </div>
         )}
       </div>
