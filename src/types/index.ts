@@ -278,3 +278,32 @@ export interface Review {
     response?: string;
     responseAt?: Date;
 }
+
+
+// Schema for AI-generated menu items
+export const GeneratedMenuItemSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  price: z.number().describe("A realistic price for the dish in USD. E.g., 8.99."),
+  category: z.enum(foodCategories as [string, ...string[]]).describe("A suitable category for the dish from the provided list."),
+  imageUrl: z.string().url(),
+  'data-ai-hint': z.string(),
+  isVegetarian: z.boolean().describe("Whether the dish is vegetarian."),
+  rating: z.number().min(3.5).max(5).describe("A plausible high rating between 3.5 and 5."),
+  portionSize: z.string(),
+  flavorProfile: z.string(),
+});
+
+// Schema and type for generateAndAddDish flow
+export const GenerateAndAddDishInputSchema = z.object({
+  dishName: z.string().describe('The name of the dish the user searched for.'),
+});
+export type GenerateAndAddDishInput = z.infer<typeof GenerateAndAddDishInputSchema>;
+
+export const GenerateAndAddDishOutputSchema = z.object({
+  createdDish: GeneratedMenuItemSchema.extend({
+      id: z.string(),
+      restaurantId: z.string(),
+  }).nullable(),
+});
+export type GenerateAndAddDishOutput = z.infer<typeof GenerateAndAddDishOutputSchema>;
