@@ -33,6 +33,12 @@ const paymentSchema = z.object({
   paymentMethod: z.enum(["card", "wallet", "upi", "cod"], {
     required_error: "You need to select a payment method.",
   }),
+  // These fields are for UI simulation and are optional. They won't be stored.
+  cardNumber: z.string().optional(),
+  cardName: z.string().optional(),
+  cardExpiry: z.string().optional(),
+  cardCvc: z.string().optional(),
+  upiId: z.string().optional(),
 });
 
 type PaymentFormValues = z.infer<typeof paymentSchema>;
@@ -222,6 +228,38 @@ export default function CheckoutSummaryPage() {
                                 </FormItem>
                             )}
                             />
+
+                        <Separator className="my-4" />
+
+                        {selectedPaymentMethod === 'card' && (
+                            <div className="space-y-4 p-4 border rounded-lg animate-fade-in-down">
+                                <h3 className="font-semibold">Enter Card Details</h3>
+                                <FormField control={form.control} name="cardNumber" render={({ field }) => ( <FormItem><FormLabel>Card Number</FormLabel><FormControl><Input placeholder="1234 5678 9101 1121" {...field} /></FormControl></FormItem> )}/>
+                                <FormField control={form.control} name="cardName" render={({ field }) => ( <FormItem><FormLabel>Name on Card</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl></FormItem> )}/>
+                                <div className="grid grid-cols-2 gap-4">
+                                  <FormField control={form.control} name="cardExpiry" render={({ field }) => ( <FormItem><FormLabel>Expiry (MM/YY)</FormLabel><FormControl><Input placeholder="08/28" {...field} /></FormControl></FormItem> )}/>
+                                  <FormField control={form.control} name="cardCvc" render={({ field }) => ( <FormItem><FormLabel>CVC</FormLabel><FormControl><Input placeholder="123" {...field} /></FormControl></FormItem> )}/>
+                                </div>
+                            </div>
+                        )}
+                        {selectedPaymentMethod === 'upi' && (
+                            <div className="space-y-4 p-4 border rounded-lg animate-fade-in-down">
+                               <h3 className="font-semibold">Enter UPI ID</h3>
+                               <FormField control={form.control} name="upiId" render={({ field }) => ( <FormItem><FormLabel>UPI ID</FormLabel><FormControl><Input placeholder="yourname@bank" {...field} /></FormControl></FormItem> )}/>
+                            </div>
+                        )}
+                        {selectedPaymentMethod === 'wallet' && (
+                           <div className="p-4 border rounded-lg animate-fade-in-down text-center">
+                              <h3 className="font-semibold">Use SwiftBites Wallet</h3>
+                              <p className="text-muted-foreground text-sm">Simulated Balance: <span className="font-bold text-primary">$150.00</span></p>
+                           </div>
+                        )}
+                         {selectedPaymentMethod === 'cod' && (
+                           <div className="p-4 border rounded-lg animate-fade-in-down text-center">
+                              <h3 className="font-semibold">Cash on Delivery</h3>
+                              <p className="text-muted-foreground text-sm">Please have the exact amount ready for the delivery agent.</p>
+                           </div>
+                        )}
                     </form>
                 </Form>
               </CardContent>
