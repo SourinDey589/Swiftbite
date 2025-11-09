@@ -52,7 +52,7 @@ service cloud.firestore {
     match /orders/{document=**} {
         // ADMINS: Allow admins to list all orders.
         allow list: if request.auth.token.role == 'admin';
-
+        
         // AGENTS: Allow agents to query for available jobs.
         // This rule allows a LIST operation only if the query includes a filter for 'status' being 'ready_for_pickup'.
        allow list: if request.auth.token.role == 'agent' && request.query.filters.size() == 1 && request.query.filters[0].field.string_value == 'status' && request.query.filters[0].value.string_value == 'ready_for_pickup';
