@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -344,16 +345,14 @@ export default function ManageRestaurantPage() {
                 <CardDescription>Add, edit, or remove menu items for {restaurant?.name}.</CardDescription>
             </div>
              <div className="flex items-center gap-2">
-                {(!restaurant?.menu || restaurant.menu.length === 0) && (
-                    <Button variant="outline" size="sm" onClick={handleGenerateMenu} disabled={isGeneratingMenu}>
-                        {isGeneratingMenu ? (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                            <Wand2 className="mr-2 h-4 w-4" />
-                        )}
-                        Generate with AI
-                    </Button>
-                )}
+                <Button variant="outline" size="sm" onClick={handleGenerateMenu} disabled={isGeneratingMenu}>
+                    {isGeneratingMenu ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                        <Wand2 className="mr-2 h-4 w-4" />
+                    )}
+                    Generate with AI
+                </Button>
                 <Dialog open={isAddMenuItemDialogOpen} onOpenChange={setIsAddMenuItemDialogOpen}>
                   <DialogTrigger asChild>
                     <Button variant="default" size="sm">
