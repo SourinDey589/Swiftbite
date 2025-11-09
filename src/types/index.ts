@@ -159,8 +159,8 @@ export interface Order {
   customer?: User | null;
 
   // New fields for "order for someone else"
-  recipientName?: string;
-  recipientPhone?: string;
+  recipientName: string;
+  recipientPhone: string;
 }
 
 export const foodCategories: string[] = [
@@ -279,31 +279,25 @@ export interface Review {
     responseAt?: Date;
 }
 
-
-// Schema for AI-generated menu items
+// Schema for a generated menu item from AI
 export const GeneratedMenuItemSchema = z.object({
   name: z.string(),
   description: z.string(),
-  price: z.number().describe("A realistic price for the dish in USD. E.g., 8.99."),
-  category: z.enum(foodCategories as [string, ...string[]]).describe("A suitable category for the dish from the provided list."),
+  price: z.number(),
+  category: z.enum(foodCategories as [string, ...string[]]),
   imageUrl: z.string().url(),
   'data-ai-hint': z.string(),
-  isVegetarian: z.boolean().describe("Whether the dish is vegetarian."),
-  rating: z.number().min(3.5).max(5).describe("A plausible high rating between 3.5 and 5."),
+  isVegetarian: z.boolean(),
+  rating: z.number(),
   portionSize: z.string(),
   flavorProfile: z.string(),
 });
 
-// Types for the new on-the-fly dish generation flow
-export const GenerateAndAddDishInputSchema = z.object({
-  dishName: z.string().describe('The name of the dish the user searched for.'),
-});
-export type GenerateAndAddDishInput = z.infer<typeof GenerateAndAddDishInputSchema>;
+// Types for the on-the-fly dish generation flow
+export type GenerateAndAddDishInput = {
+  dishName: string;
+};
 
-export const GenerateAndAddDishOutputSchema = z.object({
-  createdDish: GeneratedMenuItemSchema.extend({
-      id: z.string(),
-      restaurantId: z.string(),
-  }).nullable(),
-});
-export type GenerateAndAddDishOutput = z.infer<typeof GenerateAndAddDishOutputSchema>;
+export type GenerateAndAddDishOutput = {
+  createdDish: MenuItem | null;
+};

@@ -20,9 +20,9 @@ import { useCart } from "@/hooks/use-cart";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
-import { Loader2, ShieldCheck, Lock } from "lucide-react";
-import { createOrder, getRestaurantById } from "@/data/db";
-import type { OrderItem } from "@/types";
+import { Loader2, ShieldCheck, Lock, Home, PlusCircle } from "lucide-react";
+import { createOrder, getRestaurantById, getUserAddresses } from "@/data/db";
+import type { OrderItem, Address } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -51,6 +51,11 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(false);
   const [deliveryFor, setDeliveryFor] = useState<'self' | 'other'>('self');
 
+  const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
+  const [loadingAddresses, setLoadingAddresses] = useState(true);
+  const [selectedAddressId, setSelectedAddressId] = useState<string | 'new'>('new');
+
+
   useEffect(() => {
     if (!isLoggedIn) {
       toast({ title: "Please log in", description: "You need to be logged in to checkout.", variant: "destructive" });
@@ -60,6 +65,21 @@ export default function CheckoutPage() {
       router.push("/restaurants");
     }
   }, [isLoggedIn, totalItems, router, toast]);
+  
+  useEffect(() => {
+    if (user) {
+        setLoadingAddresses(true);
+        getUserAddresses(user.uid)
+            .then(addresses => {
+                setSavedAddresses(addresses);
+                if (addresses.length > 0) {
+                    setSelectedAddressId(addresses[0].id); // Default to first saved address
+                }
+            })
+            .catch(err => toast({ title: "Could not load saved addresses", variant: "destructive" }))
+            .finally(() => setLoadingAddresses(false));
+    }
+  }, [user, toast]);
 
 
   const form = useForm<CheckoutFormValues>({
@@ -87,6 +107,22 @@ export default function CheckoutPage() {
       form.setValue('recipientPhone', '');
     }
   }, [user, deliveryFor, form]);
+  
+  useEffect(() => {
+    if (selectedAddressId !== 'new') {
+        const selected = savedAddresses.find(addr => addr.id === selectedAddressId);
+        if (selected) {
+            form.setValue('address', selected.address);
+            form.setValue('city', selected.city);
+            form.setValue('postalCode', selected.postalCode);
+        }
+    } else {
+        form.setValue('address', '');
+        form.setValue('city', '');
+        form.setValue('postalCode', '');
+    }
+  }, [selectedAddressId, savedAddresses, form]);
+
 
   const onSubmit = async (values: CheckoutFormValues) => {
     if (!user || cartItems.length === 0) return;
@@ -180,11 +216,48 @@ export default function CheckoutPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="recipientName" render={({ field }) => ( <FormItem><FormLabel>Recipient's Full Name</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem> )} />
                   <FormField control={form.control} name="recipientPhone" render={({ field }) => ( <FormItem><FormLabel>Recipient's Phone Number</FormLabel><FormControl><Input placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                  <FormField control={form.control} name="address" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Street Address</FormLabel><FormControl><Input placeholder="123 Foodie Lane" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                  <FormField control={form.control} name="city" render={({ field }) => ( <FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="Flavor Town" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                  <FormField control={form.control} name="postalCode" render={({ field }) => ( <FormItem><FormLabel>Postal Code</FormLabel><FormControl><Input placeholder="123456" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                  <FormField control={form.control} name="specialInstructions" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Special Instructions (Optional)</FormLabel><FormControl><Textarea placeholder="e.g., no onions, call upon arrival" {...field} /></FormControl><FormMessage /></FormItem> )} />
                 </div>
+                 
+                 <Separator className="my-6"/>
+
+                <div>
+                    <Label className="text-base font-semibold mb-4 block">Delivery Address</Label>
+                    {loadingAddresses ? <Loader2 className="animate-spin" /> : (
+                         <RadioGroup 
+                            value={selectedAddressId}
+                            onValueChange={(value) => setSelectedAddressId(value)}
+                            className="space-y-2"
+                        >
+                            {savedAddresses.map(addr => (
+                                <Label key={addr.id} htmlFor={addr.id} className="flex items-start gap-4 p-4 border rounded-md cursor-pointer hover:bg-accent has-[:checked]:bg-primary/10 has-[:checked]:border-primary">
+                                    <RadioGroupItem value={addr.id} id={addr.id} />
+                                    <div className="text-sm">
+                                        <p className="font-semibold">{addr.label}</p>
+                                        <p className="text-muted-foreground">{addr.address}, {addr.city}, {addr.postalCode}</p>
+                                    </div>
+                                </Label>
+                            ))}
+                            <Label htmlFor="new" className="flex items-start gap-4 p-4 border rounded-md cursor-pointer hover:bg-accent has-[:checked]:bg-primary/10 has-[:checked]:border-primary">
+                                <RadioGroupItem value="new" id="new" />
+                                <div className="text-sm">
+                                    <p className="font-semibold flex items-center gap-2"><PlusCircle className="h-4 w-4" /> Use a new address</p>
+                                </div>
+                            </Label>
+                         </RadioGroup>
+                    )}
+                </div>
+
+                {selectedAddressId === 'new' && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6 border-t pt-6">
+                    <FormField control={form.control} name="address" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Street Address</FormLabel><FormControl><Input placeholder="123 Foodie Lane" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                    <FormField control={form.control} name="city" render={({ field }) => ( <FormItem><FormLabel>City</FormLabel><FormControl><Input placeholder="Flavor Town" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                    <FormField control={form.control} name="postalCode" render={({ field }) => ( <FormItem><FormLabel>Postal Code</FormLabel><FormControl><Input placeholder="123456" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                  </div>
+                )}
+                 
+                <Separator className="my-6" />
+
+                <FormField control={form.control} name="specialInstructions" render={({ field }) => ( <FormItem><FormLabel>Special Instructions (Optional)</FormLabel><FormControl><Textarea placeholder="e.g., no onions, call upon arrival" {...field} /></FormControl><FormMessage /></FormItem> )} />
               </CardContent>
             </Card>
 

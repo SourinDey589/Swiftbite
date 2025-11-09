@@ -17,9 +17,16 @@ import {
     type GenerateAndAddDishInput,
     type GenerateAndAddDishOutput,
     GeneratedMenuItemSchema,
-    GenerateAndAddDishInputSchema,
-    GenerateAndAddDishOutputSchema,
 } from '@/types';
+
+// Define schemas locally within the 'use server' file. Do not export them.
+const GenerateAndAddDishInputSchema = z.object({
+  dishName: z.string().describe('The name of the dish to generate.'),
+});
+
+const GenerateAndAddDishOutputSchema = z.object({
+  createdDish: GeneratedMenuItemSchema.nullable(),
+});
 
 
 export async function generateAndAddDish(input: GenerateAndAddDishInput): Promise<GenerateAndAddDishOutput> {
