@@ -44,14 +44,8 @@ const containerVariants = {
 
 const itemVariants = {
   hidden: { y: 20, opacity: 0 },
-  visible: {
-    y: 0,
-    opacity: 1,
-    transition: {
-      type: "spring",
-      stiffness: 100,
-    },
-  },
+  visible: { y: 0, opacity: 1 },
+  exit: { scale: 0.9, opacity: 0, transition: { duration: 0.2 } },
 };
 
 
@@ -387,8 +381,6 @@ export default function AgentDashboardPage() {
               </h2>
               {loadingAvailable ? (
                  <div className="flex items-center justify-center py-10"><Loader2 className="h-8 w-8 animate-spin" /></div>
-              ) : availableOrders.length === 0 ? (
-                <p className="text-muted-foreground pl-2">No jobs available right now. Check back soon!</p>
               ) : (
                 <motion.div 
                   className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
@@ -397,9 +389,9 @@ export default function AgentDashboardPage() {
                   animate="visible"
                 >
                   <AnimatePresence>
-                    {availableOrders.map(order => (
-                      <motion.div key={order.id} variants={itemVariants} layout>
-                        <Card className="shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col bg-accent/10 border-accent animate-pulse-slow">
+                    {availableOrders.length > 0 ? availableOrders.map(order => (
+                      <motion.div key={order.id} layout variants={itemVariants} initial="hidden" animate="visible" exit="exit">
+                        <Card className="shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col bg-accent/10 border-accent animate-pulse-slow h-full">
                           <CardHeader>
                             <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
                             <CardDescription>
@@ -426,7 +418,11 @@ export default function AgentDashboardPage() {
                           </CardFooter>
                         </Card>
                       </motion.div>
-                    ))}
+                    )) : (
+                       <AnimatePresence>
+                        <motion.p layout variants={itemVariants} className="text-muted-foreground pl-2 col-span-full">No jobs available right now. Check back soon!</motion.p>
+                      </AnimatePresence>
+                    )}
                   </AnimatePresence>
                 </motion.div>
               )}
@@ -439,19 +435,16 @@ export default function AgentDashboardPage() {
               <h2 className="text-2xl font-bold font-headline mb-4 flex items-center gap-2">
                 <PackageSearch className="h-7 w-7 text-primary" /> Your Assigned Requests ({requests.length})
               </h2>
-              {requests.length === 0 ? (
-                <p className="text-muted-foreground pl-2">No new requests assigned directly to you.</p>
-              ) : (
-                <motion.div 
+               <motion.div 
                   className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
                   variants={containerVariants}
                   initial="hidden"
                   animate="visible"
                 >
                   <AnimatePresence>
-                    {requests.map(order => (
-                      <motion.div key={order.id} variants={itemVariants} layout>
-                        <Card className="shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col bg-primary/5">
+                    {requests.length > 0 ? requests.map(order => (
+                      <motion.div key={order.id} layout variants={itemVariants} initial="hidden" animate="visible" exit="exit">
+                        <Card className="shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col bg-primary/5 h-full">
                           <CardHeader>
                             <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
                             <CardDescription>
@@ -484,10 +477,13 @@ export default function AgentDashboardPage() {
                           </CardFooter>
                         </Card>
                       </motion.div>
-                    ))}
+                    )) : (
+                      <AnimatePresence>
+                        <motion.p layout variants={itemVariants} className="text-muted-foreground pl-2 col-span-full">No new requests assigned directly to you.</motion.p>
+                      </AnimatePresence>
+                    )}
                   </AnimatePresence>
                 </motion.div>
-              )}
             </section>
 
             <Separator />
@@ -497,9 +493,6 @@ export default function AgentDashboardPage() {
               <h2 className="text-2xl font-bold font-headline mb-4 flex items-center gap-2">
                  <Briefcase className="h-7 w-7 text-primary" /> My Active Deliveries ({activeDeliveries.length})
               </h2>
-               {activeDeliveries.length === 0 ? (
-                <p className="text-muted-foreground pl-2">You have no active deliveries.</p>
-              ) : (
                 <motion.div 
                   className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
                   variants={containerVariants}
@@ -507,9 +500,9 @@ export default function AgentDashboardPage() {
                   animate="visible"
                 >
                   <AnimatePresence>
-                    {activeDeliveries.map((order) => (
-                      <motion.div key={order.id} variants={itemVariants} layout>
-                        <Card className="shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col">
+                    {activeDeliveries.length > 0 ? activeDeliveries.map((order) => (
+                      <motion.div key={order.id} layout variants={itemVariants} initial="hidden" animate="visible" exit="exit">
+                        <Card className="shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col h-full">
                           <CardHeader className="flex flex-row justify-between items-start">
                             <div>
                               <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
@@ -565,10 +558,13 @@ export default function AgentDashboardPage() {
                           </CardFooter>
                         </Card>
                       </motion.div>
-                    ))}
+                    )) : (
+                       <AnimatePresence>
+                         <motion.p layout variants={itemVariants} className="text-muted-foreground pl-2 col-span-full">You have no active deliveries.</motion.p>
+                      </AnimatePresence>
+                    )}
                   </AnimatePresence>
                 </motion.div>
-              )}
             </section>
           </div>
         )}
