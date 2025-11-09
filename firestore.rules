@@ -30,18 +30,18 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      // A user can read an order if they are the customer, the restaurant owner, or an admin.
-      // Additionally, any agent can read an order if it is available for pickup.
+      // Admins can read and write any single order document.
+      allow read, update: if request.auth.token.role == 'admin';
+
+      // Rules for non-admins (customers, owners, agents)
       allow read: if request.auth != null &&
         (request.auth.uid == resource.data.userId ||
          request.auth.uid == resource.data.ownerId ||
-         request.auth.token.role == 'admin');
-        
-      // An order can be updated if the user is an admin, the restaurant owner, or the assigned agent.
-      // Also, an agent can claim an order if it is ready for pickup and unassigned.
+         request.auth.uid == resource.data.agentId ||
+         (request.auth.token.role == 'agent' && resource.data.status == 'ready_for_pickup' && resource.data.agentId == null));
+
       allow update: if request.auth != null && 
-        (request.auth.token.role == 'admin' || 
-         request.auth.uid == resource.data.ownerId || 
+        (request.auth.uid == resource.data.ownerId || 
          request.auth.uid == resource.data.agentId ||
          (request.auth.token.role == 'agent' && resource.data.status == 'ready_for_pickup' && resource.data.agentId == null));
 
@@ -50,6 +50,9 @@ service cloud.firestore {
     }
     
     match /orders/{document=**} {
+        // ADMINS: Allow admins to list all orders.
+        allow list: if request.auth.token.role == 'admin';
+
         // AGENTS: Allow agents to query for available jobs.
         // This rule allows a LIST operation only if the query includes a filter for 'status' being 'ready_for_pickup'.
        allow list: if request.auth.token.role == 'agent' && request.query.filters.size() == 1 && request.query.filters[0].field.string_value == 'status' && request.query.filters[0].value.string_value == 'ready_for_pickup';
