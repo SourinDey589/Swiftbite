@@ -15,36 +15,33 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCart } from "@/hooks/use-cart";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
-import { Loader2, ShieldCheck, Lock, Home, PlusCircle } from "lucide-react";
-import { createOrder, getRestaurantById, getUserAddresses } from "@/data/db";
-import type { OrderItem, Address } from "@/types";
+import { Loader2, ArrowRight, Home, PlusCircle } from "lucide-react";
+import { getUserAddresses } from "@/data/db";
+import type { Address } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 
 
-const checkoutSchema = z.object({
+const deliverySchema = z.object({
   recipientName: z.string().min(2, "Name is too short"),
   recipientPhone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number"),
   address: z.string().min(5, "Address is too short"),
   city: z.string().min(2, "City is too short"),
   postalCode: z.string().regex(/^\d{5,6}$/, "Invalid postal code."),
-  cardNumber: z.string().regex(/^\d{16}$/, "Invalid card number (must be 16 digits)"),
-  expiryDate: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Invalid expiry date (MM/YY)"),
-  cvc: z.string().regex(/^\d{3,4}$/, "Invalid CVC (must be 3 or 4 digits)"),
   specialInstructions: z.string().optional(),
 });
 
-type CheckoutFormValues = z.infer<typeof checkoutSchema>;
+export type DeliveryFormValues = z.infer<typeof deliverySchema>;
 
 export default function CheckoutPage() {
-  const { cartItems, totalPrice, totalItems, clearCart } = useCart();
+  const { totalItems } = useCart();
   const { user, isLoggedIn } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -82,17 +79,14 @@ export default function CheckoutPage() {
   }, [user, toast]);
 
 
-  const form = useForm<CheckoutFormValues>({
-    resolver: zodResolver(checkoutSchema),
+  const form = useForm<DeliveryFormValues>({
+    resolver: zodResolver(deliverySchema),
     defaultValues: {
       recipientName: "",
       recipientPhone: "",
       address: "",
       city: "",
       postalCode: "",
-      cardNumber: "",
-      expiryDate: "",
-      cvc: "",
       specialInstructions: "",
     },
   });
@@ -124,51 +118,17 @@ export default function CheckoutPage() {
   }, [selectedAddressId, savedAddresses, form]);
 
 
-  const onSubmit = async (values: CheckoutFormValues) => {
-    if (!user || cartItems.length === 0) return;
+  const onSubmit = async (values: DeliveryFormValues) => {
     setLoading(true);
-
-    // For simplicity, assume all items are from the same restaurant
-    const restaurantId = cartItems[0]?.restaurantId;
-    const restaurant = restaurantId ? await getRestaurantById(restaurantId) : undefined;
-
-    const orderItems: OrderItem[] = cartItems.map(item => ({
-      menuItemId: item.id,
-      name: item.name,
-      quantity: item.quantity,
-      price: item.price,
-    }));
-
     try {
-      const newOrder = await createOrder({
-        userId: user.uid,
-        restaurantId: restaurantId || "unknown-restaurant",
-        restaurantName: restaurant?.name || "Unknown Restaurant",
-        restaurantAddress: restaurant?.address || "Address not available",
-        items: orderItems,
-        totalAmount: totalPrice + 2.99 + totalPrice * 0.08, // Match cart total
-        deliveryAddress: `${values.address}, ${values.city}, ${values.postalCode}`,
-        recipientName: values.recipientName,
-        recipientPhone: values.recipientPhone,
-        // specialInstructions: values.specialInstructions // Add if needed
-      });
-      
-      toast({
-        title: "Order Placed Successfully!",
-        description: `Your order #${newOrder.id} is confirmed.`,
-        variant: "default",
-      });
-      clearCart();
-      router.push(`/orders/${newOrder.id}`);
+      // Save delivery details to session storage to pass to the next step
+      sessionStorage.setItem('deliveryDetails', JSON.stringify(values));
+      router.push('/checkout/summary');
     } catch (error) {
-      console.error("Order placement error:", error);
-      toast({
-        title: "Order Failed",
-        description: "There was an issue placing your order. Please try again.",
-        variant: "destructive",
-      });
+      console.error("Failed to save delivery details:", error);
+      toast({ title: "An unexpected error occurred", variant: "destructive" });
     } finally {
-      setLoading(false);
+        setLoading(false);
     }
   };
   
@@ -184,13 +144,13 @@ export default function CheckoutPage() {
   return (
     <div className="container py-8">
       <header className="mb-8 text-center">
-        <h1 className="text-4xl font-bold font-headline text-primary">Checkout</h1>
-        <p className="text-lg text-muted-foreground mt-2">Almost there! Just a few more details.</p>
+        <h1 className="text-4xl font-bold font-headline text-primary">Checkout - Step 1 of 2</h1>
+        <p className="text-lg text-muted-foreground mt-2">Confirm your delivery information.</p>
       </header>
 
-      <div className="grid md:grid-cols-3 gap-8">
+      <div className="max-w-2xl mx-auto">
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 md:col-span-2">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
             <Card className="shadow-lg">
               <CardHeader>
                 <CardTitle className="text-xl font-headline">Delivery Information</CardTitle>
@@ -260,45 +220,13 @@ export default function CheckoutPage() {
                 <FormField control={form.control} name="specialInstructions" render={({ field }) => ( <FormItem><FormLabel>Special Instructions (Optional)</FormLabel><FormControl><Textarea placeholder="e.g., no onions, call upon arrival" {...field} /></FormControl><FormMessage /></FormItem> )} />
               </CardContent>
             </Card>
-
-            <Card className="shadow-lg">
-              <CardHeader>
-                <CardTitle className="text-xl font-headline flex items-center gap-2"><Lock className="h-5 w-5 text-primary" /> Secure Payment</CardTitle>
-                <CardDescription>Your payment information is encrypted and secure.</CardDescription>
-              </CardHeader>
-              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormField control={form.control} name="cardNumber" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Card Number</FormLabel><FormControl><Input placeholder="•••• •••• •••• ••••" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={form.control} name="expiryDate" render={({ field }) => ( <FormItem><FormLabel>Expiry Date</FormLabel><FormControl><Input placeholder="MM/YY" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                <FormField control={form.control} name="cvc" render={({ field }) => ( <FormItem><FormLabel>CVC</FormLabel><FormControl><Input placeholder="123" {...field} /></FormControl><FormMessage /></FormItem> )} />
-              </CardContent>
-            </Card>
             
             <Button type="submit" size="lg" className="w-full" disabled={loading}>
-              {loading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ShieldCheck className="mr-2 h-5 w-5" />}
-              Place Secure Order
+              {loading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ArrowRight className="mr-2 h-5 w-5" />}
+              Proceed to Summary & Payment
             </Button>
           </form>
         </Form>
-
-        <div className="md:col-span-1">
-           <Card className="shadow-lg sticky top-24">
-            <CardHeader><CardTitle className="text-xl font-headline">Order Summary</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-                {cartItems.map(item => (
-                    <div key={item.id} className="flex justify-between items-center text-sm">
-                        <span>{item.name} x {item.quantity}</span>
-                        <span>${(item.price * item.quantity).toFixed(2)}</span>
-                    </div>
-                ))}
-                <Separator />
-                <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>${totalPrice.toFixed(2)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Delivery Fee</span><span>$2.99</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Taxes</span><span>${(totalPrice * 0.08).toFixed(2)}</span></div>
-                <Separator />
-                <div className="flex justify-between font-bold text-lg"><span>Total</span><span>${(totalPrice + 2.99 + totalPrice * 0.08).toFixed(2)}</span></div>
-            </CardContent>
-          </Card>
-        </div>
       </div>
     </div>
   );
