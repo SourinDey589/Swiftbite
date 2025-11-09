@@ -16,7 +16,7 @@ service cloud.firestore {
       // Users can read and update their own profile.
       allow read, update: if isOwner(userId);
       // Admins can read and update any user profile.
-      allow read, update: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow read, update, list: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     match /restaurants/{restaurantId} {
@@ -26,10 +26,11 @@ service cloud.firestore {
       // Admins or the owner can update a restaurant fully.
       allow update: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' || request.auth.uid == resource.data.ownerId;
 
-      // Allow any authenticated user to ONLY add to the menu array.
+      // Allow any authenticated user to ONLY add to the menu array and update the timestamp.
       // This is a specific, narrow permission for the AI flow.
       allow update: if request.auth != null
-                    && request.resource.data.keys().hasOnly(['menu'])
+                    && request.resource.data.keys().hasAll(['menu', 'updatedAt'])
+                    && request.resource.data.keys().size() == 2
                     && request.resource.data.menu.size() > resource.data.menu.size();
 
       // Admins can create or delete restaurants.

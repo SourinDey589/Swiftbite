@@ -169,15 +169,24 @@ export const updateRestaurant = async (restaurantId: string, data: Partial<Omit<
     console.error('[DB] UpdateRestaurant Error: restaurantId is missing.');
     throw new Error('Restaurant ID is required to update.');
   }
-  try {
-    const restaurantDocRef = doc(firestore, 'restaurants', restaurantId);
-    const updateData = { ...data, updatedAt: Timestamp.now() };
-    await updateDoc(restaurantDocRef, updateData);
-    console.log(`[DB] Successfully updated restaurant: ${restaurantId}`);
-  } catch (error: any) {
-    console.error(`[DB] Error updating restaurant ${restaurantId}:`, error.message, error.stack, error);
-    throw error;
-  }
+
+  const restaurantDocRef = doc(firestore, 'restaurants', restaurantId);
+  const updateData = { ...data, updatedAt: Timestamp.now() };
+
+  await updateDoc(restaurantDocRef, updateData)
+    .then(() => {
+        console.log(`[DB] Successfully updated restaurant: ${restaurantId}`);
+    })
+    .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: restaurantDocRef.path,
+            operation: 'update',
+            requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        console.error(`[DB] Error updating restaurant ${restaurantId}:`, serverError.message, serverError.stack, serverError);
+        throw serverError;
+    });
 };
 
 export const updateRestaurantStatus = async (restaurantId: string, status: VerificationStatus): Promise<void> => {
@@ -217,8 +226,8 @@ export const getAllOrdersForAdmin = async (): Promise<Order[]> => {
     return [];
   }
   console.log("[DB] Attempting to fetch all orders for admin.");
+  const ordersCol = collection(firestore, 'orders');
   try {
-    const ordersCol = collection(firestore, 'orders');
     const qOrders = query(ordersCol, orderBy('orderDate', 'desc'));
     const orderSnapshot = await getDocs(qOrders)
       .catch(async (serverError) => {
@@ -1181,4 +1190,5 @@ export const getUserAddresses = async (userId: string): Promise<Address[]> => {
 };
 
     
+
 
