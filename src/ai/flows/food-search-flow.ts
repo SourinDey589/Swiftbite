@@ -42,6 +42,7 @@ const foodSearchFlow = ai.defineFlow(
     - If the query is "pizza", you might suggest: ["Margherita Pizza", "Pepperoni Pizza", "BBQ Chicken Pizza", "Veggie Pizza", "Sicilian Pizza", "Mushroom Pizza"].
     - If the query is "wings", you might suggest: ["Buffalo Wings", "Spicy Chicken Wings", "BBQ Wings", "Garlic Parmesan Wings", "Honey Garlic Wings"].
     - If the query is "vegan pasta", you might suggest: ["Vegan Spaghetti Bolognese", "Pasta Primavera", "Vegan Pesto Pasta", "Avocado Pasta"].
+    - If the query is "milkshake", you might suggest: ["Chocolate Milkshake", "Vanilla Milkshake", "Strawberry Milkshake", "Oreo Shake", "Banana Shake"].
 
     Focus on being specific and creative. Your entire response MUST be a valid JSON object with a single key "dishNames" containing an array of strings.`;
 
