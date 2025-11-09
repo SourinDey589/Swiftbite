@@ -1,10 +1,10 @@
 
-
 import { z } from 'zod';
 
 export type UserRole = 'customer' | 'admin' | 'agent' | 'restaurant';
 export type AgentAvailabilityStatus = 'available' | 'on_delivery' | 'offline';
 export type VerificationStatus = 'pending' | 'approved' | 'rejected';
+export type PaymentMethod = "card" | "wallet" | "upi" | "cod";
 
 
 export interface User {
@@ -161,6 +161,9 @@ export interface Order {
   // New fields for "order for someone else"
   recipientName: string;
   recipientPhone: string;
+
+  // New payment method field
+  paymentMethod: PaymentMethod;
 }
 
 export const foodCategories: string[] = [
@@ -298,6 +301,14 @@ export type GenerateAndAddDishInput = {
   dishName: string;
 };
 
+export const GenerateAndAddDishInputSchema = z.object({
+  dishName: z.string().describe('The name of the dish to generate.'),
+});
+
 export type GenerateAndAddDishOutput = {
   createdDish: MenuItem | null;
 };
+
+export const GenerateAndAddDishOutputSchema = z.object({
+  createdDish: GeneratedMenuItemSchema.nullable(),
+});

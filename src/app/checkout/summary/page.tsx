@@ -19,18 +19,20 @@ import { useCart } from "@/hooks/use-cart";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
-import { Loader2, ShieldCheck, Lock, ArrowLeft } from "lucide-react";
+import { Loader2, ShieldCheck, Lock, ArrowLeft, CreditCard, Wallet, Banknote, Truck } from "lucide-react";
 import { createOrder, getRestaurantById } from "@/data/db";
-import type { OrderItem } from "@/types";
+import type { OrderItem, PaymentMethod } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import type { DeliveryFormValues } from "../page";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 
 
 const paymentSchema = z.object({
-  cardNumber: z.string().regex(/^\d{16}$/, "Invalid card number (must be 16 digits)"),
-  expiryDate: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Invalid expiry date (MM/YY)"),
-  cvc: z.string().regex(/^\d{3,4}$/, "Invalid CVC (must be 3 or 4 digits)"),
+  paymentMethod: z.enum(["card", "wallet", "upi", "cod"], {
+    required_error: "You need to select a payment method.",
+  }),
 });
 
 type PaymentFormValues = z.infer<typeof paymentSchema>;
@@ -62,15 +64,18 @@ export default function CheckoutSummaryPage() {
   const form = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentSchema),
     defaultValues: {
-      cardNumber: "",
-      expiryDate: "",
-      cvc: "",
+      paymentMethod: "card",
     },
   });
 
   const onSubmit = async (values: PaymentFormValues) => {
     if (!user || !deliveryDetails || cartItems.length === 0) return;
     setLoading(true);
+
+    // Simulate payment gateway interaction for online methods
+    if (values.paymentMethod !== 'cod') {
+      await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate 2s delay
+    }
 
     const restaurantId = cartItems[0]?.restaurantId;
     const restaurant = restaurantId ? await getRestaurantById(restaurantId) : undefined;
@@ -93,6 +98,7 @@ export default function CheckoutSummaryPage() {
         deliveryAddress: `${deliveryDetails.address}, ${deliveryDetails.city}, ${deliveryDetails.postalCode}`,
         recipientName: deliveryDetails.recipientName,
         recipientPhone: deliveryDetails.recipientPhone,
+        paymentMethod: values.paymentMethod as PaymentMethod,
       });
       
       toast({
@@ -125,6 +131,8 @@ export default function CheckoutSummaryPage() {
       </div>
     );
   }
+
+  const selectedPaymentMethod = form.watch("paymentMethod");
 
   return (
     <div className="container py-8">
@@ -175,26 +183,59 @@ export default function CheckoutSummaryPage() {
 
             <Card className="shadow-lg">
               <CardHeader>
-                <CardTitle className="text-xl font-headline flex items-center gap-2"><Lock className="h-5 w-5 text-primary" /> Secure Payment</CardTitle>
+                <CardTitle className="text-xl font-headline flex items-center gap-2"><Lock className="h-5 w-5 text-primary" /> Select Payment Method</CardTitle>
                 <CardDescription>Your payment information is encrypted and secure.</CardDescription>
               </CardHeader>
               <CardContent>
                 <Form {...form}>
-                    <form id="payment-form" onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <FormField control={form.control} name="cardNumber" render={({ field }) => ( <FormItem className="md:col-span-2"><FormLabel>Card Number</FormLabel><FormControl><Input placeholder="•••• •••• •••• ••••" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                        <FormField control={form.control} name="expiryDate" render={({ field }) => ( <FormItem><FormLabel>Expiry Date</FormLabel><FormControl><Input placeholder="MM/YY" {...field} /></FormControl><FormMessage /></FormItem> )} />
-                        <FormField control={form.control} name="cvc" render={({ field }) => ( <FormItem><FormLabel>CVC</FormLabel><FormControl><Input placeholder="123" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                    <form id="payment-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                         <FormField
+                            control={form.control}
+                            name="paymentMethod"
+                            render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                <FormControl>
+                                    <RadioGroup
+                                        onValueChange={field.onChange}
+                                        defaultValue={field.value}
+                                        className="grid grid-cols-2 gap-4"
+                                    >
+                                        <Label htmlFor="card" className="flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground has-[:checked]:border-primary cursor-pointer">
+                                            <RadioGroupItem value="card" id="card" className="sr-only" />
+                                            <CreditCard className="mb-3 h-6 w-6" /> Card
+                                        </Label>
+                                         <Label htmlFor="wallet" className="flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground has-[:checked]:border-primary cursor-pointer">
+                                            <RadioGroupItem value="wallet" id="wallet" className="sr-only" />
+                                            <Wallet className="mb-3 h-6 w-6" /> Wallet
+                                        </Label>
+                                         <Label htmlFor="upi" className="flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground has-[:checked]:border-primary cursor-pointer">
+                                            <RadioGroupItem value="upi" id="upi" className="sr-only" />
+                                            <Banknote className="mb-3 h-6 w-6" /> UPI
+                                        </Label>
+                                         <Label htmlFor="cod" className="flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground has-[:checked]:border-primary cursor-pointer">
+                                            <RadioGroupItem value="cod" id="cod" className="sr-only" />
+                                            <Truck className="mb-3 h-6 w-6" /> Cash on Delivery
+                                        </Label>
+                                    </RadioGroup>
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
                     </form>
                 </Form>
               </CardContent>
             </Card>
             
             <Button type="submit" form="payment-form" size="lg" className="w-full" disabled={loading}>
-              {loading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ShieldCheck className="mr-2 h-5 w-5" />}
-              Place Secure Order & Pay
+              {loading ? (
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                ) : (
+                  <ShieldCheck className="mr-2 h-5 w-5" />
+                )}
+                {loading ? "Processing..." : selectedPaymentMethod === 'cod' ? "Place Order" : `Pay Securely`}
             </Button>
         </div>
-        
       </div>
     </div>
   );
