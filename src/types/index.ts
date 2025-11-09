@@ -293,3 +293,17 @@ export const GeneratedMenuItemSchema = z.object({
   portionSize: z.string(),
   flavorProfile: z.string(),
 });
+
+// Types for the new on-the-fly dish generation flow
+export const GenerateAndAddDishInputSchema = z.object({
+  dishName: z.string().describe('The name of the dish the user searched for.'),
+});
+export type GenerateAndAddDishInput = z.infer<typeof GenerateAndAddDishInputSchema>;
+
+export const GenerateAndAddDishOutputSchema = z.object({
+  createdDish: GeneratedMenuItemSchema.extend({
+      id: z.string(),
+      restaurantId: z.string(),
+  }).nullable(),
+});
+export type GenerateAndAddDishOutput = z.infer<typeof GenerateAndAddDishOutputSchema>;

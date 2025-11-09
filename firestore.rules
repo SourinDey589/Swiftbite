@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -21,8 +22,16 @@ service cloud.firestore {
     match /restaurants/{restaurantId} {
       // Anyone can read restaurant details.
       allow read: if true;
-      // Only the assigned owner or an admin can update a restaurant.
-      allow update: if request.auth.uid == resource.data.ownerId || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      
+      // Admins or the owner can update a restaurant fully.
+      allow update: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' || request.auth.uid == resource.data.ownerId;
+
+      // Allow any authenticated user to ONLY add to the menu array.
+      // This is a specific, narrow permission for the AI flow.
+      allow update: if request.auth != null
+                    && request.resource.data.keys().hasOnly(['menu'])
+                    && request.resource.data.menu.size() > resource.data.menu.size();
+
       // Admins can create or delete restaurants.
       allow create, delete: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }

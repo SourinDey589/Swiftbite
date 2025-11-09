@@ -4,9 +4,10 @@ import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-previ
 import type { Restaurant, MenuItem } from "@/types";
 import { RestaurantSearch } from "@/components/restaurants/restaurant-search";
 import { foodSearch } from "@/ai/flows/food-search-flow";
+import { generateAndAddDish } from "@/ai/flows/generate-and-add-dish-flow";
 import { MenuItemCard } from "@/components/restaurants/menu-item";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Lightbulb } from "lucide-react";
+import { Lightbulb, Loader2 } from "lucide-react";
 
 interface RestaurantsPageProps {
   searchParams?: {
@@ -23,8 +24,11 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
   const availableRestaurants: Restaurant[] = allRestaurants.filter(r => r.isActive && r.verificationStatus === 'approved');
   
   let dishSearchResults: MenuItem[] = [];
+  let generatedDish: MenuItem | null = null;
+  let searchPerformed = false;
 
   if (query) {
+    searchPerformed = true;
     // Use the AI flow to get a list of potential dish names
     const searchResults = await foodSearch({ query });
     const searchTerms = searchResults.dishNames.map(name => name.toLowerCase());
@@ -53,6 +57,26 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
         }
       });
     });
+
+    // If no results are found, trigger the on-the-fly generation
+    if (dishSearchResults.length === 0) {
+      console.log(`No results for "${query}", attempting to generate dish...`);
+      const generationResult = await generateAndAddDish({ dishName: query });
+      if (generationResult && generationResult.createdDish) {
+        console.log("Dish generated successfully:", generationResult.createdDish);
+        
+        const restaurantDetails = restaurantMap.get(generationResult.createdDish.restaurantId);
+        generatedDish = {
+          ...generationResult.createdDish,
+          // @ts-ignore
+          restaurantName: restaurantDetails?.name,
+          // @ts-ignore
+          deliveryTime: restaurantDetails?.deliveryTime,
+        };
+      } else {
+        console.log("Dish generation failed or returned null.");
+      }
+    }
   }
 
 
@@ -67,7 +91,7 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
         <RestaurantSearch initialQuery={query} />
       </div>
 
-      {query ? (
+      {searchPerformed ? (
         // Display dish-first search results
         dishSearchResults.length > 0 ? (
           <div>
@@ -76,6 +100,20 @@ export default async function RestaurantsPage({ searchParams }: RestaurantsPageP
               {dishSearchResults.map((item) => (
                 <MenuItemCard key={`${item.restaurantId}-${item.id}`} item={item} />
               ))}
+            </div>
+          </div>
+        ) : generatedDish ? (
+           <div>
+            <h2 className="text-2xl font-bold font-headline mb-6">We found something special for "{query}"!</h2>
+             <Alert className="mb-6 bg-green-500/10 border-green-500/30">
+              <Lightbulb className="h-4 w-4" />
+              <AlertTitle>Voilà!</AlertTitle>
+              <AlertDescription>
+                This dish was just created for you by our AI chef and added to a restaurant menu.
+              </AlertDescription>
+            </Alert>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              <MenuItemCard item={generatedDish} />
             </div>
           </div>
         ) : (
