@@ -18,7 +18,7 @@ import { Separator } from "@/components/ui/separator";
 import { format } from "date-fns";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import Image from "next/image";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +29,7 @@ import {
   DialogClose,
   DialogFooter
 } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 
 const profileSchema = z.object({
   fullName: z.string().min(2, "Name is too short"),
@@ -49,7 +50,7 @@ const addressSchema = z.object({
 type AddressFormValues = z.infer<typeof addressSchema>;
 
 export default function ProfilePage() {
-  const { user, loading, isLoggedIn, isAgent, isRestaurantOwner, isAdmin, refreshUser } = useAuth();
+  const { user, loading, isLoggedIn, refreshUser } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -148,15 +149,6 @@ export default function ProfilePage() {
   if (!isLoggedIn || !user) {
     return <div className="container py-12 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] text-center"> <ShieldAlert className="h-16 w-16 text-destructive mb-4" /> <h1 className="text-3xl font-bold text-destructive font-headline">Access Denied</h1> </div>;
   }
-  
-  const getInitials = (name: string | undefined | null) => {
-    if (!name) return 'U';
-    const names = name.split(' ');
-    if (names.length > 1) {
-      return `${names[0][0]}${names[names.length - 1][0]}`;
-    }
-    return name[0];
-  };
 
   return (
     <div className="container py-8 space-y-8">
@@ -167,18 +159,26 @@ export default function ProfilePage() {
 
       <div className="grid md:grid-cols-3 gap-8">
         <div className="md:col-span-1">
-            <Card className="shadow-lg sticky top-24">
-                <CardHeader className="items-center">
-                    <Avatar className="h-24 w-24 mb-4">
-                        <AvatarImage src={user.photoURL || undefined} alt={user.fullName || 'User'} />
-                        <AvatarFallback className="text-3xl">{getInitials(user.fullName)}</AvatarFallback>
-                    </Avatar>
+             <Card className="shadow-lg sticky top-24 overflow-hidden">
+                <CardHeader className="p-0 h-56 relative">
+                    <Image
+                        src={user.photoURL || "https://images.pexels.com/photos/1704488/pexels-photo-1704488.jpeg"}
+                        alt={user.fullName || "User profile image"}
+                        layout="fill"
+                        objectFit="cover"
+                        className="h-full w-full"
+                    />
+                </CardHeader>
+                <CardContent className="text-center pt-6">
                     <CardTitle className="text-2xl font-headline">{user.fullName || 'User'}</CardTitle>
                     <CardDescription>{user.email}</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3 text-sm pt-4">
-                    <div className="flex items-center gap-3"><Phone className="h-5 w-5 text-muted-foreground" /><p>{user.phone || 'Not set'}</p></div>
-                    <div className="flex items-center gap-3"><Calendar className="h-5 w-5 text-muted-foreground" /><p>Member since {user.createdAt ? format(new Date(user.createdAt), "MMMM yyyy") : 'N/A'}</p></div>
+                    <div className="mt-4 flex flex-col items-center gap-2 text-sm text-muted-foreground">
+                        <Badge variant="secondary" className="capitalize">{user.role}</Badge>
+                         <div className="flex items-center gap-2">
+                           <Calendar className="h-4 w-4" />
+                           <span>Member since {user.createdAt ? format(new Date(user.createdAt), "MMMM yyyy") : 'N/A'}</span>
+                         </div>
+                    </div>
                 </CardContent>
             </Card>
         </div>
@@ -275,3 +275,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    
