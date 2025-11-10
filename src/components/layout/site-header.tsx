@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { LogOut, User as UserIcon, Utensils, Brain, ShoppingBasket, History, Shield, Bike, ChefHat, Search, Bell, LayoutGrid, Contact } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -65,6 +66,15 @@ export function SiteHeader() {
     }
   };
   
+  const getInitials = (name: string | undefined | null) => {
+    if (!name) return 'U';
+    const names = name.split(' ');
+    if (names.length > 1) {
+      return `${names[0][0]}${names[names.length - 1][0]}`;
+    }
+    return name[0];
+  };
+
   const isCustomer = isLoggedIn && !isAdmin && !isAgent && !isRestaurantOwner;
   const isGuestOrCustomer = !isAdmin && !isAgent && !isRestaurantOwner;
 
@@ -162,9 +172,11 @@ export function SiteHeader() {
           ) : isLoggedIn && user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="rounded-full">
-                  <UserIcon className="h-5 w-5" />
-                  <span className="sr-only">User menu</span>
+                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                  <Avatar className="h-8 w-8">
+                     <AvatarImage src={user.photoURL || undefined} alt={user.fullName || 'User'} />
+                    <AvatarFallback>{getInitials(user.fullName)}</AvatarFallback>
+                  </Avatar>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">

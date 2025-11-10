@@ -11,6 +11,7 @@ export interface User {
   uid: string; // Firebase Auth UID, used as document ID
   customId?: string; // New human-readable ID
   email: string | null;
+  photoURL?: string; // For the user's profile picture
   displayName?: string | null;
   fullName?: string;
   phone?: string;
@@ -301,14 +302,6 @@ export type GenerateAndAddDishInput = {
   dishName: string;
 };
 
-export const GenerateAndAddDishInputSchema = z.object({
-  dishName: z.string().describe('The name of the dish to generate.'),
-});
-
 export type GenerateAndAddDishOutput = {
   createdDish: MenuItem | null;
 };
-
-export const GenerateAndAddDishOutputSchema = z.object({
-  createdDish: GeneratedMenuItemSchema.nullable(),
-});

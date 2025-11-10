@@ -11,13 +11,14 @@ import * as z from "zod";
 import type { Address, User } from "@/types";
 import { addUserAddress, getUserAddresses, updateUser } from "@/data/db";
 
-import { Loader2, ShieldAlert, User as UserIcon, Mail, Phone, Calendar, Save, Home, PlusCircle, Trash2, Edit } from "lucide-react";
+import { Loader2, ShieldAlert, User as UserIcon, Mail, Phone, Calendar, Save, Home, PlusCircle, Trash2, Edit, Image as ImageIcon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { format } from "date-fns";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +33,7 @@ import {
 const profileSchema = z.object({
   fullName: z.string().min(2, "Name is too short"),
   phone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number"),
+  photoURL: z.string().url("Please enter a valid URL.").or(z.literal("")).optional(),
 });
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
@@ -47,7 +49,7 @@ const addressSchema = z.object({
 type AddressFormValues = z.infer<typeof addressSchema>;
 
 export default function ProfilePage() {
-  const { user, loading, isLoggedIn, isAgent, isRestaurantOwner, isAdmin } = useAuth();
+  const { user, loading, isLoggedIn, isAgent, isRestaurantOwner, isAdmin, refreshUser } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -63,6 +65,7 @@ export default function ProfilePage() {
     defaultValues: {
       fullName: user?.fullName || "",
       phone: user?.phone || "",
+      photoURL: user?.photoURL || "",
     },
   });
 
@@ -88,6 +91,7 @@ export default function ProfilePage() {
         profileForm.reset({
           fullName: user.fullName || "",
           phone: user.phone || "",
+          photoURL: user.photoURL || "",
         });
       }
     }
@@ -111,9 +115,8 @@ export default function ProfilePage() {
     setIsSubmittingProfile(true);
     try {
       await updateUser(user.uid, values);
+      await refreshUser(); // Refresh the user context
       toast({ title: "Profile Updated!", description: "Your details have been saved." });
-      // Note: AuthProvider will automatically pick up the changes on next reload.
-      // For instant UI update, you might need a refresh function in useAuth.
     } catch (error: any) {
       toast({ title: "Update Failed", description: error.message, variant: "destructive" });
     } finally {
@@ -145,6 +148,15 @@ export default function ProfilePage() {
   if (!isLoggedIn || !user) {
     return <div className="container py-12 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] text-center"> <ShieldAlert className="h-16 w-16 text-destructive mb-4" /> <h1 className="text-3xl font-bold text-destructive font-headline">Access Denied</h1> </div>;
   }
+  
+  const getInitials = (name: string | undefined | null) => {
+    if (!name) return 'U';
+    const names = name.split(' ');
+    if (names.length > 1) {
+      return `${names[0][0]}${names[names.length - 1][0]}`;
+    }
+    return name[0];
+  };
 
   return (
     <div className="container py-8 space-y-8">
@@ -156,12 +168,15 @@ export default function ProfilePage() {
       <div className="grid md:grid-cols-3 gap-8">
         <div className="md:col-span-1">
             <Card className="shadow-lg sticky top-24">
-                <CardHeader>
-                    <CardTitle className="text-xl font-headline">Your Details</CardTitle>
+                <CardHeader className="items-center">
+                    <Avatar className="h-24 w-24 mb-4">
+                        <AvatarImage src={user.photoURL || undefined} alt={user.fullName || 'User'} />
+                        <AvatarFallback className="text-3xl">{getInitials(user.fullName)}</AvatarFallback>
+                    </Avatar>
+                    <CardTitle className="text-2xl font-headline">{user.fullName || 'User'}</CardTitle>
+                    <CardDescription>{user.email}</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-3 text-sm">
-                    <div className="flex items-center gap-3"><UserIcon className="h-5 w-5 text-muted-foreground" /><p><strong>{user.fullName || 'N/A'}</strong></p></div>
-                    <div className="flex items-center gap-3"><Mail className="h-5 w-5 text-muted-foreground" /><p>{user.email}</p></div>
+                <CardContent className="space-y-3 text-sm pt-4">
                     <div className="flex items-center gap-3"><Phone className="h-5 w-5 text-muted-foreground" /><p>{user.phone || 'Not set'}</p></div>
                     <div className="flex items-center gap-3"><Calendar className="h-5 w-5 text-muted-foreground" /><p>Member since {user.createdAt ? format(new Date(user.createdAt), "MMMM yyyy") : 'N/A'}</p></div>
                 </CardContent>
@@ -172,13 +187,14 @@ export default function ProfilePage() {
             <Card className="shadow-lg">
                 <CardHeader>
                     <CardTitle className="text-xl font-headline">Edit Profile</CardTitle>
-                    <CardDescription>Update your name and phone number.</CardDescription>
+                    <CardDescription>Update your name, phone number, and profile picture.</CardDescription>
                 </CardHeader>
                 <Form {...profileForm}>
                     <form onSubmit={profileForm.handleSubmit(onProfileSubmit)}>
                         <CardContent className="space-y-4">
                              <FormField control={profileForm.control} name="fullName" render={({ field }) => ( <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
                              <FormField control={profileForm.control} name="phone" render={({ field }) => ( <FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+                             <FormField control={profileForm.control} name="photoURL" render={({ field }) => ( <FormItem><FormLabel className="flex items-center gap-2"><ImageIcon className="h-4 w-4"/>Profile Picture URL</FormLabel><FormControl><Input placeholder="https://example.com/your-photo.jpg" {...field} /></FormControl><FormMessage /></FormItem> )} />
                         </CardContent>
                         <CardFooter>
                             <Button type="submit" disabled={isSubmittingProfile}>

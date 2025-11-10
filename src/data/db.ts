@@ -548,6 +548,7 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     uid: userData.uid,
     customId: customId, // Add custom ID
     email: userData.email || null,
+    photoURL: userData.photoURL || "",
     displayName: userData.displayName || userData.fullName || "",
     fullName: userData.fullName || "",
     phone: userData.phone || "",

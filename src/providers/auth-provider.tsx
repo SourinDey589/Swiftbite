@@ -4,7 +4,7 @@
 import type { User as FirebaseUser } from "firebase/auth";
 import { onAuthStateChanged } from "firebase/auth";
 import type { ReactNode } from "react";
-import React, { createContext, useEffect, useState } from "react";
+import React, { createContext, useEffect, useState, useCallback } from "react";
 import { auth } from "@/lib/firebase-config";
 import type { User } from "@/types";
 import { getUserDocument } from "@/data/db";
@@ -17,6 +17,7 @@ interface AuthContextType {
   isAdmin: boolean;
   isAgent: boolean;
   isRestaurantOwner: boolean;
+  refreshUser: () => Promise<void>; // Add refresh function
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -24,39 +25,70 @@ export const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+
+  const refreshUser = useCallback(async () => {
+    if (firebaseUser) {
+      setLoading(true);
+      try {
+        const firestoreUser = await getUserDocument(firebaseUser.uid);
+        if (firestoreUser) {
+           setUser({
+            ...firestoreUser,
+            email: firebaseUser.email, 
+            photoURL: firestoreUser.photoURL || firebaseUser.photoURL,
+            displayName: firebaseUser.displayName || firestoreUser.fullName || '',
+            role: firestoreUser.role || 'customer',
+            availabilityStatus: firestoreUser.availabilityStatus || (firestoreUser.role === 'agent' ? 'offline' : undefined),
+          });
+        }
+      } catch (error) {
+        console.error("refreshUser: Error fetching user document:", error);
+      } finally {
+        setLoading(false);
+      }
+    }
+  }, [firebaseUser]);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
-      setLoading(true); // Set loading to true whenever auth state might change
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      setFirebaseUser(fbUser);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const updateUserState = async () => {
+      setLoading(true);
       if (firebaseUser) {
         try {
           const firestoreUser = await getUserDocument(firebaseUser.uid);
           if (firestoreUser) {
             setUser({
               ...firestoreUser,
-              email: firebaseUser.email, 
+              email: firebaseUser.email,
+              photoURL: firestoreUser.photoURL || firebaseUser.photoURL,
               displayName: firebaseUser.displayName || firestoreUser.fullName || '',
               role: firestoreUser.role || 'customer',
               availabilityStatus: firestoreUser.availabilityStatus || (firestoreUser.role === 'agent' ? 'offline' : undefined),
             });
           } else {
-            // This case might happen if a user is created in Auth but the Firestore doc fails.
-            // It's safer to treat them as logged out or having a minimal profile.
             console.warn(`User ${firebaseUser.uid} authenticated but no Firestore profile found.`);
             setUser(null);
           }
         } catch (error) {
           console.error("AuthProvider: Error fetching user document from Firestore:", error);
-          setUser(null); // Log out user on error to prevent inconsistent state
+          setUser(null);
         }
       } else {
         setUser(null);
       }
       setLoading(false);
-    });
+    };
 
-    return () => unsubscribe();
-  }, []);
+    updateUserState();
+  }, [firebaseUser]);
+
 
   const isLoggedIn = !!user;
   const isAdmin = user?.role === 'admin';
@@ -64,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isRestaurantOwner = user?.role === 'restaurant';
 
   return (
-    <AuthContext.Provider value={{ user, loading, isLoggedIn, isAdmin, isAgent, isRestaurantOwner }}>
+    <AuthContext.Provider value={{ user, loading, isLoggedIn, isAdmin, isAgent, isRestaurantOwner, refreshUser }}>
       <FirebaseErrorListener />
       {children}
     </AuthContext.Provider>
