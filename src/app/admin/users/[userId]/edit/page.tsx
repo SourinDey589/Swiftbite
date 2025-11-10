@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { getUserDocument, updateUser, processAgentPayout } from "@/data/db";
 import type { User, UserRole } from "@/types";
 import { userRolesList } from "@/types";
-import { Loader2, ShieldAlert, UserCog, Save, ArrowLeft, DollarSign, ListChecks, Landmark, CalendarClock } from "lucide-react";
+import { Loader2, ShieldAlert, UserCog, Save, ArrowLeft, DollarSign, ListChecks, Landmark, CalendarClock, ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -43,6 +43,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 
 const editUserSchema = z.object({
@@ -51,6 +52,7 @@ const editUserSchema = z.object({
   role: z.enum(userRolesList as [UserRole, ...UserRole[]], {
     required_error: "Role is required.",
   }),
+  photoURL: z.string().url("Please enter a valid URL.").or(z.literal("")).optional(),
 });
 
 type EditUserFormValues = z.infer<typeof editUserSchema>;
@@ -73,6 +75,7 @@ export default function EditUserPage() {
       fullName: "",
       phone: "",
       role: "customer",
+      photoURL: "",
     },
   });
 
@@ -86,6 +89,7 @@ export default function EditUserPage() {
           fullName: fetchedUser.fullName || "",
           phone: fetchedUser.phone || "",
           role: fetchedUser.role || "customer",
+          photoURL: fetchedUser.photoURL || "",
         });
       } else {
         toast({ title: "User not found", variant: "destructive" });
@@ -134,6 +138,7 @@ export default function EditUserPage() {
         fullName: data.fullName,
         phone: data.phone,
         role: data.role,
+        photoURL: data.photoURL,
       });
       toast({ title: "User Updated Successfully!", description: `${data.fullName}'s profile has been updated.` });
       router.push("/admin/users");
@@ -162,6 +167,15 @@ export default function EditUserPage() {
     } finally {
       setIsProcessingPayout(false);
     }
+  };
+
+  const getInitials = (name: string | undefined | null) => {
+    if (!name) return 'U';
+    const names = name.split(' ');
+    if (names.length > 1) {
+      return `${names[0][0]}${names[names.length - 1][0]}`;
+    }
+    return name[0];
   };
 
   if (authLoading || loadingUser) {
@@ -201,8 +215,8 @@ export default function EditUserPage() {
         <ArrowLeft className="mr-2 h-4 w-4" /> Back to User List
       </Button>
 
-      <div className="grid md:grid-cols-2 gap-8">
-        <Card className="shadow-xl">
+      <div className="grid md:grid-cols-3 gap-8">
+        <Card className="shadow-xl md:col-span-2">
           <CardHeader>
             <CardTitle className="text-2xl font-headline flex items-center gap-2">
               <UserCog className="h-7 w-7 text-primary" /> Edit User Profile
@@ -249,6 +263,19 @@ export default function EditUserPage() {
                 />
                 <FormField
                   control={form.control}
+                  name="photoURL"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2"><ImageIcon className="h-4 w-4"/>Profile Picture URL</FormLabel>
+                      <FormControl>
+                        <Input placeholder="https://example.com/photo.jpg" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
                   name="role"
                   render={({ field }) => (
                     <FormItem>
@@ -288,69 +315,82 @@ export default function EditUserPage() {
             </form>
           </Form>
         </Card>
+        
+        <div className="space-y-8">
+            <Card className="shadow-xl">
+                <CardHeader className="items-center">
+                    <Avatar className="h-24 w-24 mb-4 border-2 border-primary">
+                        <AvatarImage src={form.watch('photoURL') || targetUser?.photoURL || undefined} alt={targetUser?.fullName || 'User'}/>
+                        <AvatarFallback className="text-3xl">{getInitials(targetUser?.fullName)}</AvatarFallback>
+                    </Avatar>
+                    <CardTitle className="text-xl font-headline text-center">{targetUser?.fullName}</CardTitle>
+                    <CardDescription>{targetUser?.email}</CardDescription>
+                </CardHeader>
+            </Card>
 
-        {targetUser?.role === 'agent' && (
-          <Card className="shadow-xl h-fit">
-            <CardHeader>
-              <CardTitle className="text-2xl font-headline flex items-center gap-2">
-                <DollarSign className="h-7 w-7 text-green-500" /> Agent Earnings
-              </CardTitle>
-              <CardDescription>Review and manage this agent's earnings and payouts.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-               <div className="flex items-center justify-between p-3 bg-muted/50 rounded-md">
-                 <div className="flex items-center gap-2">
-                    <ListChecks className="h-5 w-5 text-muted-foreground" />
-                    <span className="font-medium">Total Deliveries</span>
-                 </div>
-                 <span className="font-bold text-lg">{targetUser.deliveriesCompleted ?? 0}</span>
-               </div>
-               <div className="flex items-center justify-between p-3 bg-muted/50 rounded-md">
-                 <div className="flex items-center gap-2">
-                    <DollarSign className="h-5 w-5 text-muted-foreground" />
-                    <span className="font-medium">Total Earnings</span>
-                 </div>
-                 <span className="font-bold text-lg">${(targetUser.totalEarnings ?? 0).toFixed(2)}</span>
-               </div>
-               <div className="flex items-center justify-between p-3 bg-green-500/10 rounded-md border border-green-500/20">
-                 <div className="flex items-center gap-2">
-                    <Landmark className="h-5 w-5 text-green-600" />
-                    <span className="font-medium text-green-700">Pending Payout</span>
-                 </div>
-                 <span className="font-bold text-lg text-green-700">${(targetUser.pendingPayout ?? 0).toFixed(2)}</span>
-               </div>
-               <div className="flex items-center gap-2 text-sm text-muted-foreground pt-2">
-                  <CalendarClock className="h-4 w-4" />
-                  <span>Last Payout: {targetUser.lastPayoutDate ? format(new Date(targetUser.lastPayoutDate), "PPpp") : 'Never'}</span>
-               </div>
-            </CardContent>
-            <CardFooter>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                   <Button className="w-full" disabled={isProcessingPayout || (targetUser.pendingPayout ?? 0) === 0}>
-                    {isProcessingPayout ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                    Process Payout
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Process Payout Confirmation</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Are you sure you want to process a payout of <strong>${(targetUser.pendingPayout ?? 0).toFixed(2)}</strong> for {targetUser.fullName}?
-                      This will reset their pending balance to zero. This action cannot be undone.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleProcessPayout}>
-                      Yes, Process Payout
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </CardFooter>
-          </Card>
-        )}
+            {targetUser?.role === 'agent' && (
+            <Card className="shadow-xl h-fit">
+                <CardHeader>
+                <CardTitle className="text-2xl font-headline flex items-center gap-2">
+                    <DollarSign className="h-7 w-7 text-green-500" /> Agent Earnings
+                </CardTitle>
+                <CardDescription>Review and manage this agent's earnings and payouts.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-md">
+                    <div className="flex items-center gap-2">
+                        <ListChecks className="h-5 w-5 text-muted-foreground" />
+                        <span className="font-medium">Total Deliveries</span>
+                    </div>
+                    <span className="font-bold text-lg">{targetUser.deliveriesCompleted ?? 0}</span>
+                </div>
+                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-md">
+                    <div className="flex items-center gap-2">
+                        <DollarSign className="h-5 w-5 text-muted-foreground" />
+                        <span className="font-medium">Total Earnings</span>
+                    </div>
+                    <span className="font-bold text-lg">${(targetUser.totalEarnings ?? 0).toFixed(2)}</span>
+                </div>
+                <div className="flex items-center justify-between p-3 bg-green-500/10 rounded-md border border-green-500/20">
+                    <div className="flex items-center gap-2">
+                        <Landmark className="h-5 w-5 text-green-600" />
+                        <span className="font-medium text-green-700">Pending Payout</span>
+                    </div>
+                    <span className="font-bold text-lg text-green-700">${(targetUser.pendingPayout ?? 0).toFixed(2)}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground pt-2">
+                    <CalendarClock className="h-4 w-4" />
+                    <span>Last Payout: {targetUser.lastPayoutDate ? format(new Date(targetUser.lastPayoutDate), "PPpp") : 'Never'}</span>
+                </div>
+                </CardContent>
+                <CardFooter>
+                <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                    <Button className="w-full" disabled={isProcessingPayout || (targetUser.pendingPayout ?? 0) === 0}>
+                        {isProcessingPayout ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                        Process Payout
+                    </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Process Payout Confirmation</AlertDialogTitle>
+                        <AlertDialogDescription>
+                        Are you sure you want to process a payout of <strong>${(targetUser.pendingPayout ?? 0).toFixed(2)}</strong> for {targetUser.fullName}?
+                        This will reset their pending balance to zero. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleProcessPayout}>
+                        Yes, Process Payout
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+                </CardFooter>
+            </Card>
+            )}
+        </div>
       </div>
     </div>
   );
