@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState } from "react";
@@ -9,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { User } from "@/types";
 
 import { AuthForm, type AuthFormValues } from "./auth-form";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Image from "next/image";
 import { Button } from "../ui/button";
@@ -113,50 +114,52 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
   }
 
   return (
-     <div className="min-h-[calc(100vh-4rem)] w-full grid grid-cols-1 lg:grid-cols-2">
-      <div className="hidden lg:block relative">
-        <Image
-          src="https://images.pexels.com/photos/1099680/pexels-photo-1099680.jpeg"
-          alt="A delicious-looking bowl of salad"
-          layout="fill"
-          objectFit="cover"
-          className="z-0"
-          priority
-          data-ai-hint="leaf pattern background"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent z-10"/>
-      </div>
-      <div className="flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-         <div className="w-full max-w-md space-y-8">
-            <div>
-              <h1 className="text-4xl font-bold tracking-tight text-gray-700">Hello, Guyss!</h1>
+     <div className="flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 min-h-[calc(100vh-8rem)] bg-gray-50">
+        <Card className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 shadow-2xl overflow-hidden">
+            <div className="hidden lg:block relative">
+                <Image
+                src="https://images.pexels.com/photos/1099680/pexels-photo-1099680.jpeg"
+                alt="A delicious-looking bowl of salad"
+                layout="fill"
+                objectFit="cover"
+                className="z-0"
+                priority
+                data-ai-hint="leaf pattern background"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent z-10"/>
             </div>
-             <Tabs defaultValue={defaultMode} className="w-full" onValueChange={handleTabChange}>
-                <TabsList className="grid w-full grid-cols-2 bg-transparent p-0">
-                  <TabsTrigger value="login" className="text-xl data-[state=active]:text-gray-800 data-[state=active]:shadow-none data-[state=inactive]:text-gray-400 data-[state=active]:border-b-2 data-[state=active]:border-gray-800 rounded-none">Login</TabsTrigger>
-                  <TabsTrigger value="signup" className="text-xl data-[state=active]:text-gray-800 data-[state=active]:shadow-none data-[state=inactive]:text-gray-400 data-[state=active]:border-b-2 data-[state=active]:border-gray-800 rounded-none">SignUp</TabsTrigger>
-                </TabsList>
-                <TabsContent value="login" className="pt-8">
-                   <AuthForm mode="login" onSubmit={handleAuthSubmit} loading={loading} error={error} />
-                </TabsContent>
-                 <TabsContent value="signup" className="pt-8">
-                    <AuthForm mode="signup" onSubmit={handleAuthSubmit} loading={loading} error={error} />
-                </TabsContent>
-              </Tabs>
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-gray-300" />
+            <div className="flex items-center justify-center p-8 sm:p-12">
+                <div className="w-full max-w-md space-y-8">
+                    <div>
+                    <h1 className="text-4xl font-bold tracking-tight text-gray-700">Hello, Guyss!</h1>
+                    </div>
+                    <Tabs defaultValue={defaultMode} className="w-full" onValueChange={handleTabChange}>
+                        <TabsList className="grid w-full grid-cols-2 bg-transparent p-0">
+                        <TabsTrigger value="login" className="text-xl data-[state=active]:text-gray-800 data-[state=active]:shadow-none data-[state=inactive]:text-gray-400 data-[state=active]:border-b-2 data-[state=active]:border-gray-800 rounded-none">Login</TabsTrigger>
+                        <TabsTrigger value="signup" className="text-xl data-[state=active]:text-gray-800 data-[state=active]:shadow-none data-[state=inactive]:text-gray-400 data-[state=active]:border-b-2 data-[state=active]:border-gray-800 rounded-none">SignUp</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="login" className="pt-8">
+                        <AuthForm mode="login" onSubmit={handleAuthSubmit} loading={loading} error={error} />
+                        </TabsContent>
+                        <TabsContent value="signup" className="pt-8">
+                            <AuthForm mode="signup" onSubmit={handleAuthSubmit} loading={loading} error={error} />
+                        </TabsContent>
+                    </Tabs>
+                    <div className="relative">
+                        <div className="absolute inset-0 flex items-center">
+                            <div className="w-full border-t border-gray-300" />
+                        </div>
+                        <div className="relative flex justify-center text-sm">
+                            <span className="bg-background px-2 text-gray-500">Or</span>
+                        </div>
+                    </div>
+                    <div className="flex justify-center gap-4">
+                        <Button variant="outline" className="rounded-full" size="icon"><Chrome className="h-5 w-5"/></Button>
+                        <Button variant="outline" className="rounded-full" size="icon"><Facebook className="h-5 w-5"/></Button>
+                    </div>
                 </div>
-                <div className="relative flex justify-center text-sm">
-                    <span className="bg-background px-2 text-gray-500">Or</span>
-                </div>
             </div>
-            <div className="flex justify-center gap-4">
-                <Button variant="outline" className="rounded-full" size="icon"><Chrome className="h-5 w-5"/></Button>
-                <Button variant="outline" className="rounded-full" size="icon"><Facebook className="h-5 w-5"/></Button>
-            </div>
-         </div>
-      </div>
+        </Card>
     </div>
   );
 }
