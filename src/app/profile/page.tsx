@@ -30,6 +30,8 @@ import {
   DialogFooter
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
 
 const profileSchema = z.object({
   fullName: z.string().min(2, "Name is too short"),
@@ -141,6 +143,15 @@ export default function ProfilePage() {
       }
   }
 
+  const getInitials = (name: string | undefined | null) => {
+    if (!name) return 'U';
+    const names = name.split(' ');
+    if (names.length > 1) {
+      return `${names[0][0]}${names[names.length - 1][0]}`;
+    }
+    return name[0];
+  };
+
 
   if (loading) {
     return <div className="container py-12 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)]"> <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /> </div>;
@@ -159,21 +170,34 @@ export default function ProfilePage() {
 
       <div className="grid md:grid-cols-3 gap-8">
         <div className="md:col-span-1">
-             <Card className="shadow-lg sticky top-24 overflow-hidden">
-                <CardHeader className="p-0 h-56 relative">
+             <Card className="relative grid h-[25rem] w-full max-w-[28rem] items-end justify-center overflow-hidden text-center shadow-lg sticky top-24">
+                <CardHeader floated={false} shadow={false} color="transparent"
+                    className="absolute inset-0 m-0 h-full w-full rounded-none">
                     <Image
                         src={user.photoURL || "https://images.pexels.com/photos/1704488/pexels-photo-1704488.jpeg"}
                         alt={user.fullName || "User profile image"}
                         layout="fill"
                         objectFit="cover"
-                        className="h-full w-full"
                     />
+                    <div className="to-bg-black-10 absolute inset-0 h-full w-full bg-gradient-to-t from-black/80 via-black/50" />
                 </CardHeader>
-                <CardContent className="text-center pt-6">
-                    <CardTitle className="text-2xl font-headline">{user.fullName || 'User'}</CardTitle>
-                    <CardDescription>{user.email}</CardDescription>
-                    <div className="mt-4 flex flex-col items-center gap-2 text-sm text-muted-foreground">
-                        <Badge variant="secondary" className="capitalize">{user.role}</Badge>
+                <CardContent className="relative py-8 px-6 md:px-8 text-white">
+                    <Avatar
+                        size="xl"
+                        variant="circular"
+                        alt={user.fullName || 'user'}
+                        className="border-2 border-white w-24 h-24 mb-4 mx-auto"
+                        src={user.photoURL || undefined}
+                    >
+                        <AvatarImage src={user.photoURL || undefined} alt={user.fullName || 'User'} />
+                        <AvatarFallback className="text-2xl">{getInitials(user.fullName)}</AvatarFallback>
+                    </Avatar>
+
+                    <h2 className="mb-2 text-2xl font-medium leading-[1.5] font-headline">{user.fullName || 'User'}</h2>
+                    <p className="text-gray-300 font-medium mb-4">{user.email}</p>
+                    
+                    <div className="flex flex-col items-center gap-2 text-sm text-gray-300">
+                        <Badge variant="secondary" className="capitalize bg-white/20 text-white border-0">{user.role}</Badge>
                          <div className="flex items-center gap-2">
                            <Calendar className="h-4 w-4" />
                            <span>Member since {user.createdAt ? format(new Date(user.createdAt), "MMMM yyyy") : 'N/A'}</span>
