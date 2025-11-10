@@ -10,8 +10,19 @@ import { Loader2, Search, Utensils, Rocket, Bike, ArrowRight } from "lucide-reac
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import Image from "next/image";
+import Image, { StaticImageData } from "next/image";
 import HeroImg from "@/components/Assets/Hero_img.png";
+import { AnimatePresence, motion } from "framer-motion";
+
+// --- Slideshow Configuration ---
+// To add more images to the slideshow, import them here and add them to the `slideshowImages` array.
+const slideshowImages: StaticImageData[] = [
+  HeroImg,
+  // Example of how to add more images:
+  // HeroImg2,
+  // HeroImg3,
+];
+// --- End Slideshow Configuration ---
 
 const dynamicTexts = [
   {
@@ -40,9 +51,10 @@ const placeholderTexts = [
   "Late night ice cream?",
 ];
 
-const TYPEWRITER_SPEED = 60; // Faster typing speed in ms
-const PAUSE_DURATION = 3000; // Pause after typing completes in ms
-const FADE_DURATION_MS = 700; // Duration for headline fade in ms
+const TYPEWRITER_SPEED = 60;
+const PAUSE_DURATION = 3000;
+const FADE_DURATION_MS = 700;
+const SLIDESHOW_INTERVAL = 4000; // Time each slide is shown
 
 const PLACEHOLDER_TYPE_SPEED = 100;
 const PLACEHOLDER_DELETE_SPEED = 50;
@@ -68,6 +80,19 @@ export default function HomePage() {
   const [displayedPlaceholder, setDisplayedPlaceholder] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const placeholderTypingRef = useRef<NodeJS.Timeout | null>(null);
+  
+  // State for image slideshow
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+
+
+  // Effect for image slideshow
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentImageIndex((prevIndex) => (prevIndex + 1) % slideshowImages.length);
+    }, SLIDESHOW_INTERVAL);
+
+    return () => clearInterval(timer);
+  }, []);
 
   // This is the core effect that manages the entire animation cycle.
   useEffect(() => {
@@ -204,16 +229,27 @@ export default function HomePage() {
               </form>
             </div>
           </div>
-          <div className="hidden lg:flex justify-center">
-            <Image
-              src={HeroImg}
-              alt="A vibrant bowl of fresh fruits and juices, representing delicious food delivery"
-              width={700}
-              height={700}
-              className="object-contain animate-float"
-              data-ai-hint="food bowl illustration"
-              priority
-            />
+          <div className="hidden lg:flex justify-center items-center h-full min-h-[400px]">
+            <AnimatePresence>
+              <motion.div
+                key={currentImageIndex}
+                initial={{ opacity: 0, x: 50, scale: 0.9 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{ opacity: 0, x: -50, scale: 0.9 }}
+                transition={{ duration: 0.8, ease: "easeInOut" }}
+                className="absolute"
+              >
+                <Image
+                  src={slideshowImages[currentImageIndex]}
+                  alt="A vibrant bowl of fresh fruits and juices, representing delicious food delivery"
+                  width={700}
+                  height={700}
+                  className="object-contain animate-float"
+                  data-ai-hint="food bowl illustration"
+                  priority
+                />
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
       </section>
@@ -301,3 +337,5 @@ export default function HomePage() {
     </>
   );
 }
+
+    
