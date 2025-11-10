@@ -1,4 +1,3 @@
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,7 +13,8 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Loader2, ChefHat, Mail, KeyRound, Phone } from "lucide-react";
+import { Loader2, Eye, EyeOff } from "lucide-react";
+import { useState } from "react";
 
 // Base schema for login
 const baseSchema = z.object({
@@ -45,6 +45,7 @@ interface AuthFormProps {
 }
 
 export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
+  const [showPassword, setShowPassword] = useState(false);
   const formSchemaToUse = getFormSchema(mode);
   const form = useForm<AuthFormValues>({
     resolver: zodResolver(formSchemaToUse),
@@ -62,7 +63,7 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-8">
         {mode === "signup" && (
           <>
             <FormField
@@ -70,28 +71,20 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
               name="fullName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Full Name</FormLabel>
                   <FormControl>
-                    <div className="relative">
-                      <ChefHat className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input placeholder="Chef John Doe" {...field} className="pl-10" suppressHydrationWarning />
-                    </div>
+                    <Input placeholder="Enter your full name" {...field} className="border-0 border-b rounded-none px-0 focus-visible:ring-0" suppressHydrationWarning />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <FormField
+             <FormField
               control={form.control}
               name="phone"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Phone Number</FormLabel>
                   <FormControl>
-                    <div className="relative">
-                       <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                       <Input placeholder="+1234567890" {...field} type="tel" className="pl-10" suppressHydrationWarning />
-                    </div>
+                       <Input placeholder="Enter your phone" {...field} type="tel" className="border-0 border-b rounded-none px-0 focus-visible:ring-0" suppressHydrationWarning />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -104,12 +97,8 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Email</FormLabel>
               <FormControl>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input placeholder="you@example.com" {...field} type="email" className="pl-10" suppressHydrationWarning />
-                </div>
+                  <Input placeholder="Enter your email" {...field} type="email" className="border-0 border-b rounded-none px-0 focus-visible:ring-0" suppressHydrationWarning />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -120,11 +109,12 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Password</FormLabel>
               <FormControl>
                 <div className="relative">
-                  <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input placeholder="Your Secret Ingredient" {...field} type="password" className="pl-10" suppressHydrationWarning />
+                  <Input placeholder="Enter Password" {...field} type={showPassword ? "text" : "password"} className="border-0 border-b rounded-none px-0 focus-visible:ring-0" suppressHydrationWarning />
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 flex items-center pr-3">
+                    {showPassword ? <EyeOff className="h-5 w-5 text-gray-400"/> : <Eye className="h-5 w-5 text-gray-400"/>}
+                  </button>
                 </div>
               </FormControl>
               <FormMessage />
@@ -132,11 +122,11 @@ export function AuthForm({ mode, onSubmit, loading, error }: AuthFormProps) {
           )}
         />
         {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-        <Button type="submit" className="w-full transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-primary/30" disabled={loading} suppressHydrationWarning>
+        <Button type="submit" className="w-full transition-all duration-200 bg-gray-700 hover:bg-gray-800 text-white rounded-lg py-3" disabled={loading} suppressHydrationWarning>
           {loading ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
-            mode === "login" ? "Log In" : "Sign Up"
+            mode === "login" ? "Login" : "SignUp"
           )}
         </Button>
       </form>
