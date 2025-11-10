@@ -16,11 +16,13 @@ import { AnimatePresence, motion } from "framer-motion";
 
 // --- Slideshow Configuration ---
 // To add more images to the slideshow, import them here and add them to the `slideshowImages` array.
+import ChefHeroImage from "@/components/Assets/chief_hero_section.png";
 const slideshowImages: StaticImageData[] = [
   HeroImg,
+  ChefHeroImage,
   // Example of how to add more images:
-  // HeroImg2,
-  // HeroImg3,
+  // import HeroImg3 from "@/components/Assets/HeroImg3.png";
+  // Then add HeroImg3 to the array above.
 ];
 // --- End Slideshow Configuration ---
 
@@ -336,3 +338,5 @@ export default function HomePage() {
     </>
   );
 }
+
+    
