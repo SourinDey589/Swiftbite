@@ -182,17 +182,6 @@ export default function ProfilePage() {
                     <div className="to-bg-black-10 absolute inset-0 h-full w-full bg-gradient-to-t from-black/80 via-black/50" />
                 </CardHeader>
                 <CardContent className="relative py-8 px-6 md:px-8 text-white">
-                    <Avatar
-                        size="xl"
-                        variant="circular"
-                        alt={user.fullName || 'user'}
-                        className="border-2 border-white w-24 h-24 mb-4 mx-auto"
-                        src={user.photoURL || undefined}
-                    >
-                        <AvatarImage src={user.photoURL || undefined} alt={user.fullName || 'User'} />
-                        <AvatarFallback className="text-2xl">{getInitials(user.fullName)}</AvatarFallback>
-                    </Avatar>
-
                     <h2 className="mb-2 text-2xl font-medium leading-[1.5] font-headline">{user.fullName || 'User'}</h2>
                     <p className="text-gray-300 font-medium mb-4">{user.email}</p>
                     
@@ -299,5 +288,7 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    
 
     
