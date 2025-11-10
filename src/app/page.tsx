@@ -198,8 +198,28 @@ export default function HomePage() {
   return (
     <>
       {/* Hero Section */}
-      <section className="py-20 md:py-28 bg-gradient-to-br from-secondary to-primary">
-        <div className="container grid lg:grid-cols-2 gap-12 items-center">
+      <section className="relative py-20 md:py-28 overflow-hidden">
+        <AnimatePresence>
+            <motion.div
+                key={currentImageIndex}
+                initial={{ opacity: 0, scale: 1.05 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 1.5, ease: "easeInOut" }}
+                className="absolute inset-0"
+            >
+                <Image
+                    src={slideshowImages[currentImageIndex]}
+                    alt="A vibrant bowl of fresh fruits and juices, representing delicious food delivery"
+                    layout="fill"
+                    objectFit="cover"
+                    className="z-0"
+                    priority
+                />
+            </motion.div>
+        </AnimatePresence>
+        <div className="absolute inset-0 bg-black/50 z-10" />
+        <div className="container relative z-20 grid lg:grid-cols-2 gap-12 items-center">
           <div className="text-center lg:text-left">
             <h1 className={`text-5xl md:text-6xl font-bold font-headline tracking-tight text-white transition-opacity duration-700 ${isHeadlineFading ? 'opacity-0' : 'opacity-100'}`}>
               {dynamicTexts[textIndex].headline}
@@ -229,28 +249,7 @@ export default function HomePage() {
               </form>
             </div>
           </div>
-          <div className="hidden lg:flex justify-center items-center h-full min-h-[400px]">
-            <AnimatePresence>
-              <motion.div
-                key={currentImageIndex}
-                initial={{ opacity: 0, x: 50, scale: 0.9 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: -50, scale: 0.9 }}
-                transition={{ duration: 0.8, ease: "easeInOut" }}
-                className="absolute"
-              >
-                <Image
-                  src={slideshowImages[currentImageIndex]}
-                  alt="A vibrant bowl of fresh fruits and juices, representing delicious food delivery"
-                  width={700}
-                  height={700}
-                  className="object-contain animate-float"
-                  data-ai-hint="food bowl illustration"
-                  priority
-                />
-              </motion.div>
-            </AnimatePresence>
-          </div>
+          {/* The slideshow now acts as the background, so the static image can be removed */}
         </div>
       </section>
 
@@ -337,5 +336,3 @@ export default function HomePage() {
     </>
   );
 }
-
-    
