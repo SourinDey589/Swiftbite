@@ -51,8 +51,8 @@ export function OrderDetailsDisplay({ order, customer }: OrderDetailsProps) {
             <div className="mb-6">
               <h3 className="text-lg font-semibold mb-2">Items Ordered</h3>
               <ul className="space-y-3">
-                {order.items.map((item) => (
-                  <li key={item.menuItemId} className="flex justify-between items-center pb-2 border-b last:border-b-0">
+                {order.items.map((item, index) => (
+                  <li key={`${item.menuItemId}-${index}`} className="flex justify-between items-center pb-2 border-b last:border-b-0">
                     <div>
                       <p className="font-medium">{item.name}</p>
                       <p className="text-sm text-muted-foreground">Quantity: {item.quantity}</p>
