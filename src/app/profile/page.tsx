@@ -11,7 +11,7 @@ import * as z from "zod";
 import type { Address, User } from "@/types";
 import { addUserAddress, getUserAddresses, updateUser } from "@/data/db";
 
-import { Loader2, ShieldAlert, User as UserIcon, Mail, Phone, Calendar, Save, Home, PlusCircle, Trash2, Edit, Image as ImageIcon } from "lucide-react";
+import { Loader2, ShieldAlert, User as UserIcon, Mail, Phone, Calendar, Save, Home, PlusCircle, Trash2, Edit, Image as ImageIcon, Wallet } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -169,7 +169,7 @@ export default function ProfilePage() {
       </header>
 
       <div className="grid md:grid-cols-3 gap-8">
-        <div className="md:col-span-1">
+        <div className="md:col-span-1 space-y-8">
              <Card className="relative grid h-[25rem] w-full max-w-[28rem] items-end justify-center overflow-hidden text-center shadow-lg sticky top-24">
                 <CardHeader floated={false} shadow={false} color="transparent"
                     className="absolute inset-0 m-0 h-full w-full rounded-none">
@@ -193,6 +193,18 @@ export default function ProfilePage() {
                          </div>
                     </div>
                 </CardContent>
+            </Card>
+            <Card className="shadow-lg">
+                <CardHeader>
+                    <CardTitle className="text-xl font-headline flex items-center gap-2"><Wallet className="h-5 w-5 text-primary"/> SwiftBites Balance</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-3xl font-bold text-primary">${(user.walletBalance ?? 0).toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground">Available for your orders.</p>
+                </CardContent>
+                <CardFooter>
+                    <Button className="w-full" disabled>Top Up Balance</Button>
+                </CardFooter>
             </Card>
         </div>
 

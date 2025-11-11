@@ -29,6 +29,9 @@ export interface User {
   // New Agent Rating Fields
   rating?: number; // Average agent rating
   reviewCount?: number;
+
+  // New Wallet Balance field
+  walletBalance?: number;
 }
 
 export interface Address {

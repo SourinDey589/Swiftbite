@@ -555,6 +555,7 @@ export const createUserDocument = async (userData: User): Promise<void> => {
     createdAt: userData.createdAt instanceof Date ? Timestamp.fromDate(userData.createdAt) : Timestamp.now(),
     role: userData.role || 'customer',
     restaurantId: userData.restaurantId || null, // Include restaurantId
+    walletBalance: userData.walletBalance || 0, // Initialize wallet balance
   };
 
   if (userData.role === 'agent') {
