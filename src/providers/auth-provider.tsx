@@ -5,7 +5,7 @@ import type { User as FirebaseUser } from "firebase/auth";
 import { onAuthStateChanged } from "firebase/auth";
 import type { ReactNode } from "react";
 import React, { createContext, useEffect, useState, useCallback } from "react";
-import { auth } from "@/lib/firebase-config";
+import { initializeFirebase } from "@/firebase";
 import type { User } from "@/types";
 import { getUserDocument } from "@/data/db";
 import { FirebaseErrorListener } from "@/components/firebase-error-listener";
@@ -23,6 +23,7 @@ interface AuthContextType {
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { firestore, auth } = initializeFirebase();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -31,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (firebaseUser) {
       setLoading(true);
       try {
-        const firestoreUser = await getUserDocument(firebaseUser.uid);
+        const firestoreUser = await getUserDocument(firestore, firebaseUser.uid);
         if (firestoreUser) {
            setUser({
             ...firestoreUser,
@@ -48,21 +49,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false);
       }
     }
-  }, [firebaseUser]);
+  }, [firebaseUser, firestore]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
       setFirebaseUser(fbUser);
     });
     return () => unsubscribe();
-  }, []);
+  }, [auth]);
 
   useEffect(() => {
     const updateUserState = async () => {
-      setLoading(true);
       if (firebaseUser) {
+        setLoading(true);
         try {
-          const firestoreUser = await getUserDocument(firebaseUser.uid);
+          const firestoreUser = await getUserDocument(firestore, firebaseUser.uid);
           if (firestoreUser) {
             setUser({
               ...firestoreUser,
@@ -79,15 +80,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch (error) {
           console.error("AuthProvider: Error fetching user document from Firestore:", error);
           setUser(null);
+        } finally {
+            setLoading(false);
         }
       } else {
         setUser(null);
+        setLoading(false);
       }
-      setLoading(false);
     };
 
     updateUserState();
-  }, [firebaseUser]);
+  }, [firebaseUser, firestore]);
 
 
   const isLoggedIn = !!user;
