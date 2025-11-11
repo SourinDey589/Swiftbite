@@ -4,8 +4,8 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { firestore, Timestamp } from "@/lib/firebase-config";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { Timestamp, collection, onSnapshot, query, where } from "firebase/firestore";
+import { useFirestore } from "@/firebase";
 import type { Order, Restaurant, OrderStatus } from "@/types";
 import { getRestaurantsByOwnerId, restaurantUpdateOrderStatus } from "@/data/db";
 import { useToast } from "@/hooks/use-toast";
@@ -69,6 +69,7 @@ export default function RestaurantDashboardPage() {
   const { user, isLoggedIn, loading: authLoading, isRestaurantOwner } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const firestore = useFirestore();
 
   const [allRestaurants, setAllRestaurants] = useState<Restaurant[]>([]);
   const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
@@ -156,11 +157,11 @@ export default function RestaurantDashboardPage() {
   }, [authLoading, isLoggedIn, isRestaurantOwner, router]);
 
   useEffect(() => {
-    if (user && isRestaurantOwner) {
+    if (user && isRestaurantOwner && firestore) {
       const fetchRestaurants = async () => {
         setLoadingData(true);
         try {
-          const ownedRestaurants = await getRestaurantsByOwnerId(user.uid);
+          const ownedRestaurants = await getRestaurantsByOwnerId(firestore, user.uid);
           if (ownedRestaurants.length > 0) {
             setAllRestaurants(ownedRestaurants);
             const params = new URLSearchParams(window.location.search);
@@ -179,10 +180,10 @@ export default function RestaurantDashboardPage() {
       };
       fetchRestaurants();
     }
-  }, [user, isRestaurantOwner, toast]);
+  }, [user, isRestaurantOwner, toast, firestore]);
 
   useEffect(() => {
-    if (!user || !isRestaurantOwner) return;
+    if (!user || !isRestaurantOwner || !firestore) return;
 
     setLoadingOrders(true);
     // This query fetches all orders where the current user is the owner.
@@ -209,14 +210,14 @@ export default function RestaurantDashboardPage() {
     );
 
     return () => unsubscribe();
-}, [user, isRestaurantOwner, toast]);
+}, [user, isRestaurantOwner, toast, firestore]);
 
 
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
     if (!user) return;
     setProcessingOrderId(orderId);
     try {
-      await restaurantUpdateOrderStatus(orderId, newStatus, user.uid);
+      await restaurantUpdateOrderStatus(firestore, orderId, newStatus, user.uid);
       toast({
         title: "Order Status Updated!",
         description: `Order #${orderId.substring(0,5)}... moved to "${newStatus.replace(/_/g, ' ')}".`,
@@ -529,3 +530,5 @@ export default function RestaurantDashboardPage() {
     </>
   );
 }
+
+    

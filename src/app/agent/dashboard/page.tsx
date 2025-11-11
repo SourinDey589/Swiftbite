@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { collection, onSnapshot, query, where, Timestamp } from "firebase/firestore";
-import { firestore } from "@/lib/firebase-config";
+import { useFirestore } from "@/firebase";
 import Image from "next/image";
 import AgentHero from "@/components/Assets/delivery-agent-hero-section.png";
 import { motion, AnimatePresence } from "framer-motion";
@@ -66,6 +66,7 @@ export default function AgentDashboardPage() {
   const { user, isLoggedIn, loading: authLoading, isAgent } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const firestore = useFirestore();
   
   const [assignedOrders, setAssignedOrders] = useState<Order[]>([]);
   const [availableOrders, setAvailableOrders] = useState<Order[]>([]);
@@ -154,7 +155,7 @@ export default function AgentDashboardPage() {
 
   // Listener for orders explicitly assigned to this agent
   useEffect(() => {
-    if (user && isAgent) {
+    if (user && isAgent && firestore) {
       setLoadingAssigned(true);
       const ordersCol = collection(firestore, "orders");
       const q = query(ordersCol, where("agentId", "==", user.uid));
@@ -182,11 +183,11 @@ export default function AgentDashboardPage() {
       });
       return () => unsubscribe();
     }
-  }, [user, isAgent, toast]);
+  }, [user, isAgent, toast, firestore]);
   
   // Listener for publicly available orders
   useEffect(() => {
-     if (user && isAgent) {
+     if (user && isAgent && firestore) {
       setLoadingAvailable(true);
       const ordersCol = collection(firestore, "orders");
       const q = query(ordersCol, where("status", "==", "ready_for_pickup"));
@@ -215,7 +216,7 @@ export default function AgentDashboardPage() {
       });
       return () => unsubscribe();
     }
-  }, [user, isAgent, toast]);
+  }, [user, isAgent, toast, firestore]);
 
   const { requests, activeDeliveries, historicalDeliveries } = useMemo(() => {
     const requests = assignedOrders.filter(o => o.status === 'pending_agent_acceptance');
@@ -232,7 +233,7 @@ export default function AgentDashboardPage() {
     if (!user) return;
     setProcessingOrderId(orderId);
     try {
-      await agentAcceptOrder(orderId, user.uid);
+      await agentAcceptOrder(firestore, orderId, user.uid);
       toast({ title: "Order Accepted!", description: "The delivery has been added to your active deliveries.", variant: "default" });
     } catch (error) {
       toast({ title: "Failed to accept order", description: String(error), variant: "destructive" });
@@ -245,7 +246,7 @@ export default function AgentDashboardPage() {
     if (!user) return;
     setProcessingOrderId(orderId);
     try {
-      await agentRejectOrder(orderId, user.uid);
+      await agentRejectOrder(firestore, orderId, user.uid);
       toast({ title: "Order Rejected", description: "The order has been returned to the assignment pool.", variant: "default" });
     } catch (error) {
       toast({ title: "Failed to reject order", description: String(error), variant: "destructive" });
@@ -258,7 +259,7 @@ export default function AgentDashboardPage() {
     if (!user) return;
     setProcessingOrderId(order.id);
     try {
-      await agentClaimOrder(order.id, user);
+      await agentClaimOrder(firestore, order.id, user);
       toast({
         title: "Order Claimed!",
         description: `Order #${order.id} is now in your active deliveries.`,
@@ -275,7 +276,7 @@ export default function AgentDashboardPage() {
     if (!user) return;
     setProcessingOrderId(orderId);
     try {
-      await agentUpdateOrderStatus(orderId, user.uid, newStatus);
+      await agentUpdateOrderStatus(firestore, orderId, user.uid, newStatus);
       toast({
         title: "Order Status Updated",
         description: `Order status changed to ${newStatus.replace(/_/g, " ")}.`,
@@ -634,3 +635,5 @@ export default function AgentDashboardPage() {
     </>
   );
 }
+
+    

@@ -5,8 +5,8 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { firestore, Timestamp } from "@/lib/firebase-config";
-import { collection, onSnapshot, query, orderBy as firestoreOrderBy } from "firebase/firestore";
+import { Timestamp, collection, onSnapshot, query, orderBy as firestoreOrderBy } from "firebase/firestore";
+import { useFirestore } from "@/firebase";
 import { updateOrderStatus, assignAgentToOrder, getAvailableAgents } from "@/data/db";
 import type { Order, OrderStatus, User } from "@/types";
 import { orderStatusList } from "@/types";
@@ -73,6 +73,7 @@ export default function AdminOrdersPage() {
     = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const firestore = useFirestore();
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
@@ -95,7 +96,7 @@ export default function AdminOrdersPage() {
   }, [adminUser, isLoggedIn, authLoading, router, isAdmin]);
 
   useEffect(() => {
-    if (isAdmin) { // Check derived isAdmin
+    if (isAdmin && firestore) { // Check derived isAdmin
       setLoadingOrders(true);
       const ordersCol = collection(firestore, "orders");
       const q = query(ordersCol, firestoreOrderBy("orderDate", "desc"));
@@ -126,11 +127,11 @@ export default function AdminOrdersPage() {
       );
       return () => unsubscribe();
     }
-  }, [isAdmin, toast]);
+  }, [isAdmin, toast, firestore]);
 
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
     try {
-      await updateOrderStatus(orderId, newStatus);
+      await updateOrderStatus(firestore, orderId, newStatus);
       toast({
         title: "Order Status Updated",
         description: `Order ${orderId} status changed to ${newStatus}.`,
@@ -147,7 +148,7 @@ export default function AdminOrdersPage() {
     setIsAssignAgentDialogOpen(true);
     setLoadingAgents(true);
     try {
-      const agents = await getAvailableAgents();
+      const agents = await getAvailableAgents(firestore);
       setAvailableAgents(agents.filter(agent => agent.availabilityStatus !== 'on_delivery')); // Basic filter
     } catch (error) {
       toast({ title: "Failed to load agents", description: String(error), variant: "destructive" });
@@ -160,7 +161,7 @@ export default function AdminOrdersPage() {
   const handleAssignAgent = async (agent: User) => {
     if (!selectedOrderForAssignment) return;
     try {
-      await assignAgentToOrder(selectedOrderForAssignment.id, agent.uid, agent.fullName || agent.displayName || agent.email || "Unknown Agent");
+      await assignAgentToOrder(firestore, selectedOrderForAssignment.id, agent.uid, agent.fullName || agent.displayName || agent.email || "Unknown Agent");
       toast({
         title: "Agent Assigned",
         description: `${agent.fullName || agent.email} has been assigned to order ${selectedOrderForAssignment.id}. The agent needs to accept the request.`,
@@ -382,3 +383,5 @@ export default function AdminOrdersPage() {
     </div>
   );
 }
+
+    
