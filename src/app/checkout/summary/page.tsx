@@ -27,6 +27,7 @@ import { Separator } from "@/components/ui/separator";
 import type { DeliveryFormValues } from "../page";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
+import { useFirestore } from "@/firebase";
 
 
 const paymentSchema = z.object({
@@ -48,6 +49,7 @@ export default function CheckoutSummaryPage() {
   const { user, isLoggedIn, refreshUser } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const firestore = useFirestore();
   const [loading, setLoading] = useState(false);
   const [deliveryDetails, setDeliveryDetails] = useState<DeliveryFormValues | null>(null);
 
@@ -114,7 +116,7 @@ export default function CheckoutSummaryPage() {
         const restaurantTax = restaurantSubtotal * taxRate;
         const restaurantTotal = restaurantSubtotal + deliveryFeePerRestaurant + restaurantTax;
         
-        return createOrder({
+        return createOrder(firestore, {
           userId: user.uid,
           restaurantId: cart.restaurantId,
           restaurantName: cart.restaurantName,
