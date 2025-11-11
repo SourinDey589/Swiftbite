@@ -191,7 +191,7 @@ export default function ProfilePage() {
 
       <div className="grid md:grid-cols-3 gap-8">
         <div className="md:col-span-1 space-y-8">
-             <Card className="relative grid h-[25rem] w-full max-w-[28rem] items-end justify-center overflow-hidden text-center shadow-lg sticky top-24">
+             <Card className="relative grid h-[25rem] w-full max-w-[28rem] items-end justify-center overflow-hidden text-center shadow-lg">
                 <CardHeader floated={false} shadow={false} color="transparent"
                     className="absolute inset-0 m-0 h-full w-full rounded-none">
                     <Image
