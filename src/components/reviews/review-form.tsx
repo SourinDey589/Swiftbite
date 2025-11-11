@@ -15,6 +15,7 @@ import { Star, Loader2, Send, Image as ImageIcon } from "lucide-react";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "../ui/input";
 import { Separator } from "../ui/separator";
+import { useFirestore } from "@/firebase";
 
 const reviewSchema = z.object({
   restaurantRating: z.number().min(1, "Restaurant rating is required."),
@@ -65,6 +66,7 @@ const StarRatingInput = ({ value, onChange }: { value: number; onChange: (value:
 export function ReviewForm({ order, onReviewSubmitted }: ReviewFormProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const firestore = useFirestore();
   const [loading, setLoading] = useState(false);
 
   const form = useForm<ReviewFormValues>({
@@ -88,7 +90,7 @@ export function ReviewForm({ order, onReviewSubmitted }: ReviewFormProps) {
   });
 
   const onSubmit = async (values: ReviewFormValues) => {
-    if (!user) {
+    if (!user || !firestore) {
       toast({ title: "You must be logged in to submit a review.", variant: "destructive" });
       return;
     }
@@ -109,7 +111,7 @@ export function ReviewForm({ order, onReviewSubmitted }: ReviewFormProps) {
     };
 
     try {
-      await submitReview(reviewData);
+      await submitReview(firestore, reviewData);
       toast({
         title: "Review Submitted!",
         description: "Thank you for your valuable feedback.",
