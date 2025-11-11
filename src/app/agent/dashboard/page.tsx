@@ -183,7 +183,7 @@ export default function AgentDashboardPage() {
       });
       return () => unsubscribe();
     }
-  }, [user, isAgent, toast, firestore]);
+  }, [user, isAgent, firestore]);
   
   // Listener for publicly available orders
   useEffect(() => {
@@ -216,7 +216,7 @@ export default function AgentDashboardPage() {
       });
       return () => unsubscribe();
     }
-  }, [user, isAgent, toast, firestore]);
+  }, [user, isAgent, firestore]);
 
   const { requests, activeDeliveries, historicalDeliveries } = useMemo(() => {
     const requests = assignedOrders.filter(o => o.status === 'pending_agent_acceptance');
@@ -635,5 +635,3 @@ export default function AgentDashboardPage() {
     </>
   );
 }
-
-    

@@ -1,5 +1,4 @@
 
-
 import type { Firestore } from 'firebase/firestore';
 import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, Review, ItemReview, AgentApplication, Address, PaymentMethod } from '@/types';
 import { Timestamp } from 'firebase/firestore'; 
@@ -84,10 +83,8 @@ const generateCustomId = (prefix: 'CUS' | 'ORD' | 'USR', zone: string = 'GLOBAL'
 
 
 export const getRestaurants = async (firestore: Firestore): Promise<Restaurant[]> => {
-  if (firestore && firestore.app && firestore.app.options && firestore.app.options.projectId) {
-    // console.log('Firestore initialized with projectId:', firestore.app.options.projectId);
-  } else {
-    console.error('Firestore instance or its options are not available. Check Firebase initialization in src/lib/firebase-config.ts.');
+  if (!firestore) {
+    console.error('Firestore instance is not available for getRestaurants. Check Firebase initialization.');
     return [];
   }
   try {
@@ -711,52 +708,80 @@ export const updateUser = async (firestore: Firestore, userId: string, data: Par
   }
 };
 
-export const createNewAuthUserAndFirestoreDoc = async (firestore: Firestore, authInstance: any, userData: any): Promise<void> => {
+export const createNewAuthUserAndFirestoreDoc = async (firestore: Firestore, auth: any, data: any): Promise<User> => {
+  if (!data.email || !data.password) {
+    throw new Error("Email and password are required to create a new user.");
+  }
+  
+  // This function is now designed to be called by an admin.
+  // It needs an admin-initialized Firebase app to create users.
+  // The logic for this is complex and requires a backend environment.
+  // For this client-side prototype, we'll simulate this and assume admin privileges.
+  // IN A REAL APP: This would be a Cloud Function.
+
+  console.log(`[DB] Admin attempting to create user: ${data.email}`);
+
+  // We have to use a temporary, client-side initialized app to create a user
+  // This is NOT a secure practice for production but is a workaround for this context.
   const { firebaseConfig } = await import('@/lib/firebase-config');
-  // Use a unique name for the temporary app to avoid conflicts
   const tempAppName = `new-user-app-${Date.now()}`;
   const tempApp = initializeApp(firebaseConfig, tempAppName);
   const tempAuth = getAuth(tempApp);
+  
+  let firebaseUser: FirebaseUser;
+  try {
+    const userCredential = await createUserWithEmailAndPassword(tempAuth, data.email, data.password);
+    firebaseUser = userCredential.user;
+    console.log(`[DB] Successfully created auth user ${firebaseUser.uid} in temporary app.`);
+  } catch (error: any) {
+    console.error("[DB] Error creating auth user in temp app:", error);
+    await deleteApp(tempApp);
+    throw new Error(error.message || "Failed to create authentication entry.");
+  } finally {
+    // It's crucial to sign out the newly created user from the temporary client
+    // so the main app's auth state is not affected.
+    if (tempAuth.currentUser) {
+      await tempAuth.signOut();
+    }
+  }
+  
+  // Now, create the Firestore document using the main app's Firestore instance
+  const newUserDoc: User = {
+      uid: firebaseUser.uid,
+      customId: generateCustomId('USR'),
+      email: firebaseUser.email,
+      fullName: data.fullName,
+      phone: data.phone,
+      role: data.role || 'customer',
+      createdAt: new Date(),
+      walletBalance: 0,
+      ...(data.role === 'agent' && {
+          availabilityStatus: 'available',
+          deliveriesCompleted: 0,
+          totalEarnings: 0,
+          pendingPayout: 0,
+          lastPayoutDate: null,
+      }),
+  };
 
   try {
-    // 1. Create the user in Firebase Authentication
-    const userCredential = await createUserWithEmailAndPassword(
-      tempAuth,
-      userData.email,
-      userData.password
-    );
-    const firebaseUser = userCredential.user;
-
-    // 2. Create the user document in Firestore with the new UID and specified role
-    const newUserForDb: User = {
-      uid: firebaseUser.uid,
-      email: firebaseUser.email,
-      fullName: userData.fullName || '',
-      phone: userData.phone || '',
-      createdAt: new Date(),
-      role: userData.role, // Role comes from the admin form
-      // Set default availability status if the new user is an agent
-      ...(userData.role === 'agent' && { 
-        availabilityStatus: 'available',
-        deliveriesCompleted: 0,
-        totalEarnings: 0,
-        pendingPayout: 0,
-        lastPayoutDate: null,
-      }),
-    };
-
-    // This existing function will handle writing to Firestore
-    await createUserDocument(firestore, newUserForDb);
-
-  } catch (error) {
-    // Re-throw the error so the UI can catch it and display a message
-    console.error("Error in createNewAuthUserAndFirestoreDoc:", error);
-    throw error;
-  } finally {
-    // 3. Clean up the temporary app instance
+    const userDocRef = doc(firestore, 'users', firebaseUser.uid);
+    await setDoc(userDocRef, newUserDoc);
+    console.log(`[DB] Successfully created Firestore document for user ${firebaseUser.uid}.`);
+    
+    // Clean up the temporary app
     await deleteApp(tempApp);
+
+    return newUserDoc;
+  } catch (firestoreError) {
+    console.error("[DB] Error creating Firestore document:", firestoreError);
+    // If Firestore doc fails, we should ideally delete the auth user to prevent orphans.
+    // This requires the Admin SDK and a backend function, so we'll skip it here.
+    await deleteApp(tempApp);
+    throw new Error("Auth user was created, but saving the user profile failed.");
   }
 };
+
 
 export const processAgentPayout = async (firestore: Firestore, agentId: string): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
@@ -912,103 +937,66 @@ export const approveApplicationAndCreateRestaurant = async (
   application: RestaurantApplication,
   restaurantData: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>,
 ): Promise<Restaurant> => {
-  const { firebaseConfig } = await import('@/lib/firebase-config');
   if (!application.id || !application.email) {
     throw new Error("Application ID and email are required for approval.");
   }
 
-  // This is the most reliable way to check for a user without the Admin SDK,
-  // assuming the firestore.rules allow the admin to `list` users.
-  const allUsers = await getAllUsers(firestore);
-  const existingUser = allUsers.find(u => u.email === application.email);
+  // Use a transaction for the entire process for atomicity
+  return await runTransaction(firestore, async (transaction) => {
+    // Check if a user with this email already exists
+    const usersCol = collection(firestore, 'users');
+    const userQuery = query(usersCol, where("email", "==", application.email), limit(1));
+    const userSnapshot = await getDocs(userQuery); // Use getDocs within a transaction context
+    const existingUserDoc = userSnapshot.docs[0];
 
-  const batch = writeBatch(firestore);
-  let ownerId: string;
-  let isNewUser = !existingUser;
+    let ownerId: string;
+    const userDocRef = existingUserDoc ? existingUserDoc.ref : doc(usersCol); // Get ref for new user
 
-  if (existingUser) {
-    console.log(`[DB] Found existing user for email ${application.email}. UID: ${existingUser.uid}`);
-    ownerId = existingUser.uid;
-  } else {
-    // If user profile is not in Firestore, we must try to create a new Auth user.
-    // This part can fail if the user is a "ghost" (in Auth, but not Firestore).
-    const tempAppName = `approval-app-${Date.now()}`;
-    const tempApp = initializeApp(firebaseConfig, tempAppName);
-    const tempAuth = getAuth(tempApp);
-    
-    try {
-      console.log("[DB] No user profile found. Attempting to create new Auth user for:", application.email);
-      // Set the applicant's email as their temporary password.
-      const tempPassword = application.email;
-      const userCredential = await createUserWithEmailAndPassword(tempAuth, application.email, tempPassword);
-      ownerId = userCredential.user.uid;
-    } catch (error: any) {
-      // This is the critical error case.
-      if (error.code === 'auth/email-already-in-use') {
-        throw new Error("This applicant's email is already in use by an authenticated account, but their user profile could not be found. Please create the user profile manually in the 'Users' section before approving.");
-      }
-      // Re-throw other creation errors
-      throw new Error(`Failed to create new user account: ${error.message}`);
-    } finally {
-      // Clean up the temporary app instance
-      await deleteApp(tempApp);
+    if (existingUserDoc) {
+      console.log(`[DB] Found existing user for email ${application.email}. UID: ${existingUserDoc.id}`);
+      ownerId = existingUserDoc.id;
+      // Update existing user's profile
+      transaction.update(userDocRef, {
+        role: 'restaurant',
+        fullName: application.ownerName, // Update their name from the application
+        phone: application.phone, // Update phone as well
+      });
+    } else {
+      // User does not exist, this indicates a logic error or a "ghost" auth user.
+      // Client-side cannot create a new auth user reliably and securely during a transaction.
+      // This action should be handled by an admin manually creating the user first.
+      throw new Error(`User with email ${application.email} not found. Please create the user account manually in the 'Users' tab before approving.`);
     }
-  }
 
-  // --- ATOMIC BATCH WRITE ---
-  const restaurantDocRef = doc(collection(firestore, 'restaurants'));
-  const userDocRef = doc(firestore, 'users', ownerId);
-  const appDocRef = doc(firestore, 'restaurant_applications', application.id);
+    // --- Continue with batch write within the transaction ---
+    const restaurantDocRef = doc(collection(firestore, 'restaurants'));
+    const appDocRef = doc(firestore, 'restaurant_applications', application.id);
 
-  // 1. Create the new restaurant document
-  const newRestaurantDocData: Omit<Restaurant, 'id'> = {
-    ...restaurantData,
-    ownerId: ownerId,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
-  batch.set(restaurantDocRef, newRestaurantDocData);
-  
-  // 2. Create or update the user document
-  if (isNewUser) {
-    // If it's a new user, create their full profile document
-    const newUserForDb: User = {
-      uid: ownerId,
-      customId: generateCustomId('USR'),
-      email: application.email,
-      fullName: application.ownerName,
-      phone: application.phone,
+    // 1. Update the user's document to link the new restaurant ID
+    transaction.update(userDocRef, { restaurantId: restaurantDocRef.id });
+
+    // 2. Create the new restaurant document
+    const newRestaurantDocData: Omit<Restaurant, 'id'> = {
+      ...restaurantData,
+      ownerId: ownerId,
       createdAt: new Date(),
-      role: 'restaurant',
-      restaurantId: restaurantDocRef.id,
+      updatedAt: new Date(),
     };
-    batch.set(userDocRef, newUserForDb);
-  } else {
-    // If user already existed, update their role and link them to the new restaurant
-    batch.update(userDocRef, {
-      role: 'restaurant',
-      restaurantId: restaurantDocRef.id,
-      fullName: application.ownerName, // Also update their name from the application
-    });
-  }
-  
-  // 3. Update the application to mark it as approved
-  batch.update(appDocRef, {
-    status: 'approved',
-    updatedAt: Timestamp.now(),
-    assignedUserId: ownerId,
-  });
+    transaction.set(restaurantDocRef, newRestaurantDocData);
 
-  try {
-    await batch.commit();
-    console.log(`[DB] Batch commit successful. Restaurant ID: ${restaurantDocRef.id}, Owner ID: ${ownerId}.`);
-    const newRestaurant = { ...newRestaurantDocData, id: restaurantDocRef.id };
-    return newRestaurant;
-  } catch (error) {
-    console.error("[DB] Final batch commit failed in approveApplicationAndCreateRestaurant:", error);
-    throw new Error('An unexpected error occurred during the final step of the approval process.');
-  }
+    // 3. Update the application to mark it as approved
+    transaction.update(appDocRef, {
+      status: 'approved',
+      updatedAt: Timestamp.now(),
+      assignedUserId: ownerId,
+    });
+    
+    console.log(`[DB] Transaction ready to commit. Restaurant ID: ${restaurantDocRef.id}, Owner ID: ${ownerId}.`);
+
+    return { ...newRestaurantDocData, id: restaurantDocRef.id };
+  });
 };
+
 
 // ===================================
 // == NEW REVIEW SYSTEM FUNCTIONS ==
