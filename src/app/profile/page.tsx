@@ -12,7 +12,7 @@ import * as z from "zod";
 import type { Address, User } from "@/types";
 import { addUserAddress, getUserAddresses, updateUser, topUpUserWallet } from "@/data/db";
 
-import { Loader2, ShieldAlert, User as UserIcon, Mail, Phone, Calendar, Save, Home, PlusCircle, Trash2, Edit, Image as ImageIcon, Wallet } from "lucide-react";
+import { Loader2, ShieldAlert, User as UserIcon, Mail, Phone, Calendar, Save, Home, PlusCircle, Trash2, Edit, Wallet } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -31,6 +31,7 @@ import {
   DialogFooter
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 
 const profileSchema = z.object({
@@ -42,7 +43,7 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 
 
 const addressSchema = z.object({
-    label: z.string().min(2, "Label is too short (e.g., Home, Work)."),
+    label: z.string().min(1, "Please select a label for the address."),
     recipientName: z.string().min(2, "Name is too short"),
     recipientPhone: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Invalid phone number"),
     address: z.string().min(5, "Address is too short"),
@@ -83,7 +84,7 @@ export default function ProfilePage() {
   const addressForm = useForm<AddressFormValues>({
     resolver: zodResolver(addressSchema),
     defaultValues: {
-      label: "",
+      label: "Home",
       recipientName: "",
       recipientPhone: "",
       address: "",
@@ -306,7 +307,36 @@ export default function ProfilePage() {
                             </DialogHeader>
                             <Form {...addressForm}>
                                 <form onSubmit={addressForm.handleSubmit(onAddressSubmit)} className="space-y-4">
-                                    <FormField control={addressForm.control} name="label" render={({ field }) => ( <FormItem><FormLabel>Label</FormLabel><FormControl><Input placeholder="e.g. Home, Office" {...field} /></FormControl><FormMessage /></FormItem> )} />
+                                    <FormField
+                                      control={addressForm.control}
+                                      name="label"
+                                      render={({ field }) => (
+                                        <FormItem className="space-y-3">
+                                          <FormLabel>Address Label</FormLabel>
+                                          <FormControl>
+                                            <RadioGroup
+                                              onValueChange={field.onChange}
+                                              defaultValue={field.value}
+                                              className="flex flex-row gap-4"
+                                            >
+                                              <FormItem className="flex items-center space-x-2">
+                                                <FormControl><RadioGroupItem value="Home" /></FormControl>
+                                                <FormLabel className="font-normal">Home</FormLabel>
+                                              </FormItem>
+                                              <FormItem className="flex items-center space-x-2">
+                                                <FormControl><RadioGroupItem value="Office" /></FormControl>
+                                                <FormLabel className="font-normal">Office</FormLabel>
+                                              </FormItem>
+                                              <FormItem className="flex items-center space-x-2">
+                                                <FormControl><RadioGroupItem value="Other" /></FormControl>
+                                                <FormLabel className="font-normal">Other</FormLabel>
+                                              </FormItem>
+                                            </RadioGroup>
+                                          </FormControl>
+                                          <FormMessage />
+                                        </FormItem>
+                                      )}
+                                    />
                                     <FormField control={addressForm.control} name="recipientName" render={({ field }) => ( <FormItem><FormLabel>Recipient's Name</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem> )} />
                                     <FormField control={addressForm.control} name="recipientPhone" render={({ field }) => ( <FormItem><FormLabel>Recipient's Phone</FormLabel><FormControl><Input placeholder="+1234567890" {...field} /></FormControl><FormMessage /></FormItem> )} />
                                     <FormField control={addressForm.control} name="address" render={({ field }) => ( <FormItem><FormLabel>Street Address</FormLabel><FormControl><Input placeholder="123 Foodie Lane" {...field} /></FormControl><FormMessage /></FormItem> )} />
