@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { firestore, Timestamp } from "@/lib/firebase-config";
-import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { Timestamp, collection, query, where, onSnapshot } from "firebase/firestore";
+import { useFirestore } from "@/firebase";
 import type { Order } from "@/types";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ export default function MyOrdersPage() {
   const { user, isLoggedIn, loading: authLoading } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const firestore = useFirestore(); // Correctly get firestore instance
   
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
@@ -30,7 +31,7 @@ export default function MyOrdersPage() {
   }, [authLoading, isLoggedIn, router]);
 
   useEffect(() => {
-    if (user && isLoggedIn) {
+    if (user && isLoggedIn && firestore) { // Ensure firestore is available
       setLoadingOrders(true);
       const ordersCol = collection(firestore, "orders");
       // The orderBy clause was removed from the query to prevent a composite index requirement.
@@ -71,7 +72,7 @@ export default function MyOrdersPage() {
       // Cleanup listener on component unmount
       return () => unsubscribe();
     }
-  }, [user, isLoggedIn, toast]);
+  }, [user, isLoggedIn, toast, firestore]);
 
   if (authLoading || (isLoggedIn && loadingOrders)) {
     return (
