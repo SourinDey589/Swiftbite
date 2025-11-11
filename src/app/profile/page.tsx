@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -9,7 +10,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import type { Address, User } from "@/types";
-import { addUserAddress, getUserAddresses, updateUser } from "@/data/db";
+import { addUserAddress, getUserAddresses, updateUser, topUpUserWallet } from "@/data/db";
 
 import { Loader2, ShieldAlert, User as UserIcon, Mail, Phone, Calendar, Save, Home, PlusCircle, Trash2, Edit, Image as ImageIcon, Wallet } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -30,7 +31,6 @@ import {
   DialogFooter
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 
 const profileSchema = z.object({
@@ -51,6 +51,12 @@ const addressSchema = z.object({
 });
 type AddressFormValues = z.infer<typeof addressSchema>;
 
+const topUpSchema = z.object({
+  amount: z.coerce.number().positive("Amount must be greater than zero.").min(5, "Minimum top-up is $5."),
+});
+type TopUpFormValues = z.infer<typeof topUpSchema>;
+
+
 export default function ProfilePage() {
   const { user, loading, isLoggedIn, refreshUser } = useAuth();
   const router = useRouter();
@@ -61,6 +67,8 @@ export default function ProfilePage() {
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
   const [isSubmittingAddress, setIsSubmittingAddress] = useState(false);
   const [isAddressDialogOpen, setIsAddressDialogOpen] = useState(false);
+  const [isTopUpDialogOpen, setIsTopUpDialogOpen] = useState(false);
+  const [isToppingUp, setIsToppingUp] = useState(false);
 
 
   const profileForm = useForm<ProfileFormValues>({
@@ -82,6 +90,11 @@ export default function ProfilePage() {
       city: "",
       postalCode: "",
     },
+  });
+  
+  const topUpForm = useForm<TopUpFormValues>({
+    resolver: zodResolver(topUpSchema),
+    defaultValues: { amount: 20 },
   });
 
 
@@ -143,13 +156,21 @@ export default function ProfilePage() {
       }
   }
 
-  const getInitials = (name: string | undefined | null) => {
-    if (!name) return 'U';
-    const names = name.split(' ');
-    if (names.length > 1) {
-      return `${names[0][0]}${names[names.length - 1][0]}`;
+  const onTopUpSubmit = async (values: TopUpFormValues) => {
+    if (!user) return;
+    setIsToppingUp(true);
+    try {
+        // Simulate payment gateway delay
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        await topUpUserWallet(user.uid, values.amount);
+        await refreshUser(); // Refresh user context to get new balance
+        toast({ title: "Success!", description: `$${values.amount.toFixed(2)} has been added to your wallet.` });
+        setIsTopUpDialogOpen(false);
+    } catch (error: any) {
+        toast({ title: "Top-Up Failed", description: error.message, variant: "destructive" });
+    } finally {
+        setIsToppingUp(false);
     }
-    return name[0];
   };
 
 
@@ -203,7 +224,44 @@ export default function ProfilePage() {
                     <p className="text-xs text-muted-foreground">Available for your orders.</p>
                 </CardContent>
                 <CardFooter>
-                    <Button className="w-full" disabled>Top Up Balance</Button>
+                    <Dialog open={isTopUpDialogOpen} onOpenChange={setIsTopUpDialogOpen}>
+                      <DialogTrigger asChild>
+                        <Button className="w-full">Top Up Balance</Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Top Up Your Wallet</DialogTitle>
+                          <DialogDescription>Enter the amount you'd like to add to your SwiftBites balance.</DialogDescription>
+                        </DialogHeader>
+                        <Form {...topUpForm}>
+                           <form onSubmit={topUpForm.handleSubmit(onTopUpSubmit)} className="space-y-4">
+                                <FormField
+                                    control={topUpForm.control}
+                                    name="amount"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Amount (USD)</FormLabel>
+                                            <FormControl>
+                                                <div className="relative">
+                                                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                                                  <Input type="number" step="1" min="5" className="pl-6" {...field} />
+                                                </div>
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <DialogFooter>
+                                    <DialogClose asChild><Button type="button" variant="ghost">Cancel</Button></DialogClose>
+                                    <Button type="submit" disabled={isToppingUp}>
+                                      {isToppingUp ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                                      Add to Balance
+                                    </Button>
+                                </DialogFooter>
+                           </form>
+                        </Form>
+                      </DialogContent>
+                    </Dialog>
                 </CardFooter>
             </Card>
         </div>
@@ -300,7 +358,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    
-
-    

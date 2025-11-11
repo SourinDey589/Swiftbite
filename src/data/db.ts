@@ -745,6 +745,33 @@ export const processAgentPayout = async (agentId: string): Promise<void> => {
   }
 };
 
+// =================================
+// == WALLET MANAGEMENT FUNCTIONS ==
+// =================================
+export const topUpUserWallet = async (userId: string, amount: number): Promise<void> => {
+  if (!firestore) throw new Error("Firestore not initialized");
+  if (!userId) throw new Error("User ID is required.");
+  if (amount <= 0) throw new Error("Top-up amount must be positive.");
+
+  const userDocRef = doc(firestore, 'users', userId);
+
+  try {
+    await updateDoc(userDocRef, {
+      walletBalance: increment(amount),
+    });
+    console.log(`[DB] Successfully topped up wallet for user ${userId} by $${amount}`);
+  } catch (error: any) {
+    console.error(`[DB] Error topping up wallet for user ${userId}:`, error);
+    const permissionError = new FirestorePermissionError({
+      path: userDocRef.path,
+      operation: 'update',
+      requestResourceData: { walletBalance: `increment(${amount})` },
+    });
+    errorEmitter.emit('permission-error', permissionError);
+    throw error;
+  }
+};
+
 
 // === NEW RESTAURANT-FOCUSED FUNCTIONS ===
 
