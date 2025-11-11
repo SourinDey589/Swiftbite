@@ -42,6 +42,9 @@ service cloud.firestore {
     match /orders/{document=**} {
         // ADMINS: Allow admins to list all orders for the dashboard.
         allow list, read: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+        
+        // AGENTS: Allow agents to list orders that are ready for pickup.
+        allow list: if isAgent() && request.query.resource.data.status == 'ready_for_pickup';
     }
 
     match /orders/{orderId} {
