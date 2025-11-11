@@ -501,7 +501,6 @@ export const getOrderById = async (firestore: Firestore, orderId: string, viewer
 export const createOrder = async (firestore: Firestore, orderData: Omit<Order, 'id' | 'orderDate' | 'status' | 'updatedAt' | 'ownerId'>): Promise<Order> => {
     if (!firestore) throw new Error("Firestore not initialized");
 
-    const newOrderId = generateCustomId('ORD', 'NYC');
     const restaurant = await getRestaurantById(firestore, orderData.restaurantId);
     if (!restaurant) {
         // Since we are creating orders for each sub-cart, it's better to just throw.
@@ -708,7 +707,7 @@ export const updateUser = async (firestore: Firestore, userId: string, data: Par
   }
 };
 
-export const createNewAuthUserAndFirestoreDoc = async (firestore: Firestore, auth: any, data: any): Promise<User> => {
+export const createNewAuthUserAndFirestoreDoc = async (firestore: Firestore, adminUser: User, data: any): Promise<User> => {
   if (!data.email || !data.password) {
     throw new Error("Email and password are required to create a new user.");
   }

@@ -4,7 +4,7 @@
 import React, { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
-import { auth } from "@/lib/firebase-config";
+import { useAuth as useFirebaseAuth } from "@/firebase";
 import { getUserDocument, createUserDocument } from "@/data/db";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@/types";
@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Image from "next/image";
 import { Button } from "../ui/button";
 import { Chrome, Facebook } from "lucide-react";
+import { useFirestore } from "@/firebase";
 
 
 interface AuthTabsProps {
@@ -29,6 +30,8 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
+  const auth = useFirebaseAuth();
+  const firestore = useFirestore();
 
   const handleAuthSubmit = async (values: AuthFormValues) => {
     setLoading(true);
@@ -43,7 +46,6 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
         const firebaseUser = userCredential.user;
 
         // Step 2: Create the Firestore document directly from the client.
-        // The user is now authenticated, so this should pass security rules.
         const newUserForDb: User = {
           uid: firebaseUser.uid,
           email: firebaseUser.email,
@@ -52,7 +54,7 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
           createdAt: new Date(),
           role: 'customer',
         };
-        await createUserDocument(newUserForDb);
+        await createUserDocument(firestore, newUserForDb);
 
         toast({
           title: "Welcome aboard!",
@@ -63,7 +65,7 @@ export function AuthTabs({ defaultMode }: AuthTabsProps) {
         // Login logic
         const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
         const firebaseUser = userCredential.user;
-        const firestoreUser = await getUserDocument(firebaseUser.uid);
+        const firestoreUser = await getUserDocument(firestore, firebaseUser.uid);
 
         let redirectUrl = searchParams.get("redirect") || "/";
 
