@@ -230,7 +230,7 @@ export default function AgentDashboardPage() {
   }, [assignedOrders]);
 
   const handleAcceptOrder = async (orderId: string) => {
-    if (!user) return;
+    if (!user || !firestore) return;
     setProcessingOrderId(orderId);
     try {
       await agentAcceptOrder(firestore, orderId, user.uid);
@@ -243,7 +243,7 @@ export default function AgentDashboardPage() {
   };
 
   const handleRejectOrder = async (orderId: string) => {
-    if (!user) return;
+    if (!user || !firestore) return;
     setProcessingOrderId(orderId);
     try {
       await agentRejectOrder(firestore, orderId, user.uid);
@@ -256,7 +256,7 @@ export default function AgentDashboardPage() {
   };
   
   const handleClaimOrder = async (order: Order) => {
-    if (!user) return;
+    if (!user || !firestore) return;
     setProcessingOrderId(order.id);
     try {
       await agentClaimOrder(firestore, order.id, user);
@@ -273,7 +273,7 @@ export default function AgentDashboardPage() {
   };
 
   const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
-    if (!user) return;
+    if (!user || !firestore) return;
     setProcessingOrderId(orderId);
     try {
       await agentUpdateOrderStatus(firestore, orderId, user.uid, newStatus);
