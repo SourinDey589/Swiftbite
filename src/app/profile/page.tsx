@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -12,7 +11,7 @@ import * as z from "zod";
 import type { Address, User } from "@/types";
 import { addUserAddress, getUserAddresses, updateUser, topUpUserWallet } from "@/data/db";
 
-import { Loader2, ShieldAlert, User as UserIcon, Mail, Phone, Calendar, Save, Home, PlusCircle, Trash2, Edit, Wallet } from "lucide-react";
+import { Loader2, ShieldAlert, User as UserIcon, Mail, Phone, Calendar, Save, Home, PlusCircle, Trash2, Edit, Wallet, ImageIcon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -388,3 +387,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    
