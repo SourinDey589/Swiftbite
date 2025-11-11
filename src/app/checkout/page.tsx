@@ -27,6 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
+import { useFirestore } from "@/firebase";
 
 
 const deliverySchema = z.object({
@@ -45,6 +46,7 @@ export default function CheckoutPage() {
   const { user, isLoggedIn } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const firestore = useFirestore();
   const [loading, setLoading] = useState(false);
   const [deliveryFor, setDeliveryFor] = useState<'self' | 'other'>('self');
 
@@ -64,9 +66,9 @@ export default function CheckoutPage() {
   }, [isLoggedIn, totalItems, router, toast]);
   
   useEffect(() => {
-    if (user) {
+    if (user && firestore) {
         setLoadingAddresses(true);
-        getUserAddresses(user.uid)
+        getUserAddresses(firestore, user.uid)
             .then(addresses => {
                 setSavedAddresses(addresses);
                 if (addresses.length > 0) {
@@ -76,7 +78,7 @@ export default function CheckoutPage() {
             .catch(err => toast({ title: "Could not load saved addresses", variant: "destructive" }))
             .finally(() => setLoadingAddresses(false));
     }
-  }, [user, toast]);
+  }, [user, toast, firestore]);
 
 
   const form = useForm<DeliveryFormValues>({

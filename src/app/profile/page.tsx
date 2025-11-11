@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { useFirestore } from "@/firebase";
 
 
 const profileSchema = z.object({
@@ -61,6 +62,7 @@ export default function ProfilePage() {
   const { user, loading, isLoggedIn, refreshUser } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const firestore = useFirestore();
 
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [loadingAddresses, setLoadingAddresses] = useState(true);
@@ -114,9 +116,9 @@ export default function ProfilePage() {
   }, [loading, isLoggedIn, router, user, profileForm]);
 
   useEffect(() => {
-    if (user) {
+    if (user && firestore) {
       setLoadingAddresses(true);
-      getUserAddresses(user.uid)
+      getUserAddresses(firestore, user.uid)
         .then(setAddresses)
         .catch(err => {
           console.error(err);
@@ -124,13 +126,13 @@ export default function ProfilePage() {
         })
         .finally(() => setLoadingAddresses(false));
     }
-  }, [user, toast]);
+  }, [user, toast, firestore]);
 
   const onProfileSubmit = async (values: ProfileFormValues) => {
     if (!user) return;
     setIsSubmittingProfile(true);
     try {
-      await updateUser(user.uid, values);
+      await updateUser(firestore, user.uid, values);
       await refreshUser(); // Refresh the user context
       toast({ title: "Profile Updated!", description: "Your details have been saved." });
     } catch (error: any) {
@@ -144,7 +146,7 @@ export default function ProfilePage() {
       if (!user) return;
       setIsSubmittingAddress(true);
       try {
-          const newAddress = await addUserAddress(user.uid, values);
+          const newAddress = await addUserAddress(firestore, user.uid, values);
           setAddresses(prev => [newAddress, ...prev]);
           toast({ title: "Address Saved!", description: `The address "${values.label}" has been added.`});
           setIsAddressDialogOpen(false);
@@ -162,7 +164,7 @@ export default function ProfilePage() {
     try {
         // Simulate payment gateway delay
         await new Promise(resolve => setTimeout(resolve, 1500));
-        await topUpUserWallet(user.uid, values.amount);
+        await topUpUserWallet(firestore, user.uid, values.amount);
         await refreshUser(); // Refresh user context to get new balance
         toast({ title: "Success!", description: `$${values.amount.toFixed(2)} has been added to your wallet.` });
         setIsTopUpDialogOpen(false);
@@ -387,5 +389,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    
