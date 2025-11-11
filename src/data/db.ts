@@ -1,7 +1,7 @@
 
 
 import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, Review, ItemReview, AgentApplication, Address, PaymentMethod } from '@/types';
-import { firestore, firebaseConfig, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
+import { firestore, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
 import { initializeApp, deleteApp, type User as FirebaseUser } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged } from 'firebase/auth';
 import {
@@ -712,6 +712,7 @@ export const updateUser = async (userId: string, data: Partial<User>): Promise<v
 };
 
 export const createNewAuthUserAndFirestoreDoc = async (userData: any): Promise<void> => {
+  const { firebaseConfig } = await import('@/lib/firebase-config');
   // Use a unique name for the temporary app to avoid conflicts
   const tempAppName = `new-user-app-${Date.now()}`;
   const tempApp = initializeApp(firebaseConfig, tempAppName);
@@ -910,6 +911,7 @@ export const approveApplicationAndCreateRestaurant = async (
   application: RestaurantApplication,
   restaurantData: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>,
 ): Promise<Restaurant> => {
+  const { firebaseConfig } = await import('@/lib/firebase-config');
   if (!application.id || !application.email) {
     throw new Error("Application ID and email are required for approval.");
   }

@@ -14,17 +14,20 @@ export const firebaseConfig = {
   measurementId: "G-352866DX7S"
 };
 
-// Singleton pattern to initialize Firebase app
-const getFirebaseApp = (): FirebaseApp => {
-  if (!getApps().length) {
-    return initializeApp(firebaseConfig);
-  }
-  return getApp();
-};
+let app: FirebaseApp;
+let auth: Auth;
+let firestore: Firestore;
 
-const app = getFirebaseApp();
-const auth = getAuth(app);
-const firestore = getFirestore(app);
+if (typeof window !== "undefined" && !getApps().length) {
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  firestore = getFirestore(app);
+} else if (getApps().length) {
+  app = getApp();
+  auth = getAuth(app);
+  firestore = getFirestore(app);
+}
 
 // Export the singleton instances
+// @ts-ignore
 export { app, auth, firestore, Timestamp };
