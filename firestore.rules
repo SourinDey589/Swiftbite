@@ -13,6 +13,8 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
+      // Admins can create a new user document.
+      allow create: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
       // Users can read and update their own profile.
       allow read, update: if isOwner(userId);
       // Admins can read and update any user profile.
