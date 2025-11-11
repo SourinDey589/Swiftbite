@@ -1,7 +1,8 @@
 
 
+import type { Firestore } from 'firebase/firestore';
 import type { Restaurant, Order, MenuItem, User, OrderStatus, UserRole, AgentAvailabilityStatus, VerificationStatus, RestaurantApplication, Review, ItemReview, AgentApplication, Address, PaymentMethod } from '@/types';
-import { firestore, Timestamp } from '@/lib/firebase-config'; // Import firebaseConfig
+import { Timestamp } from 'firebase/firestore'; 
 import { initializeApp, deleteApp, type User as FirebaseUser } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged } from 'firebase/auth';
 import {
@@ -82,7 +83,7 @@ const generateCustomId = (prefix: 'CUS' | 'ORD' | 'USR', zone: string = 'GLOBAL'
 };
 
 
-export const getRestaurants = async (): Promise<Restaurant[]> => {
+export const getRestaurants = async (firestore: Firestore): Promise<Restaurant[]> => {
   if (firestore && firestore.app && firestore.app.options && firestore.app.options.projectId) {
     // console.log('Firestore initialized with projectId:', firestore.app.options.projectId);
   } else {
@@ -99,7 +100,7 @@ export const getRestaurants = async (): Promise<Restaurant[]> => {
   }
 };
 
-export const getRestaurantById = async (id: string): Promise<Restaurant | undefined> => {
+export const getRestaurantById = async (firestore: Firestore, id: string): Promise<Restaurant | undefined> => {
   if (!id) {
     console.error("getRestaurantById: id is undefined or empty");
     return undefined;
@@ -117,7 +118,7 @@ export const getRestaurantById = async (id: string): Promise<Restaurant | undefi
 };
 
 
-export const addRestaurant = async (data: Omit<Restaurant, 'id'>): Promise<Restaurant> => {
+export const addRestaurant = async (firestore: Firestore, data: Omit<Restaurant, 'id'>): Promise<Restaurant> => {
   console.log("[DB] Attempting to add restaurant with data:", data);
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for addRestaurant.');
@@ -159,7 +160,7 @@ export const addRestaurant = async (data: Omit<Restaurant, 'id'>): Promise<Resta
   }
 };
 
-export const updateRestaurant = async (restaurantId: string, data: Partial<Omit<Restaurant, 'id'>>): Promise<void> => {
+export const updateRestaurant = async (firestore: Firestore, restaurantId: string, data: Partial<Omit<Restaurant, 'id'>>): Promise<void> => {
   console.log(`[DB] Attempting to update restaurant ${restaurantId} with data:`, data);
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for updateRestaurant.');
@@ -189,7 +190,7 @@ export const updateRestaurant = async (restaurantId: string, data: Partial<Omit<
     });
 };
 
-export const updateRestaurantStatus = async (restaurantId: string, status: VerificationStatus): Promise<void> => {
+export const updateRestaurantStatus = async (firestore: Firestore, restaurantId: string, status: VerificationStatus): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
   if (!restaurantId) throw new Error('Restaurant ID is required.');
   const restaurantDocRef = doc(firestore, 'restaurants', restaurantId);
@@ -200,7 +201,7 @@ export const updateRestaurantStatus = async (restaurantId: string, status: Verif
 };
 
 
-export const deleteRestaurant = async (restaurantId: string): Promise<void> => {
+export const deleteRestaurant = async (firestore: Firestore, restaurantId: string): Promise<void> => {
   console.log(`[DB] Attempting to delete restaurant with ID: ${restaurantId}`);
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for deleteRestaurant.');
@@ -220,7 +221,7 @@ export const deleteRestaurant = async (restaurantId: string): Promise<void> => {
   }
 };
 
-export const getAllOrdersForAdmin = async (): Promise<Order[]> => {
+export const getAllOrdersForAdmin = async (firestore: Firestore): Promise<Order[]> => {
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for getAllOrdersForAdmin.');
     return [];
@@ -250,7 +251,7 @@ export const getAllOrdersForAdmin = async (): Promise<Order[]> => {
 };
 
 
-export const updateOrderStatus = async (orderId: string, newStatus: OrderStatus): Promise<void> => {
+export const updateOrderStatus = async (firestore: Firestore, orderId: string, newStatus: OrderStatus): Promise<void> => {
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for updateOrderStatus.');
     throw new Error('Firestore not initialized');
@@ -276,6 +277,7 @@ export const updateOrderStatus = async (orderId: string, newStatus: OrderStatus)
 // This function provides a secure way for a restaurant owner to update an order's status.
 // The security is handled entirely by Firestore rules, not by this function.
 export const restaurantUpdateOrderStatus = async (
+  firestore: Firestore,
   orderId: string,
   newStatus: OrderStatus,
   ownerId: string
@@ -306,7 +308,7 @@ export const restaurantUpdateOrderStatus = async (
 };
 
 
-export const assignAgentToOrder = async (orderId: string, agentId: string, agentName: string): Promise<void> => {
+export const assignAgentToOrder = async (firestore: Firestore, orderId: string, agentId: string, agentName: string): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
   if (!orderId || !agentId || !agentName) throw new Error('Order ID, Agent ID, and Agent Name are required.');
   console.log(`[DB] Assigning agent ${agentName} (ID: ${agentId}) to order ${orderId}`);
@@ -325,7 +327,7 @@ export const assignAgentToOrder = async (orderId: string, agentId: string, agent
   }
 };
 
-export const agentAcceptOrder = async (orderId: string, agentId: string): Promise<void> => {
+export const agentAcceptOrder = async (firestore: Firestore, orderId: string, agentId: string): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
   console.log(`[DB] Agent ${agentId} accepting order ${orderId}`);
   try {
@@ -345,7 +347,7 @@ export const agentAcceptOrder = async (orderId: string, agentId: string): Promis
   }
 };
 
-export const agentRejectOrder = async (orderId: string, agentId: string): Promise<void> => {
+export const agentRejectOrder = async (firestore: Firestore, orderId: string, agentId: string): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
   console.log(`[DB] Agent ${agentId} rejecting order ${orderId}`);
   try {
@@ -364,7 +366,7 @@ export const agentRejectOrder = async (orderId: string, agentId: string): Promis
 };
 
 // New function for agents to claim an unassigned order
-export const agentClaimOrder = async (orderId: string, agent: User): Promise<void> => {
+export const agentClaimOrder = async (firestore: Firestore, orderId: string, agent: User): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
   if (!agent.uid || !agent.fullName) throw new Error('Agent details are incomplete.');
 
@@ -405,7 +407,7 @@ export const agentClaimOrder = async (orderId: string, agent: User): Promise<voi
 };
 
 
-export const agentUpdateOrderStatus = async (orderId: string, agentId: string, newStatus: OrderStatus): Promise<void> => {
+export const agentUpdateOrderStatus = async (firestore: Firestore, orderId: string, agentId: string, newStatus: OrderStatus): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
   console.log(`[DB] Agent ${agentId} updating order ${orderId} to status ${newStatus}`);
 
@@ -454,7 +456,7 @@ export const agentUpdateOrderStatus = async (orderId: string, agentId: string, n
   }
 };
 
-export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
+export const getOrdersByUserId = async (firestore: Firestore, userId: string): Promise<Order[]> => {
   if (!userId) return [];
   const ordersCol = collection(firestore, 'orders');
   const qOrders = query(ordersCol, where('userId', '==', userId));
@@ -466,7 +468,7 @@ export const getOrdersByUserId = async (userId: string): Promise<Order[]> => {
 };
 
 
-export const getOrderById = async (orderId: string, viewerId?: string, isAdmin: boolean = false): Promise<Order | undefined> => {
+export const getOrderById = async (firestore: Firestore, orderId: string, viewerId?: string, isAdmin: boolean = false): Promise<Order | undefined> => {
   if (!orderId) {
     console.error("getOrderById: orderId is undefined or empty");
     return undefined;
@@ -485,7 +487,7 @@ export const getOrderById = async (orderId: string, viewerId?: string, isAdmin: 
 
   if (isAdmin || isViewerTheCustomer) {
     try {
-      const customer = await getUserDocument(order.userId);
+      const customer = await getUserDocument(firestore, order.userId);
       if (customer) {
         order.customer = customer;
       }
@@ -499,11 +501,11 @@ export const getOrderById = async (orderId: string, viewerId?: string, isAdmin: 
 
 
 
-export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 'status' | 'updatedAt' | 'ownerId'>): Promise<Order> => {
+export const createOrder = async (firestore: Firestore, orderData: Omit<Order, 'id' | 'orderDate' | 'status' | 'updatedAt' | 'ownerId'>): Promise<Order> => {
     if (!firestore) throw new Error("Firestore not initialized");
 
     const newOrderId = generateCustomId('ORD', 'NYC');
-    const restaurant = await getRestaurantById(orderData.restaurantId);
+    const restaurant = await getRestaurantById(firestore, orderData.restaurantId);
     if (!restaurant) {
         // Since we are creating orders for each sub-cart, it's better to just throw.
         throw new Error(`Restaurant with ID ${orderData.restaurantId} not found.`);
@@ -563,7 +565,7 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
     }
 };
 
-export const createUserDocument = async (userData: User): Promise<void> => {
+export const createUserDocument = async (firestore: Firestore, userData: User): Promise<void> => {
   if (!userData.uid) {
     console.error("CreateUserDocument Error: User UID is missing in userData.");
     throw new Error("User UID is required to create user document.");
@@ -608,7 +610,7 @@ export const createUserDocument = async (userData: User): Promise<void> => {
 };
 
 
-export const getUserDocument = async (uid: string): Promise<User | null> => {
+export const getUserDocument = async (firestore: Firestore, uid: string): Promise<User | null> => {
   if (!uid) {
     console.error("[DB] getUserDocument: UID is missing.");
     return null;
@@ -630,7 +632,7 @@ export const getUserDocument = async (uid: string): Promise<User | null> => {
   }
 };
 
-export const getAllUsers = async (): Promise<User[]> => {
+export const getAllUsers = async (firestore: Firestore): Promise<User[]> => {
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for getAllUsers.');
     return [];
@@ -647,7 +649,7 @@ export const getAllUsers = async (): Promise<User[]> => {
   }
 };
 
-export const getUsersByRole = async (role: UserRole): Promise<User[]> => {
+export const getUsersByRole = async (firestore: Firestore, role: UserRole): Promise<User[]> => {
   if (!firestore) return [];
   console.log(`[DB] Fetching users with role: ${role}`);
   const usersCol = collection(firestore, 'users');
@@ -658,7 +660,7 @@ export const getUsersByRole = async (role: UserRole): Promise<User[]> => {
 };
 
 
-export const getAvailableAgents = async (): Promise<User[]> => {
+export const getAvailableAgents = async (firestore: Firestore): Promise<User[]> => {
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for getAvailableAgents.');
     return [];
@@ -677,7 +679,7 @@ export const getAvailableAgents = async (): Promise<User[]> => {
   }
 };
 
-export const updateUser = async (userId: string, data: Partial<User>): Promise<void> => {
+export const updateUser = async (firestore: Firestore, userId: string, data: Partial<User>): Promise<void> => {
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for updateUser.');
     throw new Error('Firestore not initialized');
@@ -709,7 +711,7 @@ export const updateUser = async (userId: string, data: Partial<User>): Promise<v
   }
 };
 
-export const createNewAuthUserAndFirestoreDoc = async (userData: any): Promise<void> => {
+export const createNewAuthUserAndFirestoreDoc = async (firestore: Firestore, authInstance: any, userData: any): Promise<void> => {
   const { firebaseConfig } = await import('@/lib/firebase-config');
   // Use a unique name for the temporary app to avoid conflicts
   const tempAppName = `new-user-app-${Date.now()}`;
@@ -744,7 +746,7 @@ export const createNewAuthUserAndFirestoreDoc = async (userData: any): Promise<v
     };
 
     // This existing function will handle writing to Firestore
-    await createUserDocument(newUserForDb);
+    await createUserDocument(firestore, newUserForDb);
 
   } catch (error) {
     // Re-throw the error so the UI can catch it and display a message
@@ -756,7 +758,7 @@ export const createNewAuthUserAndFirestoreDoc = async (userData: any): Promise<v
   }
 };
 
-export const processAgentPayout = async (agentId: string): Promise<void> => {
+export const processAgentPayout = async (firestore: Firestore, agentId: string): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
   if (!agentId) throw new Error('Agent ID is required to process a payout.');
   console.log(`[DB] Processing payout for agent ${agentId}`);
@@ -778,7 +780,7 @@ export const processAgentPayout = async (agentId: string): Promise<void> => {
 // =================================
 // == WALLET MANAGEMENT FUNCTIONS ==
 // =================================
-export const topUpUserWallet = async (userId: string, amount: number): Promise<void> => {
+export const topUpUserWallet = async (firestore: Firestore, userId: string, amount: number): Promise<void> => {
   if (!firestore) throw new Error("Firestore not initialized");
   if (!userId) throw new Error("User ID is required.");
   if (amount <= 0) throw new Error("Top-up amount must be positive.");
@@ -805,7 +807,7 @@ export const topUpUserWallet = async (userId: string, amount: number): Promise<v
 
 // === NEW RESTAURANT-FOCUSED FUNCTIONS ===
 
-export const getRestaurantByOwnerId = async (ownerId: string): Promise<Restaurant | null> => {
+export const getRestaurantByOwnerId = async (firestore: Firestore, ownerId: string): Promise<Restaurant | null> => {
   if (!firestore || !ownerId) return null;
   const restaurantsCol = collection(firestore, 'restaurants');
   const q = query(restaurantsCol, where('ownerId', '==', ownerId), limit(1));
@@ -816,7 +818,7 @@ export const getRestaurantByOwnerId = async (ownerId: string): Promise<Restauran
   return transformDocument<Restaurant>(snapshot.docs[0]);
 };
 
-export const getRestaurantsByOwnerId = async (ownerId: string): Promise<Restaurant[]> => {
+export const getRestaurantsByOwnerId = async (firestore: Firestore, ownerId: string): Promise<Restaurant[]> => {
   if (!firestore || !ownerId) return [];
   const restaurantsCol = collection(firestore, 'restaurants');
   const q = query(restaurantsCol, where('ownerId', '==', ownerId));
@@ -828,7 +830,7 @@ export const getRestaurantsByOwnerId = async (ownerId: string): Promise<Restaura
 };
 
 
-export const createRestaurantApplication = async (applicationData: Omit<RestaurantApplication, 'id' | 'status' | 'createdAt'>): Promise<void> => {
+export const createRestaurantApplication = async (firestore: Firestore, applicationData: Omit<RestaurantApplication, 'id' | 'status' | 'createdAt'>): Promise<void> => {
   if (!firestore) {
     throw new Error('Firestore not initialized');
   }
@@ -851,7 +853,7 @@ export const createRestaurantApplication = async (applicationData: Omit<Restaura
   }
 };
 
-export const getPendingRestaurantApplications = async (): Promise<RestaurantApplication[]> => {
+export const getPendingRestaurantApplications = async (firestore: Firestore): Promise<RestaurantApplication[]> => {
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for getPendingRestaurantApplications.');
     return [];
@@ -868,7 +870,7 @@ export const getPendingRestaurantApplications = async (): Promise<RestaurantAppl
   }
 };
 
-export const getApplicationById = async (id: string): Promise<RestaurantApplication | null> => {
+export const getApplicationById = async (firestore: Firestore, id: string): Promise<RestaurantApplication | null> => {
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for getApplicationById.');
     return null;
@@ -887,7 +889,7 @@ export const getApplicationById = async (id: string): Promise<RestaurantApplicat
   }
 };
 
-export const updateRestaurantApplicationStatus = async (applicationId: string, status: 'approved' | 'rejected'): Promise<void> => {
+export const updateRestaurantApplicationStatus = async (firestore: Firestore, applicationId: string, status: 'approved' | 'rejected'): Promise<void> => {
   if (!firestore) throw new Error('Firestore not initialized');
   if (!applicationId) throw new Error('Application ID is required.');
   
@@ -906,6 +908,7 @@ export const updateRestaurantApplicationStatus = async (applicationId: string, s
  * @returns The newly created restaurant object.
  */
 export const approveApplicationAndCreateRestaurant = async (
+  firestore: Firestore,
   application: RestaurantApplication,
   restaurantData: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>,
 ): Promise<Restaurant> => {
@@ -916,7 +919,7 @@ export const approveApplicationAndCreateRestaurant = async (
 
   // This is the most reliable way to check for a user without the Admin SDK,
   // assuming the firestore.rules allow the admin to `list` users.
-  const allUsers = await getAllUsers();
+  const allUsers = await getAllUsers(firestore);
   const existingUser = allUsers.find(u => u.email === application.email);
 
   const batch = writeBatch(firestore);
@@ -1011,7 +1014,7 @@ export const approveApplicationAndCreateRestaurant = async (
 // == NEW REVIEW SYSTEM FUNCTIONS ==
 // ===================================
 
-export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>): Promise<Review> => {
+export const submitReview = async (firestore: Firestore, reviewData: Omit<Review, 'id' | 'createdAt'>): Promise<Review> => {
     if (!firestore) throw new Error("Firestore not initialized");
 
     const restaurantRef = doc(firestore, 'restaurants', reviewData.restaurantId);
@@ -1089,7 +1092,7 @@ export const submitReview = async (reviewData: Omit<Review, 'id' | 'createdAt'>)
 };
 
 
-export const addReviewResponse = async (reviewId: string, responseText: string): Promise<void> => {
+export const addReviewResponse = async (firestore: Firestore, reviewId: string, responseText: string): Promise<void> => {
   if (!firestore) throw new Error("Firestore not initialized");
   if (!reviewId || !responseText) throw new Error("Review ID and response text are required.");
 
@@ -1119,7 +1122,7 @@ export const addReviewResponse = async (reviewId: string, responseText: string):
 };
 
 
-export const getReviewForOrder = async (orderId: string): Promise<Review | null> => {
+export const getReviewForOrder = async (firestore: Firestore, orderId: string): Promise<Review | null> => {
   if (!firestore) return null;
   try {
     const reviewsCol = collection(firestore, 'reviews');
@@ -1136,7 +1139,7 @@ export const getReviewForOrder = async (orderId: string): Promise<Review | null>
   }
 };
 
-export const getReviewsForRestaurant = async (restaurantId: string): Promise<Review[]> => {
+export const getReviewsForRestaurant = async (firestore: Firestore, restaurantId: string): Promise<Review[]> => {
   if (!firestore) return [];
   const reviewsCol = collection(firestore, 'reviews');
   const q = query(reviewsCol, where('restaurantId', '==', restaurantId), orderBy('createdAt', 'desc'));
@@ -1145,7 +1148,7 @@ export const getReviewsForRestaurant = async (restaurantId: string): Promise<Rev
 };
 
 
-export const getRecentReviews = async (count: number = 5): Promise<Review[]> => {
+export const getRecentReviews = async (firestore: Firestore, count: number = 5): Promise<Review[]> => {
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for getRecentReviews.');
     return [];
@@ -1165,7 +1168,7 @@ export const getRecentReviews = async (count: number = 5): Promise<Review[]> => 
 // == NEW AGENT ONBOARDING FUNCTIONS ==
 // ===================================
 
-export const createAgentApplication = async (applicationData: Omit<AgentApplication, 'id' | 'status' | 'createdAt'>): Promise<void> => {
+export const createAgentApplication = async (firestore: Firestore, applicationData: Omit<AgentApplication, 'id' | 'status' | 'createdAt'>): Promise<void> => {
   if (!firestore) {
     throw new Error('Firestore not initialized');
   }
@@ -1186,7 +1189,7 @@ export const createAgentApplication = async (applicationData: Omit<AgentApplicat
   }
 };
 
-export const getAgentApplications = async (): Promise<AgentApplication[]> => {
+export const getAgentApplications = async (firestore: Firestore): Promise<AgentApplication[]> => {
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for getAgentApplications.');
     return [];
@@ -1207,7 +1210,7 @@ export const getAgentApplications = async (): Promise<AgentApplication[]> => {
 // == NEW ADDRESS BOOK FUNCTIONS ==
 // ===================================
 
-export const addUserAddress = async (userId: string, addressData: Omit<Address, 'id' | 'userId' | 'createdAt'>): Promise<Address> => {
+export const addUserAddress = async (firestore: Firestore, userId: string, addressData: Omit<Address, 'id' | 'userId' | 'createdAt'>): Promise<Address> => {
   if (!firestore) throw new Error("Firestore not initialized");
 
   const newAddressData = {
@@ -1233,7 +1236,7 @@ export const addUserAddress = async (userId: string, addressData: Omit<Address, 
   return { id: docRef.id, ...newAddressData, createdAt: (newAddressData.createdAt as Timestamp).toDate() };
 };
 
-export const getUserAddresses = async (userId: string): Promise<Address[]> => {
+export const getUserAddresses = async (firestore: Firestore, userId: string): Promise<Address[]> => {
   if (!firestore) {
     console.error('[DB] Firestore instance is not available for getUserAddresses.');
     return [];
