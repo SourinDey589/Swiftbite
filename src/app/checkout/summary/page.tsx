@@ -20,7 +20,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useMemo } from "react";
 import { Loader2, ShieldCheck, Lock, ArrowLeft, CreditCard, Wallet, Banknote, Truck } from "lucide-react";
-import { createOrder, getRestaurantById } from "@/data/db";
+import { createOrder } from "@/data/db";
 import type { OrderItem, PaymentMethod } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
@@ -44,7 +44,7 @@ const paymentSchema = z.object({
 type PaymentFormValues = z.infer<typeof paymentSchema>;
 
 export default function CheckoutSummaryPage() {
-  const { cartItems, totalPrice, totalItems, clearCart } = useCart();
+  const { subCarts, totalPrice, totalItems, clearCart } = useCart();
   const { user, isLoggedIn, refreshUser } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -74,10 +74,17 @@ export default function CheckoutSummaryPage() {
     },
   });
   
+  const deliveryFeePerRestaurant = 2.99;
+  const taxRate = 0.08;
+
+  const totalDeliveryFee = subCarts.length * deliveryFeePerRestaurant;
+  const totalTaxes = totalPrice * taxRate;
+  const grandTotal = totalPrice + totalDeliveryFee + totalTaxes;
+
   const orderTotal = useMemo(() => {
     // Consistent total calculation
-    return totalPrice + 2.99 + totalPrice * 0.08;
-  }, [totalPrice]);
+    return grandTotal;
+  }, [grandTotal]);
 
   const isWalletDisabled = useMemo(() => {
     if (!user || user.walletBalance === undefined) return true;
@@ -86,7 +93,7 @@ export default function CheckoutSummaryPage() {
 
 
   const onSubmit = async (values: PaymentFormValues) => {
-    if (!user || !deliveryDetails || cartItems.length === 0) return;
+    if (!user || !deliveryDetails || subCarts.length === 0) return;
     
     if (values.paymentMethod === 'wallet' && isWalletDisabled) {
         toast({ title: "Insufficient Balance", description: "Your wallet balance is too low for this order.", variant: "destructive" });
@@ -100,42 +107,40 @@ export default function CheckoutSummaryPage() {
       await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate 2s delay
     }
 
-    const restaurantId = cartItems[0]?.restaurantId;
-    const restaurant = restaurantId ? await getRestaurantById(restaurantId) : undefined;
-
-    const orderItems: OrderItem[] = cartItems.map(item => ({
-      menuItemId: item.id,
-      name: item.name,
-      quantity: item.quantity,
-      price: item.price,
-    }));
-
     try {
-      const newOrder = await createOrder({
-        userId: user.uid,
-        restaurantId: restaurantId || "unknown-restaurant",
-        restaurantName: restaurant?.name || "Unknown Restaurant",
-        restaurantAddress: restaurant?.address || "Address not available",
-        items: orderItems,
-        totalAmount: orderTotal,
-        deliveryAddress: `${deliveryDetails.address}, ${deliveryDetails.city}, ${deliveryDetails.postalCode}`,
-        recipientName: deliveryDetails.recipientName,
-        recipientPhone: deliveryDetails.recipientPhone,
-        paymentMethod: values.paymentMethod as PaymentMethod,
+      // Create a separate order for each sub-cart
+      const orderPromises = subCarts.map(cart => {
+        const restaurantSubtotal = cart.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+        const restaurantTax = restaurantSubtotal * taxRate;
+        const restaurantTotal = restaurantSubtotal + deliveryFeePerRestaurant + restaurantTax;
+        
+        return createOrder({
+          userId: user.uid,
+          restaurantId: cart.restaurantId,
+          restaurantName: cart.restaurantName,
+          items: cart.items,
+          totalAmount: restaurantTotal,
+          deliveryAddress: `${deliveryDetails.address}, ${deliveryDetails.city}, ${deliveryDetails.postalCode}`,
+          recipientName: deliveryDetails.recipientName,
+          recipientPhone: deliveryDetails.recipientPhone,
+          paymentMethod: values.paymentMethod as PaymentMethod,
+        });
       });
+
+      const createdOrders = await Promise.all(orderPromises);
       
       // Refresh user data to get latest wallet balance after order
       await refreshUser();
 
       toast({
-        title: "Order Placed Successfully!",
-        description: `Your order #${newOrder.id} is confirmed.`,
+        title: "Orders Placed Successfully!",
+        description: `Your ${createdOrders.length} orders have been confirmed.`,
         variant: "default",
       });
       
       sessionStorage.removeItem('deliveryDetails');
       clearCart();
-      router.push(`/orders/${newOrder.id}`);
+      router.push(`/my-orders`);
 
     } catch (error: any) {
       console.error("Order placement error:", error);
@@ -174,15 +179,17 @@ export default function CheckoutSummaryPage() {
                     <CardTitle className="text-xl font-headline">Order Summary</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                     <div>
-                        <h3 className="font-semibold">Items</h3>
-                        {cartItems.map(item => (
-                            <div key={item.id} className="flex justify-between items-center text-sm ml-4">
-                                <span>{item.name} x {item.quantity}</span>
-                                <span>${(item.price * item.quantity).toFixed(2)}</span>
-                            </div>
-                        ))}
-                    </div>
+                     {subCarts.map(cart => (
+                       <div key={cart.restaurantId} className="space-y-2 pb-4 border-b last:border-b-0">
+                          <h3 className="font-semibold text-primary">{cart.restaurantName}</h3>
+                          {cart.items.map(item => (
+                              <div key={item.id} className="flex justify-between items-center text-sm ml-4">
+                                  <span>{item.name} x {item.quantity}</span>
+                                  <span>${(item.price * item.quantity).toFixed(2)}</span>
+                              </div>
+                          ))}
+                       </div>
+                     ))}
                     <Separator />
                     <div>
                         <h3 className="font-semibold">Delivering To</h3>
@@ -195,10 +202,10 @@ export default function CheckoutSummaryPage() {
                     <Separator />
                      <div className="space-y-2">
                         <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>${totalPrice.toFixed(2)}</span></div>
-                        <div className="flex justify-between"><span className="text-muted-foreground">Delivery Fee</span><span>$2.99</span></div>
-                        <div className="flex justify-between"><span className="text-muted-foreground">Taxes</span><span>${(totalPrice * 0.08).toFixed(2)}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Delivery Fees ({subCarts.length} x ${deliveryFeePerRestaurant.toFixed(2)})</span><span>${totalDeliveryFee.toFixed(2)}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Taxes (8%)</span><span>${totalTaxes.toFixed(2)}</span></div>
                         <Separator />
-                        <div className="flex justify-between font-bold text-lg"><span>Total</span><span>${orderTotal.toFixed(2)}</span></div>
+                        <div className="flex justify-between font-bold text-lg"><span>Total</span><span>${grandTotal.toFixed(2)}</span></div>
                      </div>
                 </CardContent>
                 <CardHeader>

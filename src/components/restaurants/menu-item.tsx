@@ -74,7 +74,10 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
 
   const handleAddToCart = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation(); // Prevent dialog from opening when clicking add to cart
-    addToCart(item);
+    addToCart({
+      ...item,
+      restaurantName: restaurantName, // Pass the resolved name
+    });
   };
 
   return (
@@ -170,7 +173,7 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
             </div>
             <DialogFooter className="mt-auto flex-col sm:flex-col sm:items-stretch sm:space-x-0 gap-2">
               <p className="text-2xl font-bold text-primary">${item.price.toFixed(2)}</p>
-              <Button onClick={() => addToCart(item)} size="lg" className="w-full">
+              <Button onClick={() => addToCart({ ...item, restaurantName: restaurantName })} size="lg" className="w-full">
                 <PlusCircle className="mr-2 h-5 w-5" /> Add to Cart
               </Button>
             </DialogFooter>

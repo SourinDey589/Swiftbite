@@ -505,18 +505,19 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
     const newOrderId = generateCustomId('ORD', 'NYC');
     const restaurant = await getRestaurantById(orderData.restaurantId);
     if (!restaurant) {
+        // Since we are creating orders for each sub-cart, it's better to just throw.
         throw new Error(`Restaurant with ID ${orderData.restaurantId} not found.`);
     }
 
-    const orderDocRef = doc(firestore, 'orders', newOrderId);
+    const orderDocRef = doc(collection(firestore, 'orders'));
     const userDocRef = doc(firestore, 'users', orderData.userId);
 
     const now = Timestamp.fromDate(new Date());
 
-    const newOrderData: Omit<Order, 'id'> & { id: string; } = {
+    const newOrderData: Omit<Order, 'id'> = {
         ...orderData,
-        id: newOrderId,
         ownerId: restaurant.ownerId,
+        restaurantAddress: restaurant.address,
         orderDate: now,
         updatedAt: now,
         status: 'pending' as const,
@@ -528,7 +529,7 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
     };
 
     try {
-        const createdOrder = await runTransaction(firestore, async (transaction) => {
+        const finalOrder = await runTransaction(firestore, async (transaction) => {
             if (orderData.paymentMethod === 'wallet') {
                 const userSnap = await transaction.get(userDocRef);
                 if (!userSnap.exists()) {
@@ -538,21 +539,18 @@ export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 's
                 if ((userData.walletBalance || 0) < orderData.totalAmount) {
                     throw new Error("Insufficient wallet balance.");
                 }
-
-                // Deduct from wallet
                 transaction.update(userDocRef, {
                     walletBalance: increment(-orderData.totalAmount)
                 });
             }
             
-            // Create the order
             transaction.set(orderDocRef, newOrderData);
             
-            return { id: newOrderId, ...newOrderData };
+            return { id: orderDocRef.id, ...newOrderData };
         });
 
-        console.log(`[DB] Successfully created order ${newOrderId} via transaction.`);
-        return createdOrder as Order;
+        console.log(`[DB] Successfully created order ${orderDocRef.id} via transaction.`);
+        return finalOrder as Order;
     } catch (error: any) {
         console.error("Error in createOrder transaction: ", error);
         const permissionError = new FirestorePermissionError({
