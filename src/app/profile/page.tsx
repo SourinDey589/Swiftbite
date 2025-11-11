@@ -192,7 +192,7 @@ export default function ProfilePage() {
       <div className="grid md:grid-cols-3 gap-8">
         <div className="md:col-span-1 space-y-8">
              <Card className="relative grid h-[25rem] w-full max-w-[28rem] items-end justify-center overflow-hidden text-center shadow-lg">
-                <CardHeader shadow={false} color="transparent"
+                <CardHeader
                     className="absolute inset-0 m-0 h-full w-full rounded-none">
                     <Image
                         src={user.photoURL || "https://images.pexels.com/photos/1704488/pexels-photo-1704488.jpeg"}
