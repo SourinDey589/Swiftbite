@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import Image, { StaticImageData } from "next/image";
+import { useFirestore } from "@/firebase";
 
 import BiryaniImg from "@/components/Assets/Hero_section_food_images/Biryani.png";
 import ButterChickenImg from "@/components/Assets/Hero_section_food_images/Butter Chicken.png";
@@ -82,6 +83,7 @@ const rotatingHeadlines = [
 
 export default function HomePage() {
   const router = useRouter();
+  const firestore = useFirestore();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -149,8 +151,9 @@ export default function HomePage() {
   // Fetch restaurants
   useEffect(() => {
     const fetchRestaurants = async () => {
+      if (!firestore) return;
       try {
-        const all = await getRestaurants();
+        const all = await getRestaurants(firestore);
         const approved = all.filter(
           (r) => r.isActive && r.verificationStatus === "approved"
         );
@@ -162,7 +165,7 @@ export default function HomePage() {
       }
     };
     fetchRestaurants();
-  }, []);
+  }, [firestore]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -424,5 +427,3 @@ export default function HomePage() {
     </div>
   );
 }
-
-    

@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from "@/providers/auth-provider";
 import { CartProvider } from "@/providers/cart-provider";
 import { AppLayout } from "@/components/layout/app-layout";
+import { FirebaseProvider } from "@/firebase/provider";
 
 
 const ptSans = PT_Sans({
@@ -30,12 +31,14 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={`${ptSans.variable}`}>
       <body className="font-body antialiased min-h-screen bg-background flex flex-col">
-        <AuthProvider>
-          <CartProvider>
-            <AppLayout>{children}</AppLayout>
-            <Toaster />
-          </CartProvider>
-        </AuthProvider>
+        <FirebaseProvider>
+          <AuthProvider>
+            <CartProvider>
+              <AppLayout>{children}</AppLayout>
+              <Toaster />
+            </CartProvider>
+          </AuthProvider>
+        </FirebaseProvider>
       </body>
     </html>
   );

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { RestaurantMap } from "@/components/map/restaurant-map";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { initializeFirebase } from "@/firebase";
 
 
 interface RestaurantPageParams {
@@ -20,7 +21,8 @@ interface RestaurantPageParams {
 
 // This page is a Server Component by default
 export default async function RestaurantPage({ params }: RestaurantPageParams) {
-  const restaurant = await getRestaurantById(params.restaurantId);
+  const { firestore } = initializeFirebase();
+  const restaurant = await getRestaurantById(firestore, params.restaurantId);
 
   if (!restaurant || !restaurant.isActive || restaurant.verificationStatus !== 'approved') {
     return (

@@ -8,6 +8,7 @@ import { generateAndAddDish } from "@/ai/flows/generate-and-add-dish-flow";
 import { MenuItemCard } from "@/components/restaurants/menu-item";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Lightbulb, Loader2 } from "lucide-react";
+import { initializeFirebase } from "@/firebase";
 
 interface RestaurantsPageProps {
   searchParams?: {
@@ -17,7 +18,8 @@ interface RestaurantsPageProps {
 
 // This page is a Server Component by default
 export default async function RestaurantsPage({ searchParams }: RestaurantsPageProps) {
-  const allRestaurants = await getRestaurants();
+  const { firestore } = initializeFirebase();
+  const allRestaurants = await getRestaurants(firestore);
   const query = searchParams?.q?.toLowerCase() || "";
 
   // Only show active and approved restaurants to customers

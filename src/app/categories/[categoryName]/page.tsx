@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Utensils } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { initializeFirebase } from "@/firebase";
 
 interface CategoryPageParams {
   params: {
@@ -15,7 +16,8 @@ interface CategoryPageParams {
 
 // This page is a Server Component by default
 export default async function CategoryPage({ params }: CategoryPageParams) {
-  const allRestaurants = await getRestaurants();
+  const { firestore } = initializeFirebase();
+  const allRestaurants = await getRestaurants(firestore);
   const categoryName = decodeURIComponent(params.categoryName);
 
   // Only show items from active and approved restaurants

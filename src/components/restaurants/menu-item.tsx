@@ -28,6 +28,7 @@ import { useState, useEffect } from "react";
 import { getRestaurantById } from "@/data/db";
 import type { Restaurant } from "@/types";
 import Link from "next/link";
+import { useFirestore } from "@/firebase";
 
 interface MenuItemCardProps {
   item: MenuItemType & { restaurantName?: string; deliveryTime?: string };
@@ -55,14 +56,16 @@ const StarRating = ({ rating = 0 }: { rating?: number }) => (
 
 export function MenuItemCard({ item }: MenuItemCardProps) {
   const { addToCart } = useCart();
+  const firestore = useFirestore();
   const [restaurantName, setRestaurantName] = useState(item.restaurantName);
   const [deliveryTime, setDeliveryTime] = useState(item.deliveryTime);
 
   useEffect(() => {
     async function fetchRestaurantDetails() {
+      if (!firestore) return;
       // Fetch only if the details aren't already provided
       if (item.restaurantId && (!item.restaurantName || !item.deliveryTime)) {
-        const fetchedRestaurant = await getRestaurantById(item.restaurantId);
+        const fetchedRestaurant = await getRestaurantById(firestore, item.restaurantId);
         if (fetchedRestaurant) {
           setRestaurantName(fetchedRestaurant.name);
           setDeliveryTime(fetchedRestaurant.deliveryTime);
@@ -70,7 +73,7 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
       }
     }
     fetchRestaurantDetails();
-  }, [item.restaurantId, item.restaurantName, item.deliveryTime]);
+  }, [item.restaurantId, item.restaurantName, item.deliveryTime, firestore]);
 
   const handleAddToCart = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation(); // Prevent dialog from opening when clicking add to cart
