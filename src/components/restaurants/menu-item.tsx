@@ -30,6 +30,8 @@ import { getRestaurantById } from "@/data/db";
 import type { Restaurant } from "@/types";
 import Link from "next/link";
 import { useFirestore } from "@/firebase";
+import { useAuth } from "@/hooks/use-auth";
+import { useRouter } from "next/navigation";
 
 interface MenuItemCardProps {
   item: MenuItemType & { restaurantName?: string; deliveryTime?: string };
@@ -60,6 +62,9 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
   const firestore = useFirestore();
   const [restaurantName, setRestaurantName] = useState(item.restaurantName);
   const [deliveryTime, setDeliveryTime] = useState(item.deliveryTime);
+  const { isLoggedIn } = useAuth();
+  const router = useRouter();
+
 
   useEffect(() => {
     async function fetchRestaurantDetails() {
@@ -77,10 +82,14 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
   }, [item.restaurantId, item.restaurantName, item.deliveryTime, firestore]);
 
   const handleAddToCart = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation(); // Prevent dialog from opening when clicking add to cart
+    e.stopPropagation(); 
+    if (!isLoggedIn) {
+      router.push('/login?redirect=' + window.location.pathname);
+      return;
+    }
     addToCart({
       ...item,
-      restaurantName: restaurantName, // Pass the resolved name
+      restaurantName: restaurantName,
     });
   };
 
@@ -177,7 +186,13 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
             </div>
             <DialogFooter className="mt-auto flex-col sm:flex-col sm:items-stretch sm:space-x-0 gap-2">
               <p className="text-2xl font-bold text-primary">${item.price.toFixed(2)}</p>
-              <Button onClick={() => addToCart({ ...item, restaurantName: restaurantName })} size="lg" className="w-full">
+              <Button onClick={() => {
+                 if (!isLoggedIn) {
+                    router.push('/login?redirect=' + window.location.pathname);
+                    return;
+                  }
+                  addToCart({ ...item, restaurantName: restaurantName })
+                }} size="lg" className="w-full">
                 <PlusCircle className="mr-2 h-5 w-5" /> Add to Cart
               </Button>
             </DialogFooter>
