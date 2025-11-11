@@ -1,8 +1,9 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform, AnimatePresence } from "framer-motion";
 import { RestaurantPreviewCard } from "@/components/restaurants/restaurant-preview-card";
 import { getRestaurants } from "@/data/db";
 import type { Restaurant } from "@/types";
@@ -60,6 +61,25 @@ const dynamicTexts = [
   "Dinner, Solved.",
 ];
 
+const rotatingHeadlines = [
+    "Lunchtime calling? We'll be there in a flash.",
+    "Don't let hunger win. Your dinner is just a click away.",
+    "Late-night cravings? We've got the cure.",
+    "From our kitchen to your table, instantly.",
+    "Why cook when you can click?",
+    "The best meals are the ones you don't have to make.",
+    "Your favorite food, delivered.",
+    "Too busy for lunch? Think again.",
+    "What's for dinner tonight? Let us handle that.",
+    "Midnight munchies, solved.",
+    "Deliciously simple, simply delivered.",
+    "Turn 'hangry' into 'happy'.",
+    "Your next great meal is moments away.",
+    "Skip the dishes. Not the flavor.",
+    "Fast, fresh, and right to your door."
+];
+
+
 export default function HomePage() {
   const router = useRouter();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -69,11 +89,14 @@ export default function HomePage() {
   const [typedText, setTypedText] = useState("");
   const [textIndex, setTextIndex] = useState(0);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [headlineIndex, setHeadlineIndex] = useState(0);
+
 
   const TYPING_SPEED = 100;
   const DELETING_SPEED = 50;
   const PAUSE_TIME = 2000;
   const SLIDE_INTERVAL = 4000;
+  const HEADLINE_INTERVAL = 4000;
 
   // Typing text animation
   useEffect(() => {
@@ -106,6 +129,14 @@ export default function HomePage() {
       handleNext();
     }, SLIDE_INTERVAL);
     return () => clearInterval(interval);
+  }, []);
+  
+  // Rotating headlines for "How it works"
+  useEffect(() => {
+    const headlineInterval = setInterval(() => {
+      setHeadlineIndex((prevIndex) => (prevIndex + 1) % rotatingHeadlines.length);
+    }, HEADLINE_INTERVAL);
+    return () => clearInterval(headlineInterval);
   }, []);
 
   const handleNext = () =>
@@ -234,14 +265,19 @@ export default function HomePage() {
         viewport={{ once: true, amount: 0.3 }}
       >
         <div className="container px-4">
-          <motion.h2
-            className="text-3xl font-bold mb-2 text-primary"
-            initial={{ y: 50, opacity: 0 }}
-            whileInView={{ y: 0, opacity: 1 }}
-            transition={{ duration: 0.8 }}
-          >
-            Dinner in just a few clicks
-          </motion.h2>
+          <div className="text-3xl font-bold mb-2 text-primary h-10">
+            <AnimatePresence mode="wait">
+              <motion.h2
+                key={headlineIndex}
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: -20, opacity: 0 }}
+                transition={{ duration: 0.5 }}
+              >
+                {rotatingHeadlines[headlineIndex]}
+              </motion.h2>
+            </AnimatePresence>
+          </div>
           <motion.p
             className="text-muted-foreground mb-12"
             initial={{ opacity: 0 }}
@@ -388,3 +424,5 @@ export default function HomePage() {
     </div>
   );
 }
+
+    
