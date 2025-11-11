@@ -190,7 +190,11 @@ export default function AgentDashboardPage() {
      if (user && isAgent && firestore) {
       setLoadingAvailable(true);
       const ordersCol = collection(firestore, "orders");
-      const q = query(ordersCol, where("status", "==", "ready_for_pickup"));
+      // This query is now more specific: it only gets orders that are ready AND have no agent.
+      const q = query(ordersCol, 
+        where("status", "==", "ready_for_pickup"),
+        where("agentId", "==", null)
+      );
       
       const unsubscribe = onSnapshot(q, (snapshot) => {
          const fetchedOrders = snapshot.docs.map((doc) => {
@@ -203,12 +207,11 @@ export default function AgentDashboardPage() {
           } as Order;
         });
 
-        // Filter for unassigned orders on the client side
-        setAvailableOrders(fetchedOrders.filter(order => !order.agentId));
+        setAvailableOrders(fetchedOrders);
         setLoadingAvailable(false);
       }, (error) => {
         const permissionError = new FirestorePermissionError({
-            path: `orders where status == ready_for_pickup`,
+            path: `orders where status == ready_for_pickup and agentId == null`,
             operation: 'list',
         });
         errorEmitter.emit('permission-error', permissionError);
@@ -408,7 +411,7 @@ export default function AgentDashboardPage() {
                       <motion.div key={order.id} layout variants={itemVariants} initial="hidden" animate="visible" exit="exit">
                         <Card className="shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col bg-accent/10 border-accent animate-pulse-slow h-full">
                           <CardHeader>
-                            <CardTitle className="text-lg font-headline">Order #{order.id}</CardTitle>
+                            <CardTitle className="text-lg font-headline">Order #{order.id.substring(0,8)}</CardTitle>
                             <CardDescription>
                               From: <span className="font-semibold text-primary">{order.restaurantName}</span>
                             </CardDescription>
