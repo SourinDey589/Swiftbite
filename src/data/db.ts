@@ -500,38 +500,69 @@ export const getOrderById = async (orderId: string, viewerId?: string, isAdmin: 
 
 
 export const createOrder = async (orderData: Omit<Order, 'id' | 'orderDate' | 'status' | 'updatedAt' | 'ownerId'>): Promise<Order> => {
-  const now = Timestamp.fromDate(new Date());
+    if (!firestore) throw new Error("Firestore not initialized");
 
-  const newOrderId = generateCustomId('ORD', 'NYC');
+    const newOrderId = generateCustomId('ORD', 'NYC');
+    const restaurant = await getRestaurantById(orderData.restaurantId);
+    if (!restaurant) {
+        throw new Error(`Restaurant with ID ${orderData.restaurantId} not found.`);
+    }
 
-  const restaurant = await getRestaurantById(orderData.restaurantId);
-  if (!restaurant) {
-    throw new Error(`Restaurant with ID ${orderData.restaurantId} not found.`);
-  }
+    const orderDocRef = doc(firestore, 'orders', newOrderId);
+    const userDocRef = doc(firestore, 'users', orderData.userId);
 
-  const newOrderData: Omit<Order, 'id'> & { id: string; } = {
-    ...orderData,
-    id: newOrderId,
-    ownerId: restaurant.ownerId,
-    orderDate: now,
-    updatedAt: now,
-    status: 'pending' as const,
-    agentId: null,
-    agentName: null,
-    earningsCalculated: false,
-    deliveryFeeForAgent: 0,
-    hasBeenReviewed: false,
-  };
-  
-  const docRef = doc(firestore, 'orders', newOrderId);
-  await setDoc(docRef, newOrderData);
+    const now = Timestamp.fromDate(new Date());
 
-  const newOrderSnap = await getDoc(docRef);
-  const createdOrder = transformDocument<Order>(newOrderSnap);
-  if (!createdOrder) {
-    throw new Error('Failed to create or retrieve order after adding to Firestore.');
-  }
-  return createdOrder;
+    const newOrderData: Omit<Order, 'id'> & { id: string; } = {
+        ...orderData,
+        id: newOrderId,
+        ownerId: restaurant.ownerId,
+        orderDate: now,
+        updatedAt: now,
+        status: 'pending' as const,
+        agentId: null,
+        agentName: null,
+        earningsCalculated: false,
+        deliveryFeeForAgent: 0,
+        hasBeenReviewed: false,
+    };
+
+    try {
+        const createdOrder = await runTransaction(firestore, async (transaction) => {
+            if (orderData.paymentMethod === 'wallet') {
+                const userSnap = await transaction.get(userDocRef);
+                if (!userSnap.exists()) {
+                    throw new Error("User not found.");
+                }
+                const userData = userSnap.data() as User;
+                if ((userData.walletBalance || 0) < orderData.totalAmount) {
+                    throw new Error("Insufficient wallet balance.");
+                }
+
+                // Deduct from wallet
+                transaction.update(userDocRef, {
+                    walletBalance: increment(-orderData.totalAmount)
+                });
+            }
+            
+            // Create the order
+            transaction.set(orderDocRef, newOrderData);
+            
+            return { id: newOrderId, ...newOrderData };
+        });
+
+        console.log(`[DB] Successfully created order ${newOrderId} via transaction.`);
+        return createdOrder as Order;
+    } catch (error: any) {
+        console.error("Error in createOrder transaction: ", error);
+        const permissionError = new FirestorePermissionError({
+            path: `Transaction failed. Potential issue with 'orders' create or 'users' update.`,
+            operation: 'create',
+            requestResourceData: newOrderData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw error;
+    }
 };
 
 export const createUserDocument = async (userData: User): Promise<void> => {

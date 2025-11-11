@@ -18,7 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useCart } from "@/hooks/use-cart";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Loader2, ShieldCheck, Lock, ArrowLeft, CreditCard, Wallet, Banknote, Truck } from "lucide-react";
 import { createOrder, getRestaurantById } from "@/data/db";
 import type { OrderItem, PaymentMethod } from "@/types";
@@ -45,7 +45,7 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 
 export default function CheckoutSummaryPage() {
   const { cartItems, totalPrice, totalItems, clearCart } = useCart();
-  const { user, isLoggedIn } = useAuth();
+  const { user, isLoggedIn, refreshUser } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -73,13 +73,30 @@ export default function CheckoutSummaryPage() {
       paymentMethod: "card",
     },
   });
+  
+  const orderTotal = useMemo(() => {
+    // Consistent total calculation
+    return totalPrice + 2.99 + totalPrice * 0.08;
+  }, [totalPrice]);
+
+  const isWalletDisabled = useMemo(() => {
+    if (!user || user.walletBalance === undefined) return true;
+    return user.walletBalance < orderTotal;
+  }, [user, orderTotal]);
+
 
   const onSubmit = async (values: PaymentFormValues) => {
     if (!user || !deliveryDetails || cartItems.length === 0) return;
+    
+    if (values.paymentMethod === 'wallet' && isWalletDisabled) {
+        toast({ title: "Insufficient Balance", description: "Your wallet balance is too low for this order.", variant: "destructive" });
+        return;
+    }
+
     setLoading(true);
 
-    // Simulate payment gateway interaction for online methods
-    if (values.paymentMethod !== 'cod') {
+    // Simulate payment gateway interaction for non-wallet/cod methods
+    if (!['cod', 'wallet'].includes(values.paymentMethod)) {
       await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate 2s delay
     }
 
@@ -100,13 +117,16 @@ export default function CheckoutSummaryPage() {
         restaurantName: restaurant?.name || "Unknown Restaurant",
         restaurantAddress: restaurant?.address || "Address not available",
         items: orderItems,
-        totalAmount: totalPrice + 2.99 + totalPrice * 0.08,
+        totalAmount: orderTotal,
         deliveryAddress: `${deliveryDetails.address}, ${deliveryDetails.city}, ${deliveryDetails.postalCode}`,
         recipientName: deliveryDetails.recipientName,
         recipientPhone: deliveryDetails.recipientPhone,
         paymentMethod: values.paymentMethod as PaymentMethod,
       });
       
+      // Refresh user data to get latest wallet balance after order
+      await refreshUser();
+
       toast({
         title: "Order Placed Successfully!",
         description: `Your order #${newOrder.id} is confirmed.`,
@@ -117,11 +137,11 @@ export default function CheckoutSummaryPage() {
       clearCart();
       router.push(`/orders/${newOrder.id}`);
 
-    } catch (error) {
+    } catch (error: any) {
       console.error("Order placement error:", error);
       toast({
         title: "Order Failed",
-        description: "There was an issue placing your order. Please try again.",
+        description: error.message || "There was an issue placing your order. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -178,7 +198,7 @@ export default function CheckoutSummaryPage() {
                         <div className="flex justify-between"><span className="text-muted-foreground">Delivery Fee</span><span>$2.99</span></div>
                         <div className="flex justify-between"><span className="text-muted-foreground">Taxes</span><span>${(totalPrice * 0.08).toFixed(2)}</span></div>
                         <Separator />
-                        <div className="flex justify-between font-bold text-lg"><span>Total</span><span>${(totalPrice + 2.99 + totalPrice * 0.08).toFixed(2)}</span></div>
+                        <div className="flex justify-between font-bold text-lg"><span>Total</span><span>${orderTotal.toFixed(2)}</span></div>
                      </div>
                 </CardContent>
                 <CardHeader>
@@ -210,9 +230,11 @@ export default function CheckoutSummaryPage() {
                                             <RadioGroupItem value="card" id="card" className="sr-only" />
                                             <CreditCard className="mb-3 h-6 w-6" /> Card
                                         </Label>
-                                         <Label htmlFor="wallet" className="flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground has-[:checked]:border-primary cursor-pointer">
-                                            <RadioGroupItem value="wallet" id="wallet" className="sr-only" />
-                                            <Wallet className="mb-3 h-6 w-6" /> Wallet
+                                         <Label htmlFor="wallet" className={`flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground has-[:checked]:border-primary ${isWalletDisabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+                                            <RadioGroupItem value="wallet" id="wallet" className="sr-only" disabled={isWalletDisabled} />
+                                            <Wallet className="mb-3 h-6 w-6" /> 
+                                            <div>Wallet</div>
+                                            <div className="text-xs text-muted-foreground">${(user?.walletBalance ?? 0).toFixed(2)}</div>
                                         </Label>
                                          <Label htmlFor="upi" className="flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground has-[:checked]:border-primary cursor-pointer">
                                             <RadioGroupItem value="upi" id="upi" className="sr-only" />
@@ -250,8 +272,8 @@ export default function CheckoutSummaryPage() {
                         )}
                         {selectedPaymentMethod === 'wallet' && (
                            <div className="p-4 border rounded-lg animate-fade-in-down text-center">
-                              <h3 className="font-semibold">Use SwiftBites Wallet</h3>
-                              <p className="text-muted-foreground text-sm">Simulated Balance: <span className="font-bold text-primary">$150.00</span></p>
+                              <h3 className="font-semibold">Pay with SwiftBites Wallet</h3>
+                              <p className="text-muted-foreground text-sm">Your balance of <span className="font-bold text-primary">${(user?.walletBalance ?? 0).toFixed(2)}</span> will be used.</p>
                            </div>
                         )}
                          {selectedPaymentMethod === 'cod' && (
