@@ -1,5 +1,5 @@
 
-import { initializeApp, getApps, FirebaseApp } from "firebase/app";
+import { initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";
 import { getAuth, Auth } from "firebase/auth";
 import { getFirestore, Firestore, Timestamp } from "firebase/firestore";
 
@@ -14,29 +14,17 @@ export const firebaseConfig = {
   measurementId: "G-352866DX7S"
 };
 
-let app: FirebaseApp;
-let auth: Auth;
-let firestore: Firestore;
-
-// Ensure all essential keys are present in the hardcoded config
-if (
-  !firebaseConfig.apiKey ||
-  !firebaseConfig.authDomain ||
-  !firebaseConfig.projectId
-) {
-  console.error(
-    "Firebase Hardcoded Configuration Error: One or more essential Firebase configuration values (apiKey, authDomain, projectId) are missing in the hardcoded firebaseConfig object in src/lib/firebase-config.ts."
-  );
-  // To prevent further errors, we don't initialize Firebase if essential config is missing
-  // @ts-ignore app, auth, firestore will not be assigned and will remain undefined
-} else {
+// Singleton pattern to initialize Firebase app
+const getFirebaseApp = (): FirebaseApp => {
   if (!getApps().length) {
-    app = initializeApp(firebaseConfig);
-  } else {
-    app = getApps()[0];
+    return initializeApp(firebaseConfig);
   }
-  auth = getAuth(app);
-  firestore = getFirestore(app);
-}
+  return getApp();
+};
 
+const app = getFirebaseApp();
+const auth = getAuth(app);
+const firestore = getFirestore(app);
+
+// Export the singleton instances
 export { app, auth, firestore, Timestamp };
