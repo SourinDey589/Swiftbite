@@ -67,11 +67,13 @@ service cloud.firestore {
       // 2. Assigned agent can update status.
       // 3. Admin can update status.
       // 4. Any authenticated agent can claim an available order.
+      // 5. The user who owns the order can update it ONLY to mark it as reviewed.
       allow update: if request.auth != null && (
           request.auth.uid == resource.data.ownerId ||
           request.auth.uid == resource.data.agentId ||
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
-          (isAgent() && resource.data.status == 'ready_for_pickup' && resource.data.agentId == null)
+          (isAgent() && resource.data.status == 'ready_for_pickup' && resource.data.agentId == null) ||
+          (isOwner(resource.data.userId) && request.resource.data.keys().hasOnly(['hasBeenReviewed']))
       );
     }
     
