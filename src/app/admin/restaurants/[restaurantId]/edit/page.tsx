@@ -43,6 +43,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { generateMenuForRestaurant } from "@/ai/flows/generate-menu-flow";
+import { useFirestore } from "@/firebase";
 
 
 export default function EditRestaurantPage() {
@@ -51,6 +52,7 @@ export default function EditRestaurantPage() {
   const params = useParams();
   const restaurantId = params.restaurantId as string;
   const { toast } = useToast();
+  const firestore = useFirestore();
 
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [loadingData, setLoadingData] = useState(true);
@@ -80,14 +82,14 @@ export default function EditRestaurantPage() {
   }, [adminUser, isLoggedIn, authLoading, router, restaurantId, isAdmin]);
 
   useEffect(() => {
-    if (isAdmin && restaurantId) {
+    if (isAdmin && restaurantId && firestore) {
       const fetchData = async () => {
         setLoadingData(true);
         try {
           const [fetchedRestaurant, ownerUsers, adminUsers] = await Promise.all([
-            getRestaurantById(restaurantId),
-            getUsersByRole('restaurant'),
-            getUsersByRole('admin')
+            getRestaurantById(firestore, restaurantId),
+            getUsersByRole(firestore, 'restaurant'),
+            getUsersByRole(firestore, 'admin')
           ]);
 
           if (fetchedRestaurant) {
@@ -106,10 +108,10 @@ export default function EditRestaurantPage() {
       };
       fetchData();
     }
-  }, [isAdmin, restaurantId, router, toast]);
+  }, [isAdmin, restaurantId, router, toast, firestore]);
 
   const handleRestaurantSubmit = async (data: RestaurantFormValues) => {
-    if (!restaurant) return;
+    if (!restaurant || !firestore) return;
     setIsSubmittingRestaurant(true);
     
     const supportManager = supportManagers.find(m => m.uid === data.supportManagerId);
@@ -121,7 +123,7 @@ export default function EditRestaurantPage() {
     };
     
     try {
-      await updateRestaurant(restaurantId, updateData);
+      await updateRestaurant(firestore, restaurantId, updateData);
       toast({
         title: "Restaurant Updated!",
         description: `${data.name} has been successfully updated.`,
@@ -140,7 +142,7 @@ export default function EditRestaurantPage() {
   };
 
   const handleAddNewMenuItem = async (menuItemData: MenuItemFormValues) => {
-    if (!restaurant) return;
+    if (!restaurant || !firestore) return;
     setIsSubmittingMenuItem(true);
 
     const newMenuItem: MenuItemType = {
@@ -152,7 +154,7 @@ export default function EditRestaurantPage() {
     const updatedMenu = [...(restaurant.menu || []), newMenuItem];
     
     try {
-      await updateRestaurant(restaurant.id, { menu: updatedMenu });
+      await updateRestaurant(firestore, restaurant.id, { menu: updatedMenu });
       setRestaurant(prev => prev ? {...prev, menu: updatedMenu} : null);
       toast({
         title: "Menu Item Added!",
@@ -177,7 +179,7 @@ export default function EditRestaurantPage() {
   };
 
   const handleUpdateMenuItem = async (updatedItemData: MenuItemFormValues) => {
-    if (!restaurant || !editingMenuItem) return;
+    if (!restaurant || !editingMenuItem || !firestore) return;
     setIsSubmittingMenuItem(true);
 
     const updatedMenu = (restaurant.menu || []).map(item => 
@@ -187,7 +189,7 @@ export default function EditRestaurantPage() {
     );
 
     try {
-      await updateRestaurant(restaurant.id, { menu: updatedMenu });
+      await updateRestaurant(firestore, restaurant.id, { menu: updatedMenu });
       setRestaurant(prev => prev ? {...prev, menu: updatedMenu} : null);
       toast({
         title: "Menu Item Updated!",
@@ -213,12 +215,12 @@ export default function EditRestaurantPage() {
   };
 
   const confirmDeleteMenuItem = async () => {
-    if (!restaurant || !menuItemToDelete) return;
+    if (!restaurant || !menuItemToDelete || !firestore) return;
 
     const updatedMenu = (restaurant.menu || []).filter(item => item.id !== menuItemToDelete.id);
 
     try {
-      await updateRestaurant(restaurant.id, { menu: updatedMenu });
+      await updateRestaurant(firestore, restaurant.id, { menu: updatedMenu });
       setRestaurant(prev => prev ? {...prev, menu: updatedMenu} : null);
       toast({
         title: "Menu Item Deleted!",
@@ -238,7 +240,7 @@ export default function EditRestaurantPage() {
   };
 
   const handleGenerateMenu = async () => {
-    if (!restaurant) return;
+    if (!restaurant || !firestore) return;
     setIsGeneratingMenu(true);
     try {
         const result = await generateMenuForRestaurant({
@@ -254,7 +256,7 @@ export default function EditRestaurantPage() {
                 restaurantId: restaurant.id,
             }));
 
-            await updateRestaurant(restaurant.id, { menu: newMenuItems });
+            await updateRestaurant(firestore, restaurant.id, { menu: newMenuItems });
             setRestaurant(prev => prev ? { ...prev, menu: newMenuItems } : null);
             toast({
                 title: "Menu Generated!",

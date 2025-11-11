@@ -12,12 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { useFirestore } from "@/firebase";
 
 export default function NewRestaurantPage() {
   const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
+  const firestore = useFirestore();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
@@ -33,20 +35,20 @@ export default function NewRestaurantPage() {
   const formId = "restaurant-form";
 
   useEffect(() => {
-    if (isAdmin) {
+    if (isAdmin && firestore) {
       const fetchPageData = async () => {
         setLoadingUsers(true);
         try {
           // Only fetch users needed for the form (owners for manual add, admins for support manager)
           const [ownerUsers, adminUsers] = await Promise.all([
-            getUsersByRole('restaurant'),
-            getUsersByRole('admin')
+            getUsersByRole(firestore, 'restaurant'),
+            getUsersByRole(firestore, 'admin')
           ]);
           setOwners(ownerUsers);
           setSupportManagers(adminUsers);
           
           if (applicationId) {
-            const fetchedApp = await getApplicationById(applicationId);
+            const fetchedApp = await getApplicationById(firestore, applicationId);
             if (fetchedApp && fetchedApp.status === 'pending') {
               setApplication(fetchedApp);
               // Pre-fill form with application data
@@ -79,7 +81,7 @@ export default function NewRestaurantPage() {
       };
       fetchPageData();
     }
-  }, [isAdmin, applicationId, router, toast]);
+  }, [isAdmin, applicationId, router, toast, firestore]);
 
 
   useEffect(() => {
@@ -94,6 +96,11 @@ export default function NewRestaurantPage() {
 
   const handleSubmit = async (formValues: RestaurantFormValues) => {
     setIsSubmitting(true);
+    if (!firestore) {
+      toast({ title: "Firestore not available", variant: "destructive" });
+      setIsSubmitting(false);
+      return;
+    }
     try {
       if (isApprovalFlow && application) {
         // --- APPROVAL FLOW (AUTOMATED USER HANDLING) ---
@@ -122,6 +129,7 @@ export default function NewRestaurantPage() {
         };
         
         const newRestaurant = await approveApplicationAndCreateRestaurant(
+          firestore,
           application,
           restaurantDataForDb
         );
@@ -156,7 +164,7 @@ export default function NewRestaurantPage() {
           updatedAt: new Date(),
         };
         
-        const newRestaurant = await addRestaurant(restaurantData);
+        const newRestaurant = await addRestaurant(firestore, restaurantData);
         
         toast({
           title: "Restaurant Added!",
@@ -174,10 +182,10 @@ export default function NewRestaurantPage() {
   };
   
   const handleRejectApplication = async () => {
-    if (!application?.id) return;
+    if (!application?.id || !firestore) return;
     setIsRejecting(true);
     try {
-      await updateRestaurantApplicationStatus(application.id, 'rejected');
+      await updateRestaurantApplicationStatus(firestore, application.id, 'rejected');
       toast({
         title: "Application Rejected",
         description: `The application for ${application.restaurantName} has been successfully rejected.`,

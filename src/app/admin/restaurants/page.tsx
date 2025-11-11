@@ -34,6 +34,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
+import { useFirestore } from "@/firebase";
 
 
 type ActionType = 'approve' | 'reject';
@@ -42,6 +43,7 @@ export default function RestaurantManagementPage() {
   const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const firestore = useFirestore();
   
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -56,14 +58,14 @@ export default function RestaurantManagementPage() {
   const [rejectAppDialog, setRejectAppDialog] = useState<{ open: boolean; application: RestaurantApplication | null; }>({ open: false, application: null });
 
   const fetchAllData = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!isAdmin || !firestore) return;
     setLoadingData(true);
     setLoadingApplications(true);
     try {
       const [allRestaurants, pendingApps, allUsers] = await Promise.all([
-        getRestaurants(),
-        getPendingRestaurantApplications(),
-        getAllUsers(),
+        getRestaurants(firestore),
+        getPendingRestaurantApplications(firestore),
+        getAllUsers(firestore),
       ]);
 
       setRestaurants(allRestaurants.sort((a, b) => (a.createdAt && b.createdAt) ? new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime() : a.name.localeCompare(b.name)));
@@ -76,7 +78,7 @@ export default function RestaurantManagementPage() {
       setLoadingData(false);
       setLoadingApplications(false);
     }
-  }, [toast, isAdmin]);
+  }, [toast, isAdmin, firestore]);
   
   useEffect(() => {
     if (!authLoading) {
@@ -102,7 +104,7 @@ export default function RestaurantManagementPage() {
   }, [users]);
   
   const handleApproveApplication = async (application: RestaurantApplication) => {
-    if (!application.id) return;
+    if (!application.id || !firestore) return;
     setProcessingAppId(application.id);
     try {
       const restaurantDataForDb: Omit<Restaurant, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'> = {
@@ -124,7 +126,7 @@ export default function RestaurantManagementPage() {
         tables: [],
       };
       
-      const newRestaurant = await approveApplicationAndCreateRestaurant(application, restaurantDataForDb);
+      const newRestaurant = await approveApplicationAndCreateRestaurant(firestore, application, restaurantDataForDb);
       
       toast({
         title: "Restaurant Approved!",
@@ -151,11 +153,11 @@ export default function RestaurantManagementPage() {
   };
 
   const handleRejectApplication = async () => {
-    if (!rejectAppDialog.application) return;
+    if (!rejectAppDialog.application || !firestore) return;
     const { application } = rejectAppDialog;
     setProcessingAppId(application.id!);
     try {
-        await updateRestaurantApplicationStatus(application.id!, 'rejected');
+        await updateRestaurantApplicationStatus(firestore, application.id!, 'rejected');
         toast({
             title: "Application Rejected",
             description: `The application for ${application.restaurantName} has been rejected.`,
@@ -329,10 +331,10 @@ export default function RestaurantManagementPage() {
               {renderApplicationsTable(filteredApplications)}
             </TabsContent>
             <TabsContent value="approved" className="mt-4">
-              {renderRestaurantTable(approvedRestaurants, 'approved')}
+              {renderRestaurantTable(approvedRestaurants)}
             </TabsContent>
             <TabsContent value="rejected" className="mt-4">
-              {renderRestaurantTable(rejectedRestaurants, 'rejected')}
+              {renderRestaurantTable(rejectedRestaurants)}
             </TabsContent>
           </Tabs>
         </CardContent>

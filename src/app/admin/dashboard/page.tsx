@@ -21,6 +21,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Review } from "@/types";
 import { format, formatDistanceToNow } from "date-fns";
+import { useFirestore } from "@/firebase";
 
 interface MonthlySales {
   name: string;
@@ -65,6 +66,7 @@ const StarRatingDisplay = ({ rating }: { rating: number }) => (
 export default function AdminDashboardPage() {
   const { user, isLoggedIn, loading, isAdmin } = useAuth();
   const router = useRouter();
+  const firestore = useFirestore();
 
   const [stats, setStats] = useState({
     totalRevenue: 0,
@@ -162,16 +164,16 @@ export default function AdminDashboardPage() {
   }, [user, isLoggedIn, loading, router, isAdmin]);
 
   useEffect(() => {
-    if (isAdmin) {
+    if (isAdmin && firestore) {
       const fetchDashboardData = async () => {
         setLoadingStats(true);
         try {
           const [orders, users, restaurants, applications, reviews] = await Promise.all([
-            getAllOrdersForAdmin(),
-            getAllUsers(),
-            getRestaurants(),
-            getPendingRestaurantApplications(),
-            getRecentReviews(5),
+            getAllOrdersForAdmin(firestore),
+            getAllUsers(firestore),
+            getRestaurants(firestore),
+            getPendingRestaurantApplications(firestore),
+            getRecentReviews(firestore, 5),
           ]);
 
           const totalRevenue = orders.reduce((acc, order) => acc + (order.totalAmount || 0), 0);
@@ -209,7 +211,7 @@ export default function AdminDashboardPage() {
 
       fetchDashboardData();
     }
-  }, [isAdmin]);
+  }, [isAdmin, firestore]);
 
   if (loading) {
     return (

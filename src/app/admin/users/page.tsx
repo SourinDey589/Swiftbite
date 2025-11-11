@@ -33,12 +33,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useFirestore } from "@/firebase";
 
 
 export default function UserManagementPage() {
   const { user: adminUser, isLoggedIn, loading: authLoading, isAdmin } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const firestore = useFirestore();
   
   const [users, setUsers] = useState<User[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
@@ -55,11 +57,11 @@ export default function UserManagementPage() {
 
 
   const fetchAllData = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!isAdmin || !firestore) return;
 
     setLoadingUsers(true);
     try {
-        const allUsers = await getAllUsers();
+        const allUsers = await getAllUsers(firestore);
         setUsers(allUsers);
     } catch (error) {
         console.error("Failed to fetch user data:", error);
@@ -70,7 +72,7 @@ export default function UserManagementPage() {
 
     setLoadingApplications(true);
     try {
-        const agentApps = await getAgentApplications();
+        const agentApps = await getAgentApplications(firestore);
         setApplications(agentApps.filter(app => app.status === 'pending'));
     } catch (error) {
         console.error("Failed to fetch application data:", error);
@@ -78,7 +80,7 @@ export default function UserManagementPage() {
     } finally {
         setLoadingApplications(false);
     }
-  }, [toast, isAdmin]);
+  }, [toast, isAdmin, firestore]);
   
   useEffect(() => {
     if (!authLoading) {
@@ -97,10 +99,10 @@ export default function UserManagementPage() {
   }, [isAdmin, fetchAllData]);
   
   const handleApproveAgent = async (app: AgentApplication) => {
-    if (!app.id) return;
+    if (!app.id || !firestore || !adminUser) return;
     setProcessingAppId(app.id);
     try {
-        await createNewAuthUserAndFirestoreDoc({
+        await createNewAuthUserAndFirestoreDoc(firestore, adminUser, {
             email: app.email,
             password: app.email, // Using email as temp password
             fullName: app.fullName,
@@ -119,10 +121,10 @@ export default function UserManagementPage() {
   };
 
   const handleProcessPayout = async () => {
-    if (!payoutUser) return;
+    if (!payoutUser || !firestore) return;
     setIsProcessingPayout(true);
     try {
-      await processAgentPayout(payoutUser.uid);
+      await processAgentPayout(firestore, payoutUser.uid);
       toast({
         title: "Payout Processed!",
         description: `Pending payout for ${payoutUser.fullName} has been cleared.`

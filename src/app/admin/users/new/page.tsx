@@ -10,11 +10,13 @@ import { AddUserForm, type AddUserFormValues } from "@/components/admin/add-user
 import { Loader2, ShieldAlert, ArrowLeft, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useFirestore } from "@/firebase";
 
 export default function NewUserPage() {
-  const { loading: authLoading, isAdmin } = useAuth();
+  const { user: adminUser, loading: authLoading, isAdmin } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const firestore = useFirestore();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Auth check effect
@@ -27,8 +29,13 @@ export default function NewUserPage() {
 
   const handleSubmit = async (data: AddUserFormValues) => {
     setIsSubmitting(true);
+    if (!firestore || !adminUser) {
+      toast({ title: "Error", description: "Authentication details not available.", variant: "destructive" });
+      setIsSubmitting(false);
+      return;
+    }
     try {
-      await createNewAuthUserAndFirestoreDoc(data);
+      await createNewAuthUserAndFirestoreDoc(firestore, adminUser, data);
       toast({
         title: "User Created!",
         description: `Account for ${data.email} has been successfully created.`,

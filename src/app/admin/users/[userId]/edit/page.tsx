@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useFirestore } from "@/firebase";
 
 
 const editUserSchema = z.object({
@@ -63,6 +64,7 @@ export default function EditUserPage() {
   const params = useParams();
   const { toast } = useToast();
   const userId = params.userId as string;
+  const firestore = useFirestore();
 
   const [targetUser, setTargetUser] = useState<User | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
@@ -79,10 +81,11 @@ export default function EditUserPage() {
     },
   });
 
-  const fetchUser = async () => {
+  const fetchUser = useCallback(async () => {
+    if (!firestore) return;
     setLoadingUser(true);
     try {
-      const fetchedUser = await getUserDocument(userId);
+      const fetchedUser = await getUserDocument(firestore, userId);
       if (fetchedUser) {
         setTargetUser(fetchedUser);
         form.reset({
@@ -101,7 +104,7 @@ export default function EditUserPage() {
     } finally {
       setLoadingUser(false);
     }
-  };
+  }, [firestore, userId, form, toast, router]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -117,10 +120,10 @@ export default function EditUserPage() {
     if (isAdmin && userId) {
       fetchUser();
     }
-  }, [isAdmin, userId]);
+  }, [isAdmin, userId, fetchUser]);
 
   const onSubmit = async (data: EditUserFormValues) => {
-    if (!targetUser) return;
+    if (!targetUser || !firestore) return;
 
     if (targetUser.uid === adminUser?.uid && data.role !== 'admin') {
       toast({
@@ -134,7 +137,7 @@ export default function EditUserPage() {
 
     setIsSubmitting(true);
     try {
-      await updateUser(targetUser.uid, {
+      await updateUser(firestore, targetUser.uid, {
         fullName: data.fullName,
         phone: data.phone,
         role: data.role,
@@ -151,10 +154,10 @@ export default function EditUserPage() {
   };
   
   const handleProcessPayout = async () => {
-    if (!targetUser || targetUser.role !== 'agent') return;
+    if (!targetUser || targetUser.role !== 'agent' || !firestore) return;
     setIsProcessingPayout(true);
     try {
-      await processAgentPayout(targetUser.uid);
+      await processAgentPayout(firestore, targetUser.uid);
       toast({
         title: "Payout Processed!",
         description: `Pending payout for ${targetUser.fullName} has been cleared.`

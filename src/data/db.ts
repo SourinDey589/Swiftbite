@@ -84,7 +84,7 @@ const generateCustomId = (prefix: 'CUS' | 'ORD' | 'USR', zone: string = 'GLOBAL'
 
 export const getRestaurants = async (firestore: Firestore): Promise<Restaurant[]> => {
   if (!firestore) {
-    console.error('Firestore instance is not available for getRestaurants. Check Firebase initialization.');
+    console.error('[DB] Firestore instance is not available for getRestaurants.');
     return [];
   }
   try {
